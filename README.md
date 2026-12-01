@@ -26,6 +26,7 @@ VIGIE montre en temps réel ce qui se passe dans un établissement de santé : q
 app/      Site à déployer tel quel (Cloudflare) : index.html, models/, vendor/, _headers
 src/      Sources des modules et script d'assemblage de app/index.html
 tests/    Tests automatiques (Playwright) : non-régression, parcours, paie, XSS, sécurité
+console/  Console Admin ERGI VIGIE : back-office ERGI de gestion à distance des hôpitaux (voir console/README.md)
 ```
 
 `app/` ne doit contenir **que** le logiciel : tout ce dossier est publié. Les documents internes (documentation technique, sauvegardes, exports) n'ont rien à faire dans ce dépôt.
@@ -56,6 +57,7 @@ node t_parcours.js  ../app       # parcours patient sur 9 navigateurs
 node t_rh.js        ../app       # paie et congés, bulletin calculé à la main
 node t_xss.js       ../app       # injection de code dans toutes les données
 node t_secu.js      ../app       # mots de passe, blocage, fichiers, CSV, CSP
+node t_ergi.js      ../app       # liaison avec la console ERGI : suspension, bandeaux, commandes, erreurs
 ```
 
 Firestore est imité dans les tests : aucune donnée réelle n'est utilisée.

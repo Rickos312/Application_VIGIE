@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Console Admin ERGI VIGIE</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><img src="/logo-ergi.png" alt=""><div><b>ERGI SYSTEMS NUMERIC</b><span>Console Admin VIGIE · back-office des hôpitaux</span></div><nav id="nav" hidden><button data-v="hop" class="on">Hôpitaux</button><button data-v="sauv">Sauvegardes</button><button data-v="err">Erreurs</button><button data-v="audit">Journal de la console</button><button id="out">Déconnexion</button></nav></header>
+<main id="main">
+  <section id="login" class="carte etroit">
+    <h1>Connexion</h1>
+    <p class="mute">Sur le serveur, générez un jeton : <code>node vigie-console.js jeton</code></p>
+    <form id="fl"><label>Jeton à usage unique<input id="jt" autocomplete="off" spellcheck="false" required></label>
+    <label>Mot de passe de la console<input id="mp" type="password" autocomplete="current-password" required></label>
+    <button class="pri">Se connecter</button><p id="le" class="err"></p></form>
+  </section>
+  <section id="app" hidden></section>
+</main>
+<script src="/app.js"></script>
+</body></html>

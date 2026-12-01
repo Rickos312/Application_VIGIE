@@ -8370,7 +8370,63 @@ function exportRetards(){
       var salt = new Uint8Array((selHex.match(/../g) || []).map(function(h){ return parseInt(h, 16); }));
       return hex(derive(new TextEncoder().encode(String(pwd)), salt, it));
     };
-  })();
+  
+  /* ---------- liaison avec la console Admin ERGI ----------
+     - lit « ergi_hopitaux/<hôpital> » : statut (actif, en attente, suspendu), abonnement, commandes ;
+     - hôpital suspendu : écran de blocage ; en attente ou abonnement expiré : bandeau ;
+     - commandes : « debloquer » (efface les échecs de connexion sur ce poste), « recharger » (resynchronisation) ;
+     - erreurs techniques remontées dans « ergi_erreurs » (20 par session au plus). */
+  var ERGI = {e:null, envoyees:0, vues:{}};
+  function idHop(){ try{ return reel() && window.PP && PP.hop ? PP.hop() : null; }catch(e){ return null; } }
+  function faits(){ try{ return JSON.parse(localStorage.getItem('vigie.ergi.faits') || '[]'); }catch(e){ return []; } }
+  function bandeau(id, html, bloquant){
+    var b = document.getElementById(id);
+    if(!html){ if(b) b.remove(); return; }
+    if(!b){ b = document.createElement('div'); b.id = id; document.body.appendChild(b); }
+    b.setAttribute('style', bloquant
+      ? 'position:fixed;inset:0;z-index:99999;background:rgba(7,26,61,.96);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font:16px/1.6 system-ui,sans-serif'
+      : 'position:fixed;left:0;right:0;top:0;z-index:9999;background:#fff1d0;color:#6b4500;text-align:center;padding:6px 12px;font:13px system-ui,sans-serif;border-bottom:1px solid #e8b84a');
+    b.innerHTML = html;
+  }
+  function appliquerErgi(e){
+    ERGI.e = e;
+    if(!e){ bandeau('ergi_bloc'); bandeau('ergi_info'); return; }
+    var fin = e.abonnement && e.abonnement.fin, auj = new Date().toISOString().slice(0, 10);
+    if(e.statut === 'suspendu'){
+      bandeau('ergi_bloc', '<div><div style="font-size:26px;font-weight:800;margin-bottom:10px">Accès suspendu</div><div>L\'accès de votre établissement à VIGIE est suspendu' + (e.motif ? ' : ' + esc(e.motif) : '.') + '</div><div style="margin-top:14px;color:#bfe3f0">Contactez ERGI SYSTEMS NUMERIC : +241 062 49 77 16 · service-client@ergisystems.com</div></div>', true);
+    } else bandeau('ergi_bloc');
+    if(e.statut === 'en_attente') bandeau('ergi_info', 'Votre établissement est en attente de validation par ERGI SYSTEMS NUMERIC.');
+    else if(e.statut === 'actif' && fin && fin < auj) bandeau('ergi_info', 'Votre abonnement VIGIE est arrivé à échéance le ' + esc(fin) + '. Contactez ERGI SYSTEMS NUMERIC pour le renouveler.');
+    else bandeau('ergi_info');
+    var F = faits(), nouveaux = (e.commandes || []).filter(function(c){ return c && c.id && F.indexOf(c.id) < 0; });
+    nouveaux.forEach(function(c){
+      if(c.type === 'debloquer'){ var t = lireEchecs(); Object.keys(t).forEach(function(k){ if(!c.login || k.split('|')[1] === String(c.login).toLowerCase()) delete t[k]; }); ecrireEchecs(t); }
+      F.push(c.id);
+    });
+    try{ localStorage.setItem('vigie.ergi.faits', JSON.stringify(F.slice(-200))); }catch(x){}
+    if(nouveaux.some(function(c){ return c.type === 'recharger'; })){
+      try{ toast('Mise à jour demandée par ERGI : VIGIE va se recharger.'); }catch(x){}
+      setTimeout(function(){ location.reload(); }, 4000);
+    }
+  }
+  async function lireErgi(){
+    var id = idHop(); if(!id) return;
+    try{ var f = await PP.fb(), d = await f.fs.getDoc(f.fs.doc(f.db, 'ergi_hopitaux', id)); appliquerErgi(d.exists() ? d.data() : null); }catch(e){}
+  }
+  window.VIGIE_ergi = {lire: lireErgi, appliquer: appliquerErgi, etat: function(){ return ERGI.e; }};
+  setTimeout(lireErgi, 4000); setInterval(lireErgi, 60000);
+
+  function signaler(msg, src){
+    try{
+      var id = idHop(); if(!id || ERGI.envoyees >= 20) return;
+      msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg]) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
+      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(window.USER && USER.login) || '', vue:window.VIEW || '', version:'0.9.1', nav:String(navigator.userAgent).slice(0, 160)};
+      PP.fb().then(function(f){ return f.fs.setDoc(f.fs.doc(f.db, 'ergi_erreurs', id + '--' + Date.now() + '--' + Math.random().toString(36).slice(2, 8)), o); }).catch(function(){});
+    }catch(e){}
+  }
+  window.addEventListener('error', function(ev){ if(ev && ev.message) signaler(ev.message, (ev.filename || '').split('/').pop() + ':' + (ev.lineno || '') + ':' + (ev.colno || '')); });
+  window.addEventListener('unhandledrejection', function(ev){ var r = ev && ev.reason; signaler('Promesse rejetée : ' + (r && r.message ? r.message : String(r)), r && r.stack ? String(r.stack).split('\n')[1] : ''); });
+})();
   window.VIGIE_PBKDF2 = P2;
 
   function reel(){ try{ return !!(S && S.etab && S.etab.nom); }catch(e){ return false; } }
@@ -8573,6 +8629,62 @@ function exportRetards(){
   };
   BlobSur.prototype = BlobAvant.prototype;
   window.Blob = BlobSur;
+
+  /* ---------- liaison avec la console Admin ERGI ----------
+     - lit « ergi_hopitaux/<hôpital> » : statut (actif, en attente, suspendu), abonnement, commandes ;
+     - hôpital suspendu : écran de blocage ; en attente ou abonnement expiré : bandeau ;
+     - commandes : « debloquer » (efface les échecs de connexion sur ce poste), « recharger » (resynchronisation) ;
+     - erreurs techniques remontées dans « ergi_erreurs » (20 par session au plus). */
+  var ERGI = {e:null, envoyees:0, vues:{}};
+  function idHop(){ try{ return reel() && window.PP && PP.hop ? PP.hop() : null; }catch(e){ return null; } }
+  function faits(){ try{ return JSON.parse(localStorage.getItem('vigie.ergi.faits') || '[]'); }catch(e){ return []; } }
+  function bandeau(id, html, bloquant){
+    var b = document.getElementById(id);
+    if(!html){ if(b) b.remove(); return; }
+    if(!b){ b = document.createElement('div'); b.id = id; document.body.appendChild(b); }
+    b.setAttribute('style', bloquant
+      ? 'position:fixed;inset:0;z-index:99999;background:rgba(7,26,61,.96);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font:16px/1.6 system-ui,sans-serif'
+      : 'position:fixed;left:0;right:0;top:0;z-index:9999;background:#fff1d0;color:#6b4500;text-align:center;padding:6px 12px;font:13px system-ui,sans-serif;border-bottom:1px solid #e8b84a');
+    b.innerHTML = html;
+  }
+  function appliquerErgi(e){
+    ERGI.e = e;
+    if(!e){ bandeau('ergi_bloc'); bandeau('ergi_info'); return; }
+    var fin = e.abonnement && e.abonnement.fin, auj = new Date().toISOString().slice(0, 10);
+    if(e.statut === 'suspendu'){
+      bandeau('ergi_bloc', '<div><div style="font-size:26px;font-weight:800;margin-bottom:10px">Accès suspendu</div><div>L\'accès de votre établissement à VIGIE est suspendu' + (e.motif ? ' : ' + esc(e.motif) : '.') + '</div><div style="margin-top:14px;color:#bfe3f0">Contactez ERGI SYSTEMS NUMERIC : +241 062 49 77 16 · service-client@ergisystems.com</div></div>', true);
+    } else bandeau('ergi_bloc');
+    if(e.statut === 'en_attente') bandeau('ergi_info', 'Votre établissement est en attente de validation par ERGI SYSTEMS NUMERIC.');
+    else if(e.statut === 'actif' && fin && fin < auj) bandeau('ergi_info', 'Votre abonnement VIGIE est arrivé à échéance le ' + esc(fin) + '. Contactez ERGI SYSTEMS NUMERIC pour le renouveler.');
+    else bandeau('ergi_info');
+    var F = faits(), nouveaux = (e.commandes || []).filter(function(c){ return c && c.id && F.indexOf(c.id) < 0; });
+    nouveaux.forEach(function(c){
+      if(c.type === 'debloquer'){ var t = lireEchecs(); Object.keys(t).forEach(function(k){ if(!c.login || k.split('|')[1] === String(c.login).toLowerCase()) delete t[k]; }); ecrireEchecs(t); }
+      F.push(c.id);
+    });
+    try{ localStorage.setItem('vigie.ergi.faits', JSON.stringify(F.slice(-200))); }catch(x){}
+    if(nouveaux.some(function(c){ return c.type === 'recharger'; })){
+      try{ toast('Mise à jour demandée par ERGI : VIGIE va se recharger.'); }catch(x){}
+      setTimeout(function(){ location.reload(); }, 4000);
+    }
+  }
+  async function lireErgi(){
+    var id = idHop(); if(!id) return;
+    try{ var f = await PP.fb(), d = await f.fs.getDoc(f.fs.doc(f.db, 'ergi_hopitaux', id)); appliquerErgi(d.exists() ? d.data() : null); }catch(e){}
+  }
+  window.VIGIE_ergi = {lire: lireErgi, appliquer: appliquerErgi, etat: function(){ return ERGI.e; }};
+  setTimeout(lireErgi, 4000); setInterval(lireErgi, 60000);
+
+  function signaler(msg, src){
+    try{
+      var id = idHop(); if(!id || ERGI.envoyees >= 20) return;
+      msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg]) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
+      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(window.USER && USER.login) || '', vue:window.VIEW || '', version:'0.9.1', nav:String(navigator.userAgent).slice(0, 160)};
+      PP.fb().then(function(f){ return f.fs.setDoc(f.fs.doc(f.db, 'ergi_erreurs', id + '--' + Date.now() + '--' + Math.random().toString(36).slice(2, 8)), o); }).catch(function(){});
+    }catch(e){}
+  }
+  window.addEventListener('error', function(ev){ if(ev && ev.message) signaler(ev.message, (ev.filename || '').split('/').pop() + ':' + (ev.lineno || '') + ':' + (ev.colno || '')); });
+  window.addEventListener('unhandledrejection', function(ev){ var r = ev && ev.reason; signaler('Promesse rejetée : ' + (r && r.message ? r.message : String(r)), r && r.stack ? String(r.stack).split('\n')[1] : ''); });
 })();
 
 </script>

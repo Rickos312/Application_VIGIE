@@ -1,0 +1,14 @@
+{
+  "name": "vigie-console-ergi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Console Admin ERGI VIGIE : back-office de gestion à distance des hôpitaux clients",
+  "main": "vigie-console.js",
+  "scripts": {
+    "jeton": "node vigie-console.js jeton",
+    "serveur": "node vigie-console.js serveur",
+    "sauvegarde": "node vigie-console.js sauvegarde"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": { "firebase-admin": "^12.7.0" }
+}

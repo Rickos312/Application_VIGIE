@@ -30,3 +30,4 @@ Thumbs.db
 *.log
 _a_supprimer/
 tests/fichiers/gros.png
+cle-service.json
