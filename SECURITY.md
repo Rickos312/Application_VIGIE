@@ -38,3 +38,4 @@ Audit du 1er décembre 2026, version 0.9.1.
 - Ne jamais versionner de `.env`, de clé de compte de service Firebase, de sauvegarde d'hôpital ni de document interne.
 - La console d'administration ERGI tourne sur le serveur ERGI, fermée à Internet ; on y accède par tunnel SSH, jeton à usage unique et mot de passe.
 - Signaler toute faille à la direction d'ERGI SYSTEMS NUMERIC, sans la publier.
+- Avant un envoi important, on peut aussi lancer le contrôle des secrets à la main : `gitleaks detect -c .gitleaks.toml` (doit répondre « no leaks found »).
