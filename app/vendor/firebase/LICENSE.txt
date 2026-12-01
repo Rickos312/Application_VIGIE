@@ -1,0 +1,5 @@
+Firebase JavaScript SDK 10.14.1 (firebase-app.js, firebase-firestore.js)
+Copyright Google LLC. Licensed under the Apache License, Version 2.0.
+https://www.apache.org/licenses/LICENSE-2.0
+Source : paquet npm « firebase » 10.14.1 (fichiers identiques aux versions publiées sur www.gstatic.com/firebasejs/10.14.1/,
+seul l'import de firebase-app.js a été rendu relatif pour un chargement local).

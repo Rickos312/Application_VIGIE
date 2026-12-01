@@ -1,0 +1,32 @@
+# Secrets : ne jamais versionner
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+secrets/
+console/data/
+console/config.json
+
+# Sauvegardes, exports, archives
+*.zip
+*.vigie
+sauvegardes/
+backups/
+*.csv
+!tests/fichiers/*.csv
+!app/**/*.csv
+
+# Documents internes
+*INTERNE*
+docs-internes/
+
+# Fichiers de travail
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+_a_supprimer/
+tests/fichiers/gros.png

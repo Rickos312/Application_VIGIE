@@ -1,0 +1,8 @@
+# La clé « apiKey » de la configuration web Firebase est publique par conception
+# (elle identifie le projet ; la protection vient des règles Firestore et d'App Check).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Configuration web Firebase (non secrète)"
+regexes = ['''AIzaSyC7cJ7uzGEJJot-NNNjNmoX-0mLtkO4Kbk''']
