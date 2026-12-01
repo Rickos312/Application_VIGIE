@@ -4,5 +4,5 @@
 useDefault = true
 
 [allowlist]
-description = "Configuration web Firebase (non secrète)"
-regexes = ['''AIzaSyC7cJ7uzGEJJot-NNNjNmoX-0mLtkO4Kbk''']
+description = "Configuration web Firebase (non secrète) et nom de stockage local"
+regexes = ['''AIzaSyC7cJ7uzGEJJot-NNNjNmoX-0mLtkO4Kbk''', '''hopital\.personnel\.v3''']
