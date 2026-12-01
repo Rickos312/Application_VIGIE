@@ -317,7 +317,7 @@
     try{
       var id = idHop(); if(!id || ERGI.envoyees >= 20) return;
       msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg] || /permission-denied|insufficient permissions/i.test(msg)) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
-      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.2', nav:String(navigator.userAgent).slice(0, 160)};
+      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.3', nav:String(navigator.userAgent).slice(0, 160)};
       PP.fb().then(function(f){ return f.fs.setDoc(f.fs.doc(f.db, 'ergi_erreurs', id + '--' + Date.now() + '--' + Math.random().toString(36).slice(2, 8)), o); }).catch(function(){});
     }catch(e){}
   }
@@ -329,9 +329,11 @@
      remet un jeton Firebase valable pour CET hôpital seulement. Les règles
      Firestore refusent tout le reste. Le mot de passe n'est gardé qu'en
      mémoire (jamais enregistré) et seulement le temps de la session. */
-  var AUTH_URL = window.VIGIE_AUTH_URL || '__AUTH_URL__';
-  // configuration web Firebase de VIGIE (publique par conception : la protection vient des règles)
-  var FB_WEB = {apiKey:'AIzaSyC7cJ7uzGEJJot-NNNjNmoX-0mLtkO4Kbk', authDomain:'vigie-7309b.firebaseapp.com', projectId:'vigie-7309b', storageBucket:'vigie-7309b.firebasestorage.app', messagingSenderId:'1032239199748', appId:'1:1032239199748:web:46f00c0e9153127315a751'};
+  // Adresse du service d'authentification et configuration Firebase : fichier config.js
+  // généré par le serveur (voir DEPLOIEMENT.md). Par défaut : même adresse que VIGIE, chemin /auth.
+  var CFG = window.VIGIE_CONFIG || {};
+  var AUTH_URL = String(window.VIGIE_AUTH_URL || CFG.authUrl || '/auth').replace(/\/+$/, '');
+  var FB_WEB = CFG.firebase || null;
   var A = {m:null, auth:null, hopJeton:null, uid:null, dernier:null, creation:null, enCours:null, essai:0};
   function nrm(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
   function hopCourant(){ try{ return reel() && !(PP.local && PP.local()) ? nrm(S.etab.nom) : ''; }catch(e){ return ''; } }
@@ -339,7 +341,8 @@
     if(A.auth) return A.auth;
     var base = new URL('vendor/firebase/10.14.1/', location.href).href;
     var m = await delai(Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js')]), 15000);
-    var app = (m[0].getApps() || []).find(function(a){ return a.name === '[DEFAULT]'; }) || m[0].initializeApp(FB_WEB);
+    var app = (m[0].getApps() || []).find(function(a){ return a.name === '[DEFAULT]'; });
+    if(!app){ if(!FB_WEB) throw new Error('VIGIE : config.js absent (configuration Firebase)'); app = m[0].initializeApp(FB_WEB); }
     var auth = m[1].getAuth(app);
     if(auth.authStateReady) await delai(auth.authStateReady(), 8000).catch(function(){});   // session déjà ouverte sur ce poste
     A.m = m[1]; A.auth = auth;

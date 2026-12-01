@@ -1,0 +1,101 @@
+# =====================================================================
+#  VIGIE - tests puis deploiement automatique sur le VPS ERGI
+#
+#  Declenchement :
+#    - a chaque envoi (push) sur la branche main ;
+#    - a la main : onglet Actions -> "Deploiement VIGIE" -> Run workflow.
+#  Etapes :
+#    1. tests automatiques (non-regression, synchronisation entre postes,
+#       authentification, securite) : si un test echoue, RIEN n'est deploye ;
+#    2. envoi du code sur le VPS par SSH (rsync), sans toucher a .env ni a
+#       secrets/ (qui restent uniquement sur le serveur) ;
+#    3. lancement de deploiement/deployer.sh sur le VPS.
+#
+#  Secrets a declarer une fois (Settings -> Secrets and variables -> Actions) :
+#    VPS_HOTE           adresse IP du VPS
+#    VPS_UTILISATEUR    utilisateur SSH (ex. deploy)
+#    VPS_CLE_SSH        cle privee SSH dediee au deploiement
+#    VPS_EMPREINTE      ligne known_hosts du VPS (ssh-keyscan -t ed25519 IP)
+#  Sans aucune action externe : uniquement git, ssh, rsync et Node.
+# =====================================================================
+name: Deploiement VIGIE
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploiement-vigie
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Recuperer le code
+        run: git clone --quiet --depth 1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" depot
+      - name: Installer Playwright (navigateur de test)
+        working-directory: depot
+        run: |
+          npm i --no-save playwright@1.48.2
+          npx playwright install --with-deps chromium
+      - name: L'application assemblee correspond aux sources
+        working-directory: depot/src
+        run: |
+          python3 build.py base-v0.5.html /tmp/index.html
+          cmp /tmp/index.html ../app/index.html || { echo "app/index.html n'est pas a jour : lancez  cd src && python3 build.py base-v0.5.html ../app/index.html"; exit 1; }
+      - name: Empreintes SHA-256
+        working-directory: depot/app
+        run: sha256sum --quiet -c EMPREINTES_SHA256.txt
+      - name: Tests
+        working-directory: depot/tests
+        run: |
+          set -eo pipefail
+          # tests qui affichent OK / ECHEC : au moins un OK et aucun ECHEC
+          for t in t_conflit t_auth t_secu t_rh; do
+            echo "== $t"; node $t.js ../app | tee /tmp/$t.log
+            if grep -q '^ÉCHEC' /tmp/$t.log || ! grep -q '^OK' /tmp/$t.log; then echo "::error::$t en echec"; exit 1; fi
+          done
+          # non-regression : toutes les pages de tous les roles, sans erreur JavaScript
+          echo "== t_regression"; node t_regression.js ../app > /tmp/reg.json
+          grep -q '"erreurs": \[\]' /tmp/reg.json || { cat /tmp/reg.json; echo "::error::t_regression en echec"; exit 1; }
+          # injections de code (XSS)
+          echo "== t_xss"; node t_xss.js ../app | tee /tmp/xss.log
+          grep -q 'XSS déclenchés : aucun' /tmp/xss.log && grep -q 'erreurs JS : \[\]' /tmp/xss.log || { echo "::error::t_xss en echec"; exit 1; }
+
+  deploiement:
+    needs: tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - name: Recuperer le code
+        run: git clone --quiet --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" depot
+      - name: Preparer la connexion SSH
+        env:
+          CLE: ${{ secrets.VPS_CLE_SSH }}
+          EMPREINTE: ${{ secrets.VPS_EMPREINTE }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$CLE" > ~/.ssh/deploiement && chmod 600 ~/.ssh/deploiement
+          printf '%s\n' "$EMPREINTE" > ~/.ssh/known_hosts
+      - name: Envoyer le code sur le VPS
+        env:
+          HOTE: ${{ secrets.VPS_HOTE }}
+          UTIL: ${{ secrets.VPS_UTILISATEUR }}
+        run: |
+          rsync -az --delete \
+            --exclude '.git/' --exclude '.env' --exclude 'secrets/' --exclude 'tests/' --exclude 'node_modules/' \
+            -e "ssh -i ~/.ssh/deploiement -o StrictHostKeyChecking=yes" \
+            depot/ "$UTIL@$HOTE:/opt/vigie/"
+      - name: Deployer
+        env:
+          HOTE: ${{ secrets.VPS_HOTE }}
+          UTIL: ${{ secrets.VPS_UTILISATEUR }}
+        run: ssh -i ~/.ssh/deploiement -o StrictHostKeyChecking=yes "$UTIL@$HOTE" "sudo /opt/vigie/deploiement/deployer.sh"
+      - name: Nettoyer
+        if: always()
+        run: rm -f ~/.ssh/deploiement

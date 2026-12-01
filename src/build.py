@@ -6,12 +6,14 @@ js = open('pp.js', encoding='utf-8').read()
 js2 = open('rh.js', encoding='utf-8').read()
 js3 = open('accueil.js', encoding='utf-8').read()
 js4 = open('secu.js', encoding='utf-8').read()
-# Adresse publique du service d'authentification VIGIE (serveur ERGI)
-AUTH_URL = 'https://auth-vigie.ergisystems.com'
-js4 = js4.replace('__AUTH_URL__', AUTH_URL)
+js5 = open('sync.js', encoding='utf-8').read()
+import os
+# Le service d'authentification est servi a la meme adresse que VIGIE (chemin /auth) : rien a ajouter.
+# S'il est sur une autre adresse, la declarer ici pour la CSP : VIGIE_AUTH_ORIGINE=https://auth.exemple.com
+AUTH_ORIGINE = os.environ.get('VIGIE_AUTH_ORIGINE', '').strip()
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
        "img-src 'self' data: blob:; font-src 'self' data:; "
-       "connect-src 'self' https://firestore.googleapis.com https://*.googleapis.com https://nominatim.openstreetmap.org " + AUTH_URL + "; "
+       "connect-src 'self' https://firestore.googleapis.com https://*.googleapis.com https://nominatim.openstreetmap.org" + (' ' + AUTH_ORIGINE if AUTH_ORIGINE else '') + "; "
        "frame-src https://www.openstreetmap.org; media-src 'self' blob: mediastream:; worker-src 'self' blob:; "
        "object-src 'none'; base-uri 'none'; form-action 'self'")
 assert h.count('</head>') == 1 and h.count('</body>') == 1 and h.count('<head>') == 1
@@ -38,8 +40,61 @@ h = h.replace(old, "if(window.VIGIE_auth){ var ra = await VIGIE_auth.connecter(n
 old = "  async function envoyer(){\n    if(!S || !S.etab || !S.etab.nom) return;"
 assert h.count(old) == 1
 h = h.replace(old, "  window.VIGIE_preparerCloud = function(){ return preparerCloud(); };\n" + old)
+# 1.0 : configuration web Firebase lue dans config.js (genere par le serveur), plus aucun projet ecrit en dur
+a = h.index('  var FIREBASE_CONFIG = {'); b = h.index('};', a) + 2
+assert 'apiKey' in h[a:b]
+h = h[:a] + "  // Configuration web Firebase : fichier config.js genere par le serveur (voir DEPLOIEMENT.md)\n  var FIREBASE_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;" + h[b:]
+old = "CLOUD.app = (m[0].getApps().find(function(a){ return a.name === '[DEFAULT]'; })) || m[0].initializeApp(FIREBASE_CONFIG);"
+assert h.count(old) == 1
+h = h.replace(old, "CLOUD.app = (m[0].getApps().find(function(a){ return a.name === '[DEFAULT]'; })) || (function(){ if(!FIREBASE_CONFIG) throw new Error('VIGIE : config.js absent (configuration Firebase)'); return m[0].initializeApp(FIREBASE_CONFIG); })();")
+# 1.0 : la version en ligne est gardee telle quelle (base de la fusion entre postes)
+old = "return {maj: d.maj || '', data: JSON.parse(d.donnees)};"
+assert h.count(old) == 1
+h = h.replace(old, "return {maj: d.maj || '', data: JSON.parse(d.donnees), brut: d.donnees};")
+old = "S = fusionner(d.data, S); S.cloudMaj = d.maj; initS(); save0();"
+assert h.count(old) == 1
+h = h.replace(old, old + " if(window.VIGIE_sync) VIGIE_sync.memoriser(id, d.brut);")
+old = "S = fusionner(distant.data, ancien); S.cloudMaj = distant.maj; initS(); swap = true;"
+assert h.count(old) == 1
+h = h.replace(old, old + " if(window.VIGIE_sync) VIGIE_sync.memoriser(normaliser(hNom), distant.brut);")
+# 1.0 : envoi par transaction + fusion des modifications des autres postes (plus de pointage perdu)
+old = """      S.cloudMaj = new Date().toISOString();
+      var json = await preparerCloud();
+      if(json.length > 1000000) throw new Error('trop volumineux');
+      await avecDelai(c.fs.setDoc(c.fs.doc(c.db, 'hopitaux', id), {nom:S.etab.nom, maj:S.cloudMaj, taille:json.length, donnees:json}), 15000);
+"""
+assert h.count(old) == 1
+new = """      var majConnue = S.cloudMaj, sy = window.VIGIE_sync;
+      S.cloudMaj = new Date().toISOString();
+      var json = await preparerCloud();
+      if(json.length > 1000000) throw new Error('trop volumineux');
+      var ref = c.fs.doc(c.db, 'hopitaux', id), majEnvoi = S.cloudMaj;
+      // transaction : si un autre poste a ecrit depuis notre derniere lecture, on fusionne au lieu d'ecraser
+      var res = await avecDelai(c.fs.runTransaction(c.db, async function(tx){
+        var snap = await tx.get(ref), d = snap.exists() ? snap.data() : null, envoi = json, fus = null;
+        if(sy && d && !d.supprime && d.donnees && d.maj && majConnue && d.maj !== majConnue){
+          var b = sy.base(id);
+          fus = sy.fusion3(b ? JSON.parse(b) : undefined, JSON.parse(json), JSON.parse(d.donnees));
+          fus.cloudMaj = majEnvoi; envoi = JSON.stringify(fus);
+          if(envoi.length > 1000000) throw new Error('trop volumineux');
+        }
+        tx.set(ref, {nom:S.etab.nom, maj:majEnvoi, taille:envoi.length, donnees:envoi});
+        return {envoi:envoi, fus:fus};
+      }), 20000);
+      if(res.fus){
+        // modifications faites ici pendant l'envoi : rejouees sur la version fusionnee
+        var courant = JSON.parse(await preparerCloud());
+        S = fusionner(sy.fusion3(JSON.parse(json), courant, res.fus), S); S.cloudMaj = majEnvoi; initS();
+        if(!sy.egal(courant, JSON.parse(json))) CLOUD.relance = true;
+        CLOUD.aRedessiner = true; try{ if(!occupe()) rafraichir(); }catch(x){}
+      }
+      if(sy) sy.memoriser(id, res.envoi);
+"""
+h = h.replace(old, new)
+# 1.0 : config.js (configuration propre a chaque serveur) charge avant tout le reste
+h = h.replace('<head>', '<head>\n<script src="config.js"></script>', 1)
 h = h.replace('<head>', '<head>\n<meta http-equiv="Content-Security-Policy" content="' + CSP + '">', 1)
 h = h.replace('</head>', '<style>\n' + css + '</style>\n</head>', 1)
-h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4)) + '</body>', 1)
+h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5)) + '</body>', 1)
 open(out, 'w', encoding='utf-8').write(h)
 print(out, len(h))

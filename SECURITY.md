@@ -16,26 +16,29 @@ Audit du 1er décembre 2026, versions 0.9.1 et 0.9.2.
 | Exports CSV | Les cellules commençant par = + - @ sont neutralisées (formules Excel piégées). |
 | Scripts tiers | Tous servis depuis `app/vendor/`, aucun CDN. |
 | Politique de contenu (CSP) | Scripts, connexions et cadres limités aux origines nécessaires ; `object-src 'none'`, `base-uri 'none'`. |
-| En-têtes HTTP | `_headers` : anti-intégration dans un cadre, `nosniff`, HSTS, caméra et géolocalisation limitées au site. |
+| En-têtes HTTP | `deploiement/web/entetes-securite.conf` : anti-intégration dans un cadre, `nosniff`, HSTS, caméra et géolocalisation limitées au site. |
 | Biométrie | Empreinte du visage chiffrée AES-256-GCM avec une clé non exportable, sur l'ordinateur de pointage. Aucune photo conservée. |
 | Badges | QR codes signés HMAC-SHA256. |
 | Patients | Anonymes : nom effacé 24 h après la sortie, aucune donnée médicale. |
-| Accès à la base (0.9.2) | Mot de passe vérifié par le service d'authentification ERGI, qui remet un jeton valable pour un seul hôpital. Règles Firestore (`firestore.rules`) : chaque hôpital n'accède qu'à ses documents ; changer l'identifiant dans une requête est refusé. **Actives après la bascule décrite dans `BASCULE_ETAPE2.md`.** |
-| Essais de connexion côté serveur | 5 échecs par compte (30 s doublé jusqu'à 15 min) et 30 par adresse IP ; limite de débit Nginx ; levée du blocage depuis la console ERGI. |
+| Accès à la base (0.9.2) | Mot de passe vérifié par le service d'authentification ERGI, qui remet un jeton valable pour un seul hôpital. Règles Firestore (`firestore.rules`) : chaque hôpital n'accède qu'à ses documents ; changer l'identifiant dans une requête est refusé. Publiées à la création du projet Firebase d'ERGI (`DEPLOIEMENT.md`, étape 2). |
+| Essais de connexion côté serveur | 5 échecs par compte (30 s doublé jusqu'à 15 min) et 30 par adresse IP  ; levée du blocage depuis la console ERGI. |
 | Inscription | Par le serveur seulement : preuve de travail anti-robot, 3 par heure et par connexion, comptes vérifiés (mots de passe hachés obligatoires), impossible d'écraser un hôpital existant, statut « en attente » jusqu'à validation par ERGI. |
 | Abonnements et paiements | Statut, abonnement et paiements dans `ergi_hopitaux` : lecture seule pour l'hôpital, modifiables uniquement depuis la console ERGI. |
-| Console ERGI | Fermée à Internet (127.0.0.1), tunnel SSH, jeton à usage unique + mot de passe, session courte, anti-CSRF, journal d'audit. |
+| Console ERGI | Fermée à Internet (127.0.0.1 du serveur), seule sur son réseau Docker, tunnel SSH, jeton à usage unique + mot de passe, session courte, anti-CSRF, journal d'audit. |
+| Conteneurs (0.9.3) | Sans droits root, système de fichiers en lecture seule, aucun privilège Linux, mémoire limitée ; réseaux propres à VIGIE, aucun réseau partagé avec MbIA ; seul son Caddy est relié au frontal, qui ne voit que les Caddy des applications. |
+| Synchronisation (0.9.3) | Envoi par transaction Firestore avec fusion des modifications des autres postes : plus d'écrasement entre postes (`tests/t_conflit.js`). |
+| Comptes (0.9.3) | Firebase, hébergement, dépôt et serveur appartiennent à ERGI ; aucune configuration ni compte personnel dans le code. |
 | Secrets dans Git | `.gitignore` (.env, clés, sauvegardes, documents internes) et contrôle automatique Gitleaks à chaque envoi. |
 
 ## Reste à faire
 
 | Point | Risque | Correction prévue |
 |---|---|---|
-| Règles Firestore encore en « mode test » jusqu'à la bascule | Toute personne qui connaît le projet peut lire ou modifier les données | Bascule `BASCULE_ETAPE2.md`, **avant le 24/12/2026** |
 | Paie dans le même document que le reste de l'hôpital | Un compte de l'hôpital averti peut lire la paie hors de l'écran prévu | Document séparé, lisible par `drh`, `dg` et `admin` seulement (le jeton porte déjà le rôle) |
 | Droits vérifiés dans le navigateur à l'intérieur d'un hôpital | Un utilisateur averti peut contourner son rôle sur son poste | Règles par rôle, document par document |
 | Clé de signature des QR codes rangée avec les données de l'hôpital | Un compte de l'hôpital pourrait fabriquer de faux badges | Document à accès restreint ; renouvelable depuis la console |
-| Clé API web Firebase | Non secrète par conception, utilisable depuis un autre site | Restriction aux adresses de VIGIE ; App Check (reCAPTCHA) |
+| Clé API web Firebase | Non secrète par conception, utilisable depuis un autre site | Restriction aux adresses de VIGIE (console Google Cloud → Identifiants) ; App Check (reCAPTCHA) |
+| Taille d'un hôpital limitée à 1 Mo dans Firestore | Au-delà de ~900 Ko, seuls les 200 derniers pointages sont gardés en ligne (environ 5 mois pour 55 soignants) | Archivage mensuel des pointages dans des documents séparés |
 
 ## Règles
 

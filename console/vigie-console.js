@@ -21,7 +21,8 @@ const CONFIG = path.join(DATA, 'config.json');
 const JETONS = path.join(DATA, 'jetons.json');
 const AUDIT = path.join(DATA, 'audit.log');
 const SAUV = path.join(DATA, 'sauvegardes');
-const HOTE = '127.0.0.1';
+// 127.0.0.1 par défaut ; 0.0.0.0 dans le conteneur Docker (publié uniquement sur 127.0.0.1 du serveur, accès par tunnel SSH)
+const HOTE = process.env.VIGIE_CONSOLE_HOTE || '127.0.0.1';
 const PORT = +process.env.VIGIE_CONSOLE_PORT || 8730;
 const ITER = 310000;                       // identique à VIGIE 0.9.1
 const FORMULES = {
@@ -34,7 +35,15 @@ const FORMULES = {
 function prep(){ fs.mkdirSync(DATA, {recursive:true, mode:0o700}); fs.mkdirSync(SAUV, {recursive:true, mode:0o700}); }
 function lireJSON(f, def){ try{ return JSON.parse(fs.readFileSync(f, 'utf8')); }catch(e){ return def; } }
 function ecrireJSON(f, o){ const t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify(o, null, 2), {mode:0o600}); fs.renameSync(t, f); }
-function config(){ return lireJSON(CONFIG, {}); }
+/* Réglages par variables d'environnement (Docker) : ils complètent data/config.json */
+function reglagesEnv(c){
+  const e = process.env;
+  if(e.VIGIE_ORIGINES) c.originesVigie = e.VIGIE_ORIGINES.split(',').map(x => x.trim().replace(/\/+$/, '')).filter(Boolean);
+  if(e.VIGIE_DERRIERE_PROXY) c.derriereProxy = /^(1|true|oui)$/i.test(e.VIGIE_DERRIERE_PROXY);
+  if(e.VIGIE_CLE_SERVICE) c.cleServiceFirebase = e.VIGIE_CLE_SERVICE;
+  return c;
+}
+function config(){ return reglagesEnv(lireJSON(CONFIG, {})); }
 function sha(t){ return crypto.createHash('sha256').update(String(t)).digest('hex'); }
 function egal(a, b){ const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
 function audit(qui, action, detail){
@@ -295,12 +304,29 @@ async function api(req, res, s, url){
   return envoyer(res, 404, {erreur:'Inconnu.'});
 }
 
+/* Accès local uniquement. Dans Docker (VIGIE_CONSOLE_DOCKER=1), le port est publié sur 127.0.0.1 du
+   serveur : ces connexions arrivent par la passerelle du réseau privé de la console, et par elle seule
+   (aucun autre conteneur n'est sur ce réseau). Toute autre adresse est refusée. */
+function passerelleDocker(){
+  try{
+    for(const l of fs.readFileSync('/proc/net/route', 'utf8').split('\n').slice(1)){
+      const c = l.trim().split(/\s+/);
+      if(c[1] === '00000000' && c[2] && c[2] !== '00000000'){ const h = c[2]; return [6, 4, 2, 0].map(i => parseInt(h.substr(i, 2), 16)).join('.'); }
+    }
+  }catch(e){}
+  return null;
+}
+const PASSERELLE = /^(1|true|oui)$/i.test(process.env.VIGIE_CONSOLE_DOCKER || '') ? passerelleDocker() : null;
+function local(ip){
+  ip = String(ip || '').replace(/^::ffff:/, '');
+  return ip === '127.0.0.1' || ip === '::1' || (!!PASSERELLE && ip === PASSERELLE);
+}
 function serveur(){
   prep();
   const c = config(); if(!c.mdp) { console.error('Définissez d\'abord le mot de passe : node vigie-console.js mot-de-passe'); process.exit(1); }
   const srv = http.createServer(async (req, res) => {
     try{
-      if(req.socket.remoteAddress !== '127.0.0.1' && req.socket.remoteAddress !== '::ffff:127.0.0.1') return envoyer(res, 403, {erreur:'Accès local uniquement.'});
+      if(!local(req.socket.remoteAddress)) return envoyer(res, 403, {erreur:'Accès local uniquement.'});
       const url = new URL(req.url, 'http://' + HOTE + ':' + PORT);
       const origine = req.headers.origin;
       if(origine && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origine)) return envoyer(res, 403, {erreur:'Origine refusée.'});
@@ -343,6 +369,12 @@ function serveur(){
     J.push({h:sha(t), exp:Date.now() + 10 * 60000}); ecrireJSON(JETONS, J); audit('ERGI', 'jeton généré');
     console.log('Jeton (valable 10 minutes, une seule utilisation) :\n\n  ' + t + '\n');
   } else if(cmd === 'serveur'){
+    // Docker : tant que le mot de passe n'est pas défini, on attend (au lieu de redémarrer en boucle)
+    if(!config().mdp){
+      console.error("Console en attente : définissez le mot de passe  (docker compose exec -it console node vigie-console.js mot-de-passe)");
+      await new Promise(ok => { const t = setInterval(() => { if(config().mdp){ clearInterval(t); ok(); } }, 5000); });
+      console.log('Mot de passe défini : démarrage de la console.');
+    }
     serveur();
   } else if(cmd === 'sauvegarde'){
     const r = await sauvegarderTout('ligne de commande'); console.log('Sauvegarde : ' + r.hopitaux + ' hôpital(aux) dans ' + path.join(SAUV, r.dossier));

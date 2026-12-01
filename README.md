@@ -4,7 +4,7 @@
 
 VIGIE montre en temps réel ce qui se passe dans un établissement de santé : qui travaille, où sont les patients, quels lits sont libres. Il calcule aussi la paie. Il s'utilise dans un navigateur, sur ordinateur, tablette ou téléphone.
 
-> Version **0.9.2** (1er décembre 2026). Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
+> Version **0.9.3** (1er décembre 2026). Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
 
 ## Fonctions
 
@@ -20,25 +20,35 @@ VIGIE montre en temps réel ce qui se passe dans un établissement de santé : q
 | Messagerie | Messages entre postes, avec priorité |
 | Administration | Comptes et rôles, sauvegarde, synchronisation, journal des connexions |
 
+## Mise en ligne
+
+VIGIE tourne sur le **VPS d'ERGI** (Hostinger), en conteneurs Docker, **indépendante de MbIA** (son propre Caddy, ses propres réseaux, sa propre console) ; un frontal neutre aiguille les ports 80/443 entre les applications. Guide complet, étape par étape : **[DEPLOIEMENT.md](DEPLOIEMENT.md)**. Chaque envoi sur la branche `main` lance les tests puis le déploiement automatique (`.github/workflows/deploiement.yml`).
+
 ## Organisation du dépôt
 
 ```
-app/      Site à déployer tel quel (Cloudflare) : index.html, models/, vendor/, _headers
-src/      Sources des modules et script d'assemblage de app/index.html
-tests/    Tests automatiques (Playwright) : non-régression, parcours, paie, XSS, sécurité
-console/  Console Admin ERGI VIGIE et service d'authentification VIGIE (voir console/README.md)
+app/                Application assemblée (publiée par le conteneur vigie-web) : index.html, models/, vendor/
+src/                Sources des modules et script d'assemblage de app/index.html
+tests/              Tests automatiques (Playwright) : non-régression, parcours, paie, synchronisation, XSS, sécurité
+console/            Console Admin ERGI et service d'authentification (voir console/README.md)
+deploiement/        Images Docker (web, serveur), Caddyfile de VIGIE, script deployer.sh
+docker-compose.yml  Les quatre conteneurs : vigie-caddy, vigie-web, vigie-auth, vigie-console
+frontal/            Frontal neutre du serveur (HAProxy, ports 80/443) et son installation
+.env.exemple        Modèle des réglages du serveur (le vrai .env reste sur le VPS, jamais dans Git)
 firestore.rules     Règles de la base : chaque hôpital n'accède qu'à ses propres données
-BASCULE_ETAPE2.md   Procédure de mise en service des règles (avant le 24/12/2026)
+DEPLOIEMENT.md      Mise en ligne pas à pas
 ```
 
-`app/` ne doit contenir **que** le logiciel : tout ce dossier est publié. Les documents internes (documentation technique, sauvegardes, exports) n'ont rien à faire dans ce dépôt.
+`app/` ne doit contenir **que** le logiciel : tout ce dossier est publié. Les documents internes (documentation technique, sauvegardes, exports) n'ont rien à faire dans ce dépôt. Aucun compte, aucune clé et aucune configuration propre à un serveur n'est écrite dans le code : tout vient du fichier `.env` du serveur.
 
 ## Architecture
 
-- **Application web statique** : `app/index.html` contient l'interface et la logique (modules `VG` synchronisation et messagerie, `PP` parcours patient et lits, `RH` paie et congés, sécurité).
-- **Données** : Firebase Cloud Firestore (projet `vigie-7309b`). Chaque établissement a son document ; les ordinateurs d'un même hôpital partagent ses données.
+- **Application web statique** : `app/index.html` contient l'interface et la logique (modules `VG` synchronisation et messagerie, `PP` parcours patient et lits, `RH` paie et congés, sécurité, `VIGIE_sync` fusion des modifications entre postes).
+- **Configuration** : `config.js`, généré au déploiement à partir du fichier `.env` (projet Firebase, adresse du service d'authentification).
+- **Données** : Firebase Cloud Firestore, **projet d'ERGI**. Chaque établissement a son document ; les ordinateurs d'un même hôpital partagent ses données. Depuis la 0.9.3, les modifications faites en même temps sur plusieurs postes sont **fusionnées** (transaction Firestore + fusion à trois voies) au lieu de s'écraser : plus de pointage perdu aux changements d'équipe (`tests/t_conflit.js`).
+- **Authentification** : `console/vigie-auth.js` vérifie les mots de passe et remet un jeton Firebase par hôpital ; il est servi à la même adresse que VIGIE, sous `/auth`.
 - **Bibliothèques locales** (`app/vendor/`, aucun chargement depuis un CDN) : face-api (reconnaissance faciale), jsQR, read-excel-file, SDK Firebase 10.14.1.
-- **Hébergement** : Cloudflare. Le fichier `app/_headers` ajoute les en-têtes de sécurité.
+- **Hébergement** : VPS ERGI, conteneurs Docker sans droits root et en lecture seule ; HTTPS par le Caddy de VIGIE (certificats Let's Encrypt automatiques) ; aucun réseau partagé avec MbIA.
 
 ## Construire `app/index.html`
 
@@ -61,6 +71,7 @@ node t_xss.js       ../app       # injection de code dans toutes les données
 node t_secu.js      ../app       # mots de passe, blocage, fichiers, CSV, CSP
 node t_ergi.js      ../app       # liaison avec la console ERGI : suspension, bandeaux, commandes, erreurs
 node t_auth.js      ../app       # base verrouillée : règles Firestore + service d'authentification ERGI
+node t_conflit.js   ../app       # plusieurs postes modifient en même temps : rien ne se perd (0.9.3)
 ```
 
 Firestore est imité dans les tests : aucune donnée réelle n'est utilisée.

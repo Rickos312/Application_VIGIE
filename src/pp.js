@@ -12,16 +12,10 @@
      Méthode : ajout par-dessus, le code d'origine n'est pas modifié.
      ========================================================= */
   var PP = window.PP = {};
-  var VERSION = '0.9.2';
+  var VERSION = '0.9.3';
   var FB_VER = '10.14.1';
-  var FB_CONFIG = {
-    apiKey: "AIzaSyC7cJ7uzGEJJot-NNNjNmoX-0mLtkO4Kbk",
-    authDomain: "vigie-7309b.firebaseapp.com",
-    projectId: "vigie-7309b",
-    storageBucket: "vigie-7309b.firebasestorage.app",
-    messagingSenderId: "1032239199748",
-    appId: "1:1032239199748:web:46f00c0e9153127315a751"
-  };
+  // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
+  var FB_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;
   var JOUR_MS = 864e5;
 
   /* ---------- rôles et comptes du parcours ---------- */
@@ -214,7 +208,7 @@
       new Promise(function(ok, ko){ setTimeout(function(){ ko(new Error('delai')); }, 15000); })]);
     // 0.9.2 : une seule application Firebase (celle de VIGIE), pour partager la session d'authentification
     var apps = (m[0].getApps && m[0].getApps()) || [], app = apps.find(function(a){ return a.name === '[DEFAULT]'; });
-    if(!app) app = m[0].initializeApp(FB_CONFIG);
+    if(!app){ if(!FB_CONFIG) throw new Error('VIGIE : config.js absent (configuration Firebase)'); app = m[0].initializeApp(FB_CONFIG); }
     ST.fb = {fs:m[1], db:m[1].getFirestore(app)};
     return ST.fb;
   }

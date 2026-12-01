@@ -1,4 +1,4 @@
-# Console Admin ERGI VIGIE
+# Console Admin ERGI VIGIE et service d'authentification
 
 Back-office d'ERGI SYSTEMS NUMERIC pour gérer à distance tous les hôpitaux clients de VIGIE :
 
@@ -11,79 +11,69 @@ Back-office d'ERGI SYSTEMS NUMERIC pour gérer à distance tous les hôpitaux cl
 - **Sauvegardes** : copie de tous les hôpitaux chaque nuit à 2 h (heure de Libreville), 30 jours gardés, restauration.
 - **Journal de la console** : chaque action d'ERGI est tracée.
 
-## Sécurité d'accès
+## Installation
 
-- La console écoute **uniquement sur 127.0.0.1:8730** : elle n'est pas visible depuis Internet.
+Tout s'installe avec Docker, en même temps que le site : voir **[DEPLOIEMENT.md](../DEPLOIEMENT.md)** à la racine du dépôt.
+Les deux programmes de ce dossier tournent dans la même image (`vigie-serveur`), en deux conteneurs :
+
+| Conteneur | Programme | Accès |
+|---|---|---|
+| `vigie-auth` | `vigie-auth.js` | Public, en HTTPS : `https://ADRESSE-DE-VIGIE/auth/…` (publié par le Caddy de VIGIE) |
+| `vigie-console` | `vigie-console.js serveur` | **Uniquement** `127.0.0.1:8730` sur le serveur, par tunnel SSH |
+
+Leurs données (`config.json`, mot de passe de la console, jetons, journaux, sauvegardes) sont dans le volume Docker **`vigie-data`** (monté sur `/data`). La clé du compte de service Firebase est lue en lecture seule dans `secrets/cle-service-firebase.json` sur le serveur.
+
+## Sécurité d'accès à la console
+
+- La console n'est **jamais** visible depuis Internet : elle n'est publiée que sur `127.0.0.1:8730` du serveur.
 - On y accède par un **tunnel SSH**, puis avec une **double authentification** :
   1. un **jeton à usage unique** généré en ligne de commande sur le serveur (valable 10 minutes) ;
   2. le **mot de passe de la console** (16 caractères minimum, stocké en scrypt).
 - Session de 30 minutes d'inactivité (8 h au plus), cookie HttpOnly SameSite=Strict, protection anti-CSRF, contrôle de l'origine, CSP stricte, journal d'audit.
 
-## Installation sur le VPS (à côté de MbIA, sans le perturber)
-
-La console a son propre utilisateur (`vigie`), son propre dossier (`/opt/vigie-console`) et son propre port (8730, en local seulement). Elle ne touche ni à Nginx, ni au pare-feu, ni aux fichiers de MbIA.
+## Commandes (sur le VPS, dans `/opt/vigie`)
 
 ```bash
-# 1. Vérifier que le port 8730 est libre (aucune ligne ne doit s'afficher)
-sudo ss -ltnp | grep 8730
+# première fois : choisir le mot de passe de la console (16 caractères minimum)
+docker compose exec -it console node vigie-console.js mot-de-passe
 
-# 2. Utilisateur et dossier dédiés
-sudo useradd --system --create-home --home-dir /opt/vigie-console --shell /usr/sbin/nologin vigie
-sudo cp -r console/* /opt/vigie-console/
-sudo mkdir -p /opt/vigie-console/data && sudo chmod 700 /opt/vigie-console/data
-sudo chown -R vigie:vigie /opt/vigie-console
+# à chaque connexion : jeton à usage unique (10 minutes)
+docker compose exec console node vigie-console.js jeton
 
-# 3. Dépendance (firebase-admin)
-cd /opt/vigie-console && sudo -u vigie npm install --omit=dev
-
-# 4. Clé du compte de service Firebase (voir plus bas), copiée par scp puis :
-sudo mv ~/vigie-cle-service.json /opt/vigie-console/data/cle-service.json
-sudo chown vigie:vigie /opt/vigie-console/data/cle-service.json && sudo chmod 600 /opt/vigie-console/data/cle-service.json
-echo '{"cleServiceFirebase":"/opt/vigie-console/data/cle-service.json"}' | sudo -u vigie tee /opt/vigie-console/data/config.json
-
-# 5. Mot de passe de la console (16 caractères minimum)
-sudo -u vigie node /opt/vigie-console/vigie-console.js mot-de-passe
-
-# 6. Service
-sudo cp /opt/vigie-console/deploiement/vigie-console.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now vigie-console
-sudo systemctl status vigie-console
+# sauvegarde immédiate de tous les hôpitaux
+docker compose exec console node vigie-console.js sauvegarde
 ```
 
-## Service d'authentification VIGIE (étape 2)
-
-`vigie-auth.js` tourne à côté de la console, avec le même utilisateur et le même dossier `data/`, mais sur un autre port (127.0.0.1:8740). C'est le **seul** élément public : Nginx le publie en HTTPS sur `auth-vigie.ergisystems.com` (`deploiement/nginx-auth-vigie.conf`, nouveau fichier qui ne modifie pas la configuration de MbIA).
-
-- Il vérifie le mot de passe d'un compte VIGIE et remet un jeton Firebase valable pour l'hôpital de ce compte seulement.
-- Il inscrit les nouveaux hôpitaux (preuve de travail anti-robot, 3 par heure et par IP, statut « en attente »).
-- Il bloque après 5 échecs par compte et 30 par IP ; le bouton « Débloquer » de la console lève aussi ce blocage.
-- Journal : `data/auth.log`.
-
-Installation et ordre de bascule : voir `BASCULE_ETAPE2.md` à la racine du dépôt.
-
-## Se connecter
-
-Depuis le PC d'ERGI :
+Depuis le PC d'ERGI, ouvrir le tunnel puis **http://127.0.0.1:8730** :
 
 ```bash
 ssh -L 8730:127.0.0.1:8730 utilisateur@IP_DU_VPS
 ```
 
-Dans cette session SSH, générer un jeton :
+## Service d'authentification (`vigie-auth.js`)
 
-```bash
-sudo -u vigie node /opt/vigie-console/vigie-console.js jeton
-```
+C'est le **seul** point d'entrée public vers la base :
 
-Puis ouvrir **http://127.0.0.1:8730** sur le PC, coller le jeton et saisir le mot de passe de la console.
+- il vérifie le mot de passe d'un compte VIGIE et remet un jeton Firebase valable pour l'hôpital de ce compte seulement ;
+- il inscrit les nouveaux hôpitaux (preuve de travail anti-robot, 3 par heure et par IP, statut « en attente ») ;
+- blocage par compte (5 échecs) et par adresse IP (30 échecs en 15 min), débloquable depuis la console ;
+- journal : `auth.log` dans le volume `vigie-data` (`docker compose exec auth tail -f /data/auth.log`).
+
+Réglages par variables d'environnement (fixés dans `docker-compose.yml`) :
+
+| Variable | Rôle |
+|---|---|
+| `VIGIE_ORIGINES` | adresse(s) de VIGIE autorisées à appeler le service |
+| `VIGIE_DERRIERE_PROXY` | lire l'adresse IP réelle transmise par Caddy |
+| `VIGIE_CLE_SERVICE` | chemin de la clé du compte de service Firebase |
+| `VIGIE_AUTH_HOTE`, `VIGIE_CONSOLE_HOTE` | adresse d'écoute (`0.0.0.0` dans les conteneurs) |
 
 ## Clé du compte de service Firebase
 
-À faire par la personne propriétaire du projet Firebase `vigie-7309b` (Tiphanie) :
-Console Firebase → ⚙ Paramètres du projet → Comptes de service → **Générer une nouvelle clé privée**.
+Projet Firebase d'**ERGI** → ⚙ Paramètres du projet → Comptes de service → **Générer une nouvelle clé privée**.
 
 - Le fichier JSON donne un accès total à la base : il ne va **jamais** dans Git, ni par e-mail, ni sur WhatsApp. On le copie directement sur le serveur par `scp`, puis on le supprime du PC.
-- Le dossier `data/` (clé, mot de passe, jetons, sauvegardes, journal) est exclu de Git.
+- `secrets/` et `.env` sont exclus de Git (`.gitignore`).
 
 ## Tester sans la vraie base
 

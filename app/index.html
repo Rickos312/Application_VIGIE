@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://firestore.googleapis.com https://*.googleapis.com https://nominatim.openstreetmap.org https://auth-vigie.ergisystems.com; frame-src https://www.openstreetmap.org; media-src 'self' blob: mediastream:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://firestore.googleapis.com https://*.googleapis.com https://nominatim.openstreetmap.org; frame-src https://www.openstreetmap.org; media-src 'self' blob: mediastream:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<script src="config.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VIGIE – Veille des équipes hospitalières</title>
@@ -5002,14 +5003,8 @@ function exportRetards(){
   'use strict';
   /* ===== VIGIE ajouts étapes 2 à 4 : administrateur, Firebase, tutoriels ===== */
   var VG = window.VG = {};
-  var FIREBASE_CONFIG = {
-    apiKey: "AIzaSyC7cJ7uzGEJJot-NNNjNmoX-0mLtkO4Kbk",
-    authDomain: "vigie-7309b.firebaseapp.com",
-    projectId: "vigie-7309b",
-    storageBucket: "vigie-7309b.firebasestorage.app",
-    messagingSenderId: "1032239199748",
-    appId: "1:1032239199748:web:46f00c0e9153127315a751"
-  };
+  // Configuration web Firebase : fichier config.js genere par le serveur (voir DEPLOIEMENT.md)
+  var FIREBASE_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;
   var FB_VER = '10.14.1';
   var CLOUD = {app:null, db:null, fs:null, etat:'en attente', derniere:'', timer:null, envoi:false, relance:false, echecT:0, logoSrc:'', logoZ:null};
   var SESSION = {};
@@ -5047,7 +5042,7 @@ function exportRetards(){
     try{
       var base = new URL('vendor/firebase/' + FB_VER + '/', location.href).href;
       var m = await avecDelai(Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js')]), 15000);
-      CLOUD.app = (m[0].getApps().find(function(a){ return a.name === '[DEFAULT]'; })) || m[0].initializeApp(FIREBASE_CONFIG);
+      CLOUD.app = (m[0].getApps().find(function(a){ return a.name === '[DEFAULT]'; })) || (function(){ if(!FIREBASE_CONFIG) throw new Error('VIGIE : config.js absent (configuration Firebase)'); return m[0].initializeApp(FIREBASE_CONFIG); })();
       CLOUD.fs = m[1];
       CLOUD.db = m[1].getFirestore(CLOUD.app);
       if(window.VIGIE_auth) await VIGIE_auth.pret();
@@ -5060,7 +5055,7 @@ function exportRetards(){
     if(!snap.exists()) return null;
     var d = snap.data();
     if(d.supprime) return {supprime:true, maj: d.maj || ''};
-    return {maj: d.maj || '', data: JSON.parse(d.donnees)};
+    return {maj: d.maj || '', data: JSON.parse(d.donnees), brut: d.donnees};
   }
   function compresser(dataUrl, max){
     return new Promise(function(ok){
@@ -5105,10 +5100,31 @@ function exportRetards(){
       if(!id) return;
       var c = await firestore();
       if(CLOUD.supprime === id) return;
+      var majConnue = S.cloudMaj, sy = window.VIGIE_sync;
       S.cloudMaj = new Date().toISOString();
       var json = await preparerCloud();
       if(json.length > 1000000) throw new Error('trop volumineux');
-      await avecDelai(c.fs.setDoc(c.fs.doc(c.db, 'hopitaux', id), {nom:S.etab.nom, maj:S.cloudMaj, taille:json.length, donnees:json}), 15000);
+      var ref = c.fs.doc(c.db, 'hopitaux', id), majEnvoi = S.cloudMaj;
+      // transaction : si un autre poste a ecrit depuis notre derniere lecture, on fusionne au lieu d'ecraser
+      var res = await avecDelai(c.fs.runTransaction(c.db, async function(tx){
+        var snap = await tx.get(ref), d = snap.exists() ? snap.data() : null, envoi = json, fus = null;
+        if(sy && d && !d.supprime && d.donnees && d.maj && majConnue && d.maj !== majConnue){
+          var b = sy.base(id);
+          fus = sy.fusion3(b ? JSON.parse(b) : undefined, JSON.parse(json), JSON.parse(d.donnees));
+          fus.cloudMaj = majEnvoi; envoi = JSON.stringify(fus);
+          if(envoi.length > 1000000) throw new Error('trop volumineux');
+        }
+        tx.set(ref, {nom:S.etab.nom, maj:majEnvoi, taille:envoi.length, donnees:envoi});
+        return {envoi:envoi, fus:fus};
+      }), 20000);
+      if(res.fus){
+        // modifications faites ici pendant l'envoi : rejouees sur la version fusionnee
+        var courant = JSON.parse(await preparerCloud());
+        S = fusionner(sy.fusion3(JSON.parse(json), courant, res.fus), S); S.cloudMaj = majEnvoi; initS();
+        if(!sy.egal(courant, JSON.parse(json))) CLOUD.relance = true;
+        CLOUD.aRedessiner = true; try{ if(!occupe()) rafraichir(); }catch(x){}
+      }
+      if(sy) sy.memoriser(id, res.envoi);
       CLOUD.attente = false; S.envoiEnAttente = false; save0();
       CLOUD.etat = 'à jour'; CLOUD.derniere = S.cloudMaj;
       await envoyerPhotos(id);
@@ -5240,7 +5256,7 @@ function exportRetards(){
       var id = normaliser(S.etab.nom), d = await lireDistant(id);
       if(d && d.supprime){ CLOUD.tirage = false; effacerLocal(); window.deconnexion(); toast("Cet hôpital a été supprimé par son administrateur."); return; }
       if(d && d.maj && d.maj !== S.cloudMaj && !CLOUD.timer && !CLOUD.envoi && S.etab && normaliser(S.etab.nom) === id){
-        S = fusionner(d.data, S); S.cloudMaj = d.maj; initS(); save0();
+        S = fusionner(d.data, S); S.cloudMaj = d.maj; initS(); save0(); if(window.VIGIE_sync) VIGIE_sync.memoriser(id, d.brut);
         var moi = comptes().find(function(x){ return x.login === USER.login; });
         if(moi && moi.actif === false){ CLOUD.tirage = false; window.deconnexion(); toast('Votre compte a été désactivé.'); return; }
         await recupererPhotos(); rafraichir();
@@ -5289,7 +5305,7 @@ function exportRetards(){
               dire("Ce navigateur contient un autre hôpital qui n'est pas encore sauvegardé en ligne. Sauvegardez-le d'abord (Administration, Sauvegarder l'hôpital).");
               return;
             }
-            S = fusionner(distant.data, ancien); S.cloudMaj = distant.maj; initS(); swap = true;
+            S = fusionner(distant.data, ancien); S.cloudMaj = distant.maj; initS(); swap = true; if(window.VIGIE_sync) VIGIE_sync.memoriser(normaliser(hNom), distant.brut);
           }
         } else if(!memeHopital(hNom)){
           dire(joint ? "Hôpital introuvable. Saisissez le nom exact indiqué à la création." : "Le service en ligne est injoignable. Vérifiez votre connexion internet ou restaurez une sauvegarde.");
@@ -6335,16 +6351,10 @@ function exportRetards(){
      Méthode : ajout par-dessus, le code d'origine n'est pas modifié.
      ========================================================= */
   var PP = window.PP = {};
-  var VERSION = '0.9.2';
+  var VERSION = '0.9.3';
   var FB_VER = '10.14.1';
-  var FB_CONFIG = {
-    apiKey: "AIzaSyC7cJ7uzGEJJot-NNNjNmoX-0mLtkO4Kbk",
-    authDomain: "vigie-7309b.firebaseapp.com",
-    projectId: "vigie-7309b",
-    storageBucket: "vigie-7309b.firebasestorage.app",
-    messagingSenderId: "1032239199748",
-    appId: "1:1032239199748:web:46f00c0e9153127315a751"
-  };
+  // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
+  var FB_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;
   var JOUR_MS = 864e5;
 
   /* ---------- rôles et comptes du parcours ---------- */
@@ -6537,7 +6547,7 @@ function exportRetards(){
       new Promise(function(ok, ko){ setTimeout(function(){ ko(new Error('delai')); }, 15000); })]);
     // 0.9.2 : une seule application Firebase (celle de VIGIE), pour partager la session d'authentification
     var apps = (m[0].getApps && m[0].getApps()) || [], app = apps.find(function(a){ return a.name === '[DEFAULT]'; });
-    if(!app) app = m[0].initializeApp(FB_CONFIG);
+    if(!app){ if(!FB_CONFIG) throw new Error('VIGIE : config.js absent (configuration Firebase)'); app = m[0].initializeApp(FB_CONFIG); }
     ST.fb = {fs:m[1], db:m[1].getFirestore(app)};
     return ST.fb;
   }
@@ -8628,7 +8638,7 @@ function exportRetards(){
     try{
       var id = idHop(); if(!id || ERGI.envoyees >= 20) return;
       msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg] || /permission-denied|insufficient permissions/i.test(msg)) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
-      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.2', nav:String(navigator.userAgent).slice(0, 160)};
+      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.3', nav:String(navigator.userAgent).slice(0, 160)};
       PP.fb().then(function(f){ return f.fs.setDoc(f.fs.doc(f.db, 'ergi_erreurs', id + '--' + Date.now() + '--' + Math.random().toString(36).slice(2, 8)), o); }).catch(function(){});
     }catch(e){}
   }
@@ -8640,9 +8650,11 @@ function exportRetards(){
      remet un jeton Firebase valable pour CET hôpital seulement. Les règles
      Firestore refusent tout le reste. Le mot de passe n'est gardé qu'en
      mémoire (jamais enregistré) et seulement le temps de la session. */
-  var AUTH_URL = window.VIGIE_AUTH_URL || 'https://auth-vigie.ergisystems.com';
-  // configuration web Firebase de VIGIE (publique par conception : la protection vient des règles)
-  var FB_WEB = {apiKey:'AIzaSyC7cJ7uzGEJJot-NNNjNmoX-0mLtkO4Kbk', authDomain:'vigie-7309b.firebaseapp.com', projectId:'vigie-7309b', storageBucket:'vigie-7309b.firebasestorage.app', messagingSenderId:'1032239199748', appId:'1:1032239199748:web:46f00c0e9153127315a751'};
+  // Adresse du service d'authentification et configuration Firebase : fichier config.js
+  // généré par le serveur (voir DEPLOIEMENT.md). Par défaut : même adresse que VIGIE, chemin /auth.
+  var CFG = window.VIGIE_CONFIG || {};
+  var AUTH_URL = String(window.VIGIE_AUTH_URL || CFG.authUrl || '/auth').replace(/\/+$/, '');
+  var FB_WEB = CFG.firebase || null;
   var A = {m:null, auth:null, hopJeton:null, uid:null, dernier:null, creation:null, enCours:null, essai:0};
   function nrm(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
   function hopCourant(){ try{ return reel() && !(PP.local && PP.local()) ? nrm(S.etab.nom) : ''; }catch(e){ return ''; } }
@@ -8650,7 +8662,8 @@ function exportRetards(){
     if(A.auth) return A.auth;
     var base = new URL('vendor/firebase/10.14.1/', location.href).href;
     var m = await delai(Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js')]), 15000);
-    var app = (m[0].getApps() || []).find(function(a){ return a.name === '[DEFAULT]'; }) || m[0].initializeApp(FB_WEB);
+    var app = (m[0].getApps() || []).find(function(a){ return a.name === '[DEFAULT]'; });
+    if(!app){ if(!FB_WEB) throw new Error('VIGIE : config.js absent (configuration Firebase)'); app = m[0].initializeApp(FB_WEB); }
     var auth = m[1].getAuth(app);
     if(auth.authStateReady) await delai(auth.authStateReady(), 8000).catch(function(){});   // session déjà ouverte sur ce poste
     A.m = m[1]; A.auth = auth;
@@ -8742,6 +8755,125 @@ function exportRetards(){
   var deco0 = window.deconnexion;
   if(typeof deco0 === 'function') window.deconnexion = function(){ A.dernier = null; A.creation = null; return deco0.apply(this, arguments); };
   window.VIGIE_auth = {connecter:connecter, pret:pret, etat:function(){ return {hop:A.hopJeton, url:AUTH_URL, creation:!!A.creation, essai:A.essai, hopCourant:hopCourant(), err:A.errCreation}; }};
+})();
+
+</script>
+<script>
+/* =========================================================
+   VIGIE : fusion des modifications de plusieurs postes (synchronisation)
+   ERGI SYSTEMS NUMERIC
+
+   Problème corrigé : chaque poste renvoyait TOUT l'hôpital à chaque
+   modification, sans relire la version en ligne. Quand deux postes
+   écrivaient à moins de 15 s d'intervalle (deux bornes de pointage à 7 h),
+   le second effaçait le travail du premier (pointage perdu, paie fausse).
+
+   Principe (fusion « à trois voies », comme Git) :
+     base    = dernière version en ligne connue de CE poste
+     local   = version de ce poste (avec ses modifications)
+     distant = version en ligne actuelle (avec celles des autres postes)
+   Ce que le poste a changé depuis « base » est appliqué sur « distant ».
+   Les listes d'objets (personnel, pointages, absences...) sont fusionnées
+   élément par élément ; si les deux postes modifient la MÊME valeur,
+   la modification de ce poste (la plus récente) l'emporte.
+
+   L'envoi se fait dans une transaction Firestore : si un autre poste écrit
+   pendant ce temps, la transaction recommence avec la nouvelle version.
+   ========================================================= */
+(function(){
+  'use strict';
+  function estObjet(v){ return v !== null && typeof v === 'object' && !Array.isArray(v); }
+  function egal(a, b){
+    if(a === b) return true;
+    if(typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return false;
+    if(Array.isArray(a) !== Array.isArray(b)) return false;
+    if(Array.isArray(a)){ if(a.length !== b.length) return false; for(var i = 0; i < a.length; i++) if(!egal(a[i], b[i])) return false; return true; }
+    var ka = Object.keys(a), kb = Object.keys(b);
+    if(ka.length !== kb.length) return false;
+    for(var j = 0; j < ka.length; j++){ if(!Object.prototype.hasOwnProperty.call(b, ka[j]) || !egal(a[ka[j]], b[ka[j]])) return false; }
+    return true;
+  }
+  var CLES = ['id', 'login', 'cid', 'pid', 'code', 'nom'];
+  // identité d'un élément de liste : son identifiant s'il en a un, sinon son contenu
+  function cleDe(x, cle){ if(estObjet(x) && cle && x[cle] !== undefined && x[cle] !== null) return cle + ':' + JSON.stringify(x[cle]); return 'v:' + JSON.stringify(x); }
+  // une liste d'objets a un identifiant commun s'il est présent et unique dans chacune des versions
+  function cleCommune(listes){
+    for(var c = 0; c < CLES.length; c++){
+      var k = CLES[c], ok = true, vu = false;
+      for(var i = 0; i < listes.length && ok; i++){
+        var s = {};
+        for(var j = 0; j < listes[i].length; j++){
+          var x = listes[i][j];
+          if(!estObjet(x) || x[k] === undefined || x[k] === null){ ok = false; break; }
+          var v = JSON.stringify(x[k]); if(s[v]){ ok = false; break; } s[v] = 1; vu = true;
+        }
+      }
+      if(ok && vu) return k;
+    }
+    return null;
+  }
+  function fusionListe(b, l, r){
+    b = Array.isArray(b) ? b : [];
+    var objets = l.concat(r, b).every(estObjet);
+    if(!objets) return l;                       // liste de valeurs simples modifiée des deux côtés : ce poste l'emporte
+    var cle = cleCommune([b, l, r]);
+    var mb = {}, ml = {}, mr = {}, k, i;
+    for(i = 0; i < b.length; i++) mb[cleDe(b[i], cle)] = b[i];
+    for(i = 0; i < l.length; i++) ml[cleDe(l[i], cle)] = l[i];
+    for(i = 0; i < r.length; i++) mr[cleDe(r[i], cle)] = r[i];
+    var res = [], fait = {};
+    // ordre de la version en ligne, puis les ajouts de ce poste
+    for(i = 0; i < r.length; i++){
+      k = cleDe(r[i], cle); if(fait[k]) continue; fait[k] = 1;
+      var dansB = Object.prototype.hasOwnProperty.call(mb, k), dansL = Object.prototype.hasOwnProperty.call(ml, k);
+      if(!dansL && dansB && egal(mb[k], r[i])) continue;           // supprimé ici, inchangé ailleurs
+      if(!dansL && dansB) { res.push(r[i]); continue; }            // supprimé ici mais modifié ailleurs : on garde
+      res.push(dansL ? fusion3(dansB ? mb[k] : undefined, ml[k], r[i]) : r[i]);
+    }
+    for(i = 0; i < l.length; i++){
+      k = cleDe(l[i], cle); if(fait[k]) continue; fait[k] = 1;
+      var etaitB = Object.prototype.hasOwnProperty.call(mb, k);
+      if(etaitB && egal(mb[k], l[i])) continue;                    // supprimé ailleurs, inchangé ici
+      res.push(l[i]);                                              // ajouté ici (ou modifié ici et supprimé ailleurs)
+    }
+    return res;
+  }
+  function fusion3(b, l, r){
+    if(egal(l, r)) return l;
+    if(b !== undefined && egal(b, l)) return r;                    // seul l'autre poste a changé
+    if(b !== undefined && egal(b, r)) return l;                    // seul ce poste a changé
+    if(estObjet(l) && estObjet(r)){
+      var bo = estObjet(b) ? b : {}, res = {}, cles = {}, k;
+      Object.keys(r).forEach(function(x){ cles[x] = 1; });
+      Object.keys(l).forEach(function(x){ cles[x] = 1; });
+      for(k in cles){
+        var inL = Object.prototype.hasOwnProperty.call(l, k), inR = Object.prototype.hasOwnProperty.call(r, k), inB = Object.prototype.hasOwnProperty.call(bo, k);
+        if(inL && inR){ res[k] = fusion3(inB ? bo[k] : undefined, l[k], r[k]); continue; }
+        if(inL){ if(inB && egal(bo[k], l[k])) continue; res[k] = l[k]; continue; }   // supprimé ailleurs
+        if(inB && egal(bo[k], r[k])) continue;                                         // supprimé ici
+        res[k] = r[k];
+      }
+      return res;
+    }
+    if(Array.isArray(l) && Array.isArray(r)) return fusionListe(b, l, r);
+    return l;                                                      // conflit sur une même valeur : ce poste l'emporte
+  }
+
+  /* ---------- « base » : dernière version en ligne connue de ce poste (survit au rechargement) ---------- */
+  var MEM = {};
+  function cleBase(id){ return 'vigie.syncbase.' + id; }
+  function memoriser(id, json){
+    if(!id || typeof json !== 'string') return;
+    MEM[id] = json;
+    try{ localStorage.setItem(cleBase(id), json); }catch(e){ /* stockage plein : la base reste en mémoire */ }
+  }
+  function lire(id){
+    if(MEM[id]) return MEM[id];
+    try{ return localStorage.getItem(cleBase(id)); }catch(e){ return null; }
+  }
+  function oublier(id){ delete MEM[id]; try{ localStorage.removeItem(cleBase(id)); }catch(e){} }
+
+  window.VIGIE_sync = { fusion3: fusion3, memoriser: memoriser, base: lire, oublier: oublier, egal: egal };
 })();
 
 </script>

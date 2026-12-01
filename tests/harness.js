@@ -73,6 +73,8 @@ async function binder(ctx){
     if(op === 'set'){ ecrire(a, b, c); return true; }
     if(op === 'commit'){ for(const p of Object.keys(a)){ const r = STORE.get(p); if((r ? r.v : 0) !== a[p]) return false; } b.forEach(w => ecrire(w[0], w[1], w[2])); return true; }
   });
+  // config.js : configuration de test (sur le serveur, il est genere a partir du fichier .env)
+  await ctx.route('**/config.js', r => r.fulfill({status:200, contentType:'text/javascript', body:'window.VIGIE_CONFIG = ' + JSON.stringify({firebase:{apiKey:'cle-de-test', authDomain:'test.firebaseapp.com', projectId:'vigie-test', appId:'1:1:web:test'}, authUrl:'/auth'}) + ';'}));
   await ctx.route('https://www.gstatic.com/**', r => r.fulfill({status:200, contentType:'text/javascript', headers:{'access-control-allow-origin':'*'}, body: r.request().url().includes('firestore') ? FS_MOD : APP_MOD}));
   await ctx.route('**/vendor/firebase/**', r => r.fulfill({status:200, contentType:'text/javascript', headers:{'access-control-allow-origin':'*'}, body: r.request().url().includes('firestore') ? FS_MOD : r.request().url().includes('firebase-auth') ? AUTH_MOD : APP_MOD}));
   await ctx.route(/^https?:\/\/(?!localhost)/, r => { if(r.request().url().includes('gstatic.com')) return r.fallback(); r.abort(); });

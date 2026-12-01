@@ -1,6 +1,7 @@
 rules_version = '2';
 // =========================================================================
-// Règles Firestore de VIGIE (projet vigie-7309b) – ERGI SYSTEMS NUMERIC
+// Règles Firestore de VIGIE (projet Firebase d'ERGI) – ERGI SYSTEMS NUMERIC
+// À publier dans la console Firebase : Firestore → Règles (voir DEPLOIEMENT.md, étape 2).
 //
 // Chaque poste reçoit du service d'authentification ERGI un jeton qui porte
 // l'hôpital du compte (« hop ») et son rôle (« role »). Un poste ne peut

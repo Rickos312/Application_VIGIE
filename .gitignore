@@ -1,6 +1,9 @@
 # Secrets : ne jamais versionner
 .env
 .env.*
+# AJOUTE (0.9.3) : les modeles de reglages, sans aucune valeur secrete, sont versionnes
+!.env.exemple
+!frontal/.env.exemple
 *.pem
 *.key
 *.p12

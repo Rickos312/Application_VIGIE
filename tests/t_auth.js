@@ -6,7 +6,8 @@ fs.writeFileSync(path.join(DATA, 'config.json'), JSON.stringify({originesVigie:[
 process.env.VIGIE_CONSOLE_DATA = DATA;
 const AUTH = require(path.resolve(CONSOLE, 'vigie-auth.js'));
 const log = [], ok = (t, v) => log.push((v ? 'OK   ' : 'ÉCHEC ') + t);
-const URL_AUTH = 'https://auth-vigie.ergisystems.com';
+// 0.9.3 : le service d'authentification est servi a la meme adresse que VIGIE, chemin /auth (proxy Caddy)
+const URL_AUTH = 'http://localhost:' + PORT + '/auth';
 
 // la base du service d'authentification = la base imitée des tests
 const baseTest = {

@@ -1,0 +1,152 @@
+# =====================================================================
+#  VIGIE - deploiement Docker sur le VPS ERGI (Hostinger)
+#  ERGI SYSTEMS NUMERIC
+#
+#  VIGIE est une application INDEPENDANTE de MbIA : ses conteneurs, ses
+#  reseaux, ses volumes, son Caddy (HTTPS) et sa console d'administration
+#  lui appartiennent. Elle ne partage AUCUN reseau avec MbIA.
+#
+#  Quatre conteneurs :
+#    caddy    HTTPS de VIGIE (certificats Let's Encrypt)   <- recoit les visites du frontal
+#    web      le site VIGIE (Nginx sans root)
+#    auth     service d'authentification (jetons Firebase), sous /auth
+#    console  Console Admin ERGI de VIGIE + sauvegarde de nuit -> 127.0.0.1:8730 (tunnel SSH)
+#
+#  Les ports 80/443 du serveur sont tenus par le FRONTAL (dossier frontal/),
+#  neutre, qui aiguille chaque adresse vers l'application concernee.
+#
+#  Tous les reglages sont dans le fichier .env (modele : .env.exemple).
+#  Installation et mise a jour : sudo bash deploiement/deployer.sh  (voir DEPLOIEMENT.md)
+# =====================================================================
+name: vigie                                   # nom du projet : prefixe propre a VIGIE (aucun melange avec "mbia")
+
+x-securite: &securite                         # reglages de securite communs a tous les conteneurs
+  restart: unless-stopped                     # redemarre seul apres une panne ou un redemarrage du serveur
+  read_only: true                             # systeme de fichiers en lecture seule
+  cap_drop: [ALL]                             # aucun privilege Linux
+  security_opt: ["no-new-privileges:true"]    # impossible de gagner des droits en cours de route
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }   # journaux limites a 30 Mo par conteneur
+
+services:
+  # ------------------------------------------------------------------
+  # AJOUTE : le Caddy de VIGIE (avant, VIGIE passait par le Caddy de MbIA)
+  # ------------------------------------------------------------------
+  caddy:
+    <<: *securite
+    image: caddy:2.8-alpine                   # version figee
+    container_name: vigie-caddy               # nom vise par le frontal (frontal/haproxy.cfg)
+    cap_add: [NET_BIND_SERVICE]               # seul privilege rendu : ecouter sur les ports 80/443 DANS le conteneur
+    # aucun "ports:" : rien n'est publie sur le serveur, seul le frontal joint ce conteneur
+    environment:
+      VIGIE_DOMAINE: ${VIGIE_DOMAINE:?renseignez VIGIE_DOMAINE dans .env}   # adresse publique de VIGIE
+      EMAIL_HTTPS: ${EMAIL_HTTPS:?renseignez EMAIL_HTTPS dans .env}         # e-mail Let's Encrypt
+    volumes:
+      - ./deploiement/caddy/Caddyfile:/etc/caddy/Caddyfile:ro   # configuration de VIGIE, en lecture seule
+      - vigie-caddy-data:/data                # certificats HTTPS de VIGIE (gardes entre les mises a jour)
+      - vigie-caddy-config:/config            # etat interne de Caddy
+    tmpfs: ["/tmp:size=16m"]
+    deploy: { resources: { limits: { memory: 128m } } }
+    depends_on:
+      web: { condition: service_healthy }     # n'accepte des visites que quand le site est pret
+      auth: { condition: service_healthy }
+    networks: [frontal-vigie, vigie]          # frontal-vigie : lien avec le frontal ; vigie : reseau prive de VIGIE
+
+  web:
+    <<: *securite
+    build:
+      context: .
+      dockerfile: deploiement/web/Dockerfile
+      args:
+        FIREBASE_API_KEY: ${FIREBASE_API_KEY:?renseignez FIREBASE_API_KEY dans .env}
+        FIREBASE_AUTH_DOMAIN: ${FIREBASE_AUTH_DOMAIN:?renseignez FIREBASE_AUTH_DOMAIN dans .env}
+        FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?renseignez FIREBASE_PROJECT_ID dans .env}
+        FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-}
+        FIREBASE_MESSAGING_SENDER_ID: ${FIREBASE_MESSAGING_SENDER_ID:-}
+        FIREBASE_APP_ID: ${FIREBASE_APP_ID:?renseignez FIREBASE_APP_ID dans .env}
+        VIGIE_VERSION: ${VIGIE_VERSION:-0.9.3}
+    image: vigie-web:${VIGIE_VERSION:-0.9.3}
+    container_name: vigie-web
+    tmpfs: ["/tmp:size=16m"]
+    deploy: { resources: { limits: { memory: 128m } } }
+    # MODIFIE : etait "networks: [proxy]" (reseau partage avec le Caddy de MbIA) ;
+    # maintenant uniquement le reseau prive de VIGIE
+    networks: [vigie]
+
+  auth:
+    <<: *securite
+    build:
+      context: .
+      dockerfile: deploiement/serveur/Dockerfile
+    image: vigie-serveur:${VIGIE_VERSION:-0.9.3}
+    container_name: vigie-auth
+    command: ["node", "vigie-auth.js"]
+    environment:
+      VIGIE_AUTH_HOTE: 0.0.0.0
+      VIGIE_AUTH_PORT: "8740"
+      VIGIE_ORIGINES: https://${VIGIE_DOMAINE:?renseignez VIGIE_DOMAINE dans .env}
+      VIGIE_DERRIERE_PROXY: "1"
+      VIGIE_CLE_SERVICE: /run/secrets/cle-service-firebase.json
+    volumes:
+      - vigie-data:/data
+      - ./secrets/cle-service-firebase.json:/run/secrets/cle-service-firebase.json:ro
+    tmpfs: ["/tmp:size=16m"]
+    deploy: { resources: { limits: { memory: 256m } } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8740/sante').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    # MODIFIE : etait "networks: [proxy]" (reseau partage avec le Caddy de MbIA) ;
+    # maintenant uniquement le reseau prive de VIGIE
+    networks: [vigie]
+
+  # Console Admin ERGI de VIGIE : distincte de toute console de MbIA
+  # (son propre conteneur, son propre reseau, son propre port local, ses propres donnees)
+  console:
+    <<: *securite
+    image: vigie-serveur:${VIGIE_VERSION:-0.9.3}
+    container_name: vigie-console
+    command: ["node", "vigie-console.js", "serveur"]
+    depends_on:
+      auth: { condition: service_started }
+    environment:
+      VIGIE_CONSOLE_HOTE: 0.0.0.0
+      VIGIE_CONSOLE_DOCKER: "1"
+      VIGIE_CLE_SERVICE: /run/secrets/cle-service-firebase.json
+    volumes:
+      - vigie-data:/data
+      - ./secrets/cle-service-firebase.json:/run/secrets/cle-service-firebase.json:ro
+    tmpfs: ["/tmp:size=16m"]
+    # visible UNIQUEMENT depuis le serveur lui-meme : on y accede par tunnel SSH
+    # MODIFIE : port local reglable dans .env (VIGIE_CONSOLE_PORT) pour ne jamais gener MbIA
+    ports: ["127.0.0.1:${VIGIE_CONSOLE_PORT:-8730}:8730"]
+    deploy: { resources: { limits: { memory: 256m } } }
+    networks: [console]
+
+networks:
+  # SUPPRIME : le reseau externe "proxy" (vigie-proxy) partage avec le Caddy de MbIA :
+  #   proxy:
+  #     name: ${VIGIE_RESEAU_PROXY:-vigie-proxy}
+  #     external: true
+  # AJOUTE : lien avec le frontal, et lui seul (cree par deployer.sh s'il n'existe pas)
+  frontal-vigie:
+    name: frontal-vigie
+    external: true
+  # AJOUTE : reseau prive de VIGIE (caddy, web, auth) ; MbIA n'y a pas acces
+  vigie:
+    name: vigie-prive
+  # reseau prive de la console : elle y est seule (meme le service d'authentification ne la voit pas)
+  console:
+    name: vigie-console
+
+volumes:
+  # donnees du serveur ERGI : NE PAS SUPPRIMER (mots de passe de la console, journaux, sauvegardes)
+  vigie-data:
+    name: vigie-data
+  vigie-caddy-data:                           # AJOUTE : certificats HTTPS de VIGIE
+    name: vigie-caddy-data
+  vigie-caddy-config:                         # AJOUTE : configuration interne du Caddy de VIGIE
+    name: vigie-caddy-config

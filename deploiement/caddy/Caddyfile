@@ -1,0 +1,52 @@
+# =====================================================================
+#  VIGIE - Caddy propre a VIGIE (conteneur vigie-caddy)
+#  ERGI SYSTEMS NUMERIC
+#
+#  AJOUTE (0.9.3) : VIGIE a son propre Caddy et ses propres certificats HTTPS.
+#  Il ne publie AUCUN port sur le serveur : il recoit les visites par le
+#  frontal (HAProxy, dossier frontal/), qui lui transmet uniquement le trafic
+#  de l'adresse de VIGIE, sans le dechiffrer. MbIA garde son Caddy a lui.
+#  Les valeurs {$...} viennent du fichier .env (via docker-compose.yml).
+# =====================================================================
+{
+	# e-mail pour Let's Encrypt (avis d'expiration des certificats)
+	email {$EMAIL_HTTPS}
+	# le frontal envoie l'adresse IP reelle du visiteur (protocole PROXY v2) :
+	# indispensable pour que le blocage par adresse IP du service d'authentification
+	# vise le bon visiteur (sinon tous les visiteurs auraient l'adresse du frontal).
+	# Seulement sur le port 443 (tout le trafic reel, connexion comprise).
+	# Le port 80 ne sert qu'a la redirection vers HTTPS et aux certificats : il n'en a pas besoin.
+	servers :443 {
+		listener_wrappers {
+			proxy_protocol {
+				# accepte ce protocole uniquement depuis les reseaux prives Docker (le frontal)
+				allow 172.16.0.0/12 10.0.0.0/8 192.168.0.0/16
+				timeout 5s
+			}
+			# le chiffrement HTTPS se fait APRES la lecture de l'adresse IP
+			tls
+		}
+	}
+	# SUPPRIME (essai) : bloc "servers :80 { listener_wrappers { proxy_protocol ... } }",
+	# Caddy ne l'applique pas a son serveur de redirection (reponse 400) ; inutile sur le port 80.
+}
+
+# l'adresse publique de VIGIE (VIGIE_DOMAINE dans .env)
+{$VIGIE_DOMAINE} {
+	# service d'authentification : https://ADRESSE/auth/... -> conteneur vigie-auth
+	handle_path /auth/* {
+		reverse_proxy vigie-auth:8740 {
+			# transmet l'adresse IP reelle du visiteur au service d'authentification
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	# tout le reste : le site VIGIE (conteneur vigie-web)
+	handle {
+		reverse_proxy vigie-web:8080
+	}
+	# journal des visites dans la sortie du conteneur (docker compose logs caddy)
+	log {
+		output stdout
+		format console
+	}
+}
