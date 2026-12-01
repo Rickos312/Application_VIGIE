@@ -14,16 +14,40 @@ function serveur(dir, port){
 
 const APP_MOD = `const apps=[];export function initializeApp(o,n){n=n||'[DEFAULT]';if(apps.find(a=>a.name===n)){throw new Error('duplicate-app '+n);}const a={name:n,options:o};apps.push(a);return a;}export function getApps(){return apps.slice();}export function getApp(n){n=n||'[DEFAULT]';return apps.find(a=>a.name===n);}`;
 const FS_MOD = `
+window.__fsA=(op,a,b,c)=>window.__fs(op,a===undefined?null:a,b===undefined?null:b,c===undefined?null:c,window.__claims||null);
 export function getFirestore(app){return {app};}
 export function doc(db,c,id){return {path:c+'/'+id,id};}
 export function deleteField(){return {__op:'del'};}
 export function arrayUnion(...v){return {__op:'union',v};}
 function snap(r){const d=r&&r.data?JSON.parse(JSON.stringify(r.data)):undefined;return {exists:()=>!!d,data:()=>d};}
-export async function getDoc(ref){return snap(await window.__fs('get',ref.path));}
-export async function setDoc(ref,data,o){await window.__fs('set',ref.path,data,!!(o&&o.merge));}
-export function onSnapshot(ref,cb,err){let v=-1,stop=false;const t=async()=>{if(stop)return;try{const r=await window.__fs('get',ref.path);if(r.v!==v){v=r.v;cb(snap(r));}}catch(e){}if(!stop)setTimeout(t,250);};t();return ()=>{stop=true;};}
-export async function runTransaction(db,fn){for(let i=0;i<8;i++){const reads={},writes=[];const tx={get:async ref=>{const r=await window.__fs('get',ref.path);reads[ref.path]=r.v;return snap(r);},set:(ref,d,o)=>{writes.push([ref.path,d,!!(o&&o.merge)]);return tx;}};const res=await fn(tx);if(await window.__fs('commit',reads,writes))return res;}throw new Error('transaction abandonnee');}
+export async function getDoc(ref){return snap(await window.__fsA('get',ref.path));}
+export async function setDoc(ref,data,o){await window.__fsA('set',ref.path,data,!!(o&&o.merge));}
+export function onSnapshot(ref,cb,err){let v=-1,stop=false;const t=async()=>{if(stop)return;try{const r=await window.__fsA('get',ref.path);if(r.v!==v){v=r.v;cb(snap(r));}}catch(e){}if(!stop)setTimeout(t,250);};t();return ()=>{stop=true;};}
+export async function runTransaction(db,fn){for(let i=0;i<8;i++){const reads={},writes=[];const tx={get:async ref=>{const r=await window.__fsA('get',ref.path);reads[ref.path]=r.v;return snap(r);},set:(ref,d,o)=>{writes.push([ref.path,d,!!(o&&o.merge)]);return tx;}};const res=await fn(tx);if(await window.__fsA('commit',reads,writes))return res;}throw new Error('transaction abandonnee');}
 `;
+
+
+// Firebase Auth imité : jeton de test du service d'authentification (claims dans la 2e partie)
+const AUTH_MOD = `
+function lire(){ try{ return JSON.parse(localStorage.getItem('__mockauth')||'null'); }catch(e){ return null; } }
+function user(p){ return p ? {uid:p.uid, getIdTokenResult:async()=>({claims:p.claims})} : null; }
+export function getAuth(app){ if(!window.__authObj){ const p=lire(); window.__claims=p?p.claims:null; window.__authObj={currentUser:user(p), authStateReady:async()=>{}}; } return window.__authObj; }
+export async function signInWithCustomToken(auth,t){ const p=JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))))); localStorage.setItem('__mockauth',JSON.stringify(p)); window.__claims=p.claims; auth.currentUser=user(p); return {user:auth.currentUser}; }
+export async function signOut(auth){ localStorage.removeItem('__mockauth'); window.__claims=null; auth.currentUser=null; }
+`;
+// Mêmes règles que firestore.rules (activées par REGLES.actif)
+const REGLES = { actif:false, refus:[] };
+function regle(op, p, data, claims){
+  if(!REGLES.actif) return true;
+  const hop = claims && typeof claims.hop === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(claims.hop) ? claims.hop : null;
+  const i = p.indexOf('/'), col = p.slice(0, i), id = p.slice(i + 1);
+  const mien = hop && (id === hop || (id.indexOf(hop + '--') === 0 && id.length > hop.length + 2));
+  if(col === 'hopitaux') return !!mien;
+  if(col === 'ergi_hopitaux') return op === 'get' && !!hop && id === hop;
+  if(col === 'ergi_erreurs') return op === 'set' && !!hop && id.indexOf(hop + '--') === 0 && data && data.hop === hop && Object.keys(data).every(k => ['hop','t','msg','src','login','vue','version','nav'].includes(k)) && String(data.msg).length <= 500;
+  return false;
+}
+function refuser(op, p){ REGLES.refus.push(op + ' ' + p); throw new Error('permission-denied'); }
 
 const STORE = new Map();
 function isObj(v){ return v && typeof v === 'object' && !Array.isArray(v); }
@@ -40,14 +64,17 @@ function fusion(t, s){
 function ecrire(p, d, merge){ const c = STORE.get(p); const data = merge && c ? fusion(JSON.parse(JSON.stringify(c.data)), d) : fusion({}, d); STORE.set(p, {v:(c ? c.v : 0) + 1, data}); }
 const OPS = { total:0 };
 async function binder(ctx){
-  await ctx.exposeBinding('__fs', (src, op, a, b, c) => {
+  await ctx.exposeBinding('__fs', (src, op, a, b, c, claims) => {
     OPS.total++;
+    if(op === 'get' && !regle('get', a, null, claims)) refuser('get', a);
+    if(op === 'set' && !regle('set', a, b, claims)) refuser('set', a);
+    if(op === 'commit'){ for(const p of Object.keys(a)) if(!regle('get', p, null, claims)) refuser('get', p); for(const w of b) if(!regle('set', w[0], w[1], claims)) refuser('set', w[0]); }
     if(op === 'get'){ const r = STORE.get(a); return r ? {v:r.v, data:r.data} : {v:0, data:null}; }
     if(op === 'set'){ ecrire(a, b, c); return true; }
     if(op === 'commit'){ for(const p of Object.keys(a)){ const r = STORE.get(p); if((r ? r.v : 0) !== a[p]) return false; } b.forEach(w => ecrire(w[0], w[1], w[2])); return true; }
   });
   await ctx.route('https://www.gstatic.com/**', r => r.fulfill({status:200, contentType:'text/javascript', headers:{'access-control-allow-origin':'*'}, body: r.request().url().includes('firestore') ? FS_MOD : APP_MOD}));
-  await ctx.route('**/vendor/firebase/**', r => r.fulfill({status:200, contentType:'text/javascript', headers:{'access-control-allow-origin':'*'}, body: r.request().url().includes('firestore') ? FS_MOD : APP_MOD}));
+  await ctx.route('**/vendor/firebase/**', r => r.fulfill({status:200, contentType:'text/javascript', headers:{'access-control-allow-origin':'*'}, body: r.request().url().includes('firestore') ? FS_MOD : r.request().url().includes('firebase-auth') ? AUTH_MOD : APP_MOD}));
   await ctx.route(/^https?:\/\/(?!localhost)/, r => { if(r.request().url().includes('gstatic.com')) return r.fallback(); r.abort(); });
 }
 async function ordinateur(browser, nom, url, opts){
@@ -62,4 +89,4 @@ async function ordinateur(browser, nom, url, opts){
   page.nom = nom; page.ctx = ctx;
   return page;
 }
-module.exports = { chromium, serveur, ordinateur, STORE, OPS };
+module.exports = { chromium, serveur, ordinateur, STORE, OPS, REGLES };

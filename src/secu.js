@@ -1,5 +1,6 @@
 /* =========================================================
-   VIGIE 0.9.1 – SÉCURITÉ (module ajouté, ERGI SYSTEMS NUMERIC)
+   VIGIE 0.9.2 – SÉCURITÉ (module ajouté, ERGI SYSTEMS NUMERIC)
+   - 0.9.2 : accès à la base par jeton du service d'authentification ERGI
    - Mots de passe : PBKDF2-HMAC-SHA256 (310 000 tours, sel de 16 octets),
      conversion automatique des anciens hachages à la connexion réussie.
    - « demo » n'ouvre plus aucun compte dans un véritable établissement.
@@ -63,63 +64,7 @@
       var salt = new Uint8Array((selHex.match(/../g) || []).map(function(h){ return parseInt(h, 16); }));
       return hex(derive(new TextEncoder().encode(String(pwd)), salt, it));
     };
-  
-  /* ---------- liaison avec la console Admin ERGI ----------
-     - lit « ergi_hopitaux/<hôpital> » : statut (actif, en attente, suspendu), abonnement, commandes ;
-     - hôpital suspendu : écran de blocage ; en attente ou abonnement expiré : bandeau ;
-     - commandes : « debloquer » (efface les échecs de connexion sur ce poste), « recharger » (resynchronisation) ;
-     - erreurs techniques remontées dans « ergi_erreurs » (20 par session au plus). */
-  var ERGI = {e:null, envoyees:0, vues:{}};
-  function idHop(){ try{ return reel() && window.PP && PP.hop ? PP.hop() : null; }catch(e){ return null; } }
-  function faits(){ try{ return JSON.parse(localStorage.getItem('vigie.ergi.faits') || '[]'); }catch(e){ return []; } }
-  function bandeau(id, html, bloquant){
-    var b = document.getElementById(id);
-    if(!html){ if(b) b.remove(); return; }
-    if(!b){ b = document.createElement('div'); b.id = id; document.body.appendChild(b); }
-    b.setAttribute('style', bloquant
-      ? 'position:fixed;inset:0;z-index:99999;background:rgba(7,26,61,.96);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font:16px/1.6 system-ui,sans-serif'
-      : 'position:fixed;left:0;right:0;top:0;z-index:9999;background:#fff1d0;color:#6b4500;text-align:center;padding:6px 12px;font:13px system-ui,sans-serif;border-bottom:1px solid #e8b84a');
-    b.innerHTML = html;
-  }
-  function appliquerErgi(e){
-    ERGI.e = e;
-    if(!e){ bandeau('ergi_bloc'); bandeau('ergi_info'); return; }
-    var fin = e.abonnement && e.abonnement.fin, auj = new Date().toISOString().slice(0, 10);
-    if(e.statut === 'suspendu'){
-      bandeau('ergi_bloc', '<div><div style="font-size:26px;font-weight:800;margin-bottom:10px">Accès suspendu</div><div>L\'accès de votre établissement à VIGIE est suspendu' + (e.motif ? ' : ' + esc(e.motif) : '.') + '</div><div style="margin-top:14px;color:#bfe3f0">Contactez ERGI SYSTEMS NUMERIC : +241 062 49 77 16 · service-client@ergisystems.com</div></div>', true);
-    } else bandeau('ergi_bloc');
-    if(e.statut === 'en_attente') bandeau('ergi_info', 'Votre établissement est en attente de validation par ERGI SYSTEMS NUMERIC.');
-    else if(e.statut === 'actif' && fin && fin < auj) bandeau('ergi_info', 'Votre abonnement VIGIE est arrivé à échéance le ' + esc(fin) + '. Contactez ERGI SYSTEMS NUMERIC pour le renouveler.');
-    else bandeau('ergi_info');
-    var F = faits(), nouveaux = (e.commandes || []).filter(function(c){ return c && c.id && F.indexOf(c.id) < 0; });
-    nouveaux.forEach(function(c){
-      if(c.type === 'debloquer'){ var t = lireEchecs(); Object.keys(t).forEach(function(k){ if(!c.login || k.split('|')[1] === String(c.login).toLowerCase()) delete t[k]; }); ecrireEchecs(t); }
-      F.push(c.id);
-    });
-    try{ localStorage.setItem('vigie.ergi.faits', JSON.stringify(F.slice(-200))); }catch(x){}
-    if(nouveaux.some(function(c){ return c.type === 'recharger'; })){
-      try{ toast('Mise à jour demandée par ERGI : VIGIE va se recharger.'); }catch(x){}
-      setTimeout(function(){ location.reload(); }, 4000);
-    }
-  }
-  async function lireErgi(){
-    var id = idHop(); if(!id) return;
-    try{ var f = await PP.fb(), d = await f.fs.getDoc(f.fs.doc(f.db, 'ergi_hopitaux', id)); appliquerErgi(d.exists() ? d.data() : null); }catch(e){}
-  }
-  window.VIGIE_ergi = {lire: lireErgi, appliquer: appliquerErgi, etat: function(){ return ERGI.e; }};
-  setTimeout(lireErgi, 4000); setInterval(lireErgi, 60000);
-
-  function signaler(msg, src){
-    try{
-      var id = idHop(); if(!id || ERGI.envoyees >= 20) return;
-      msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg]) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
-      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(window.USER && USER.login) || '', vue:window.VIEW || '', version:'0.9.1', nav:String(navigator.userAgent).slice(0, 160)};
-      PP.fb().then(function(f){ return f.fs.setDoc(f.fs.doc(f.db, 'ergi_erreurs', id + '--' + Date.now() + '--' + Math.random().toString(36).slice(2, 8)), o); }).catch(function(){});
-    }catch(e){}
-  }
-  window.addEventListener('error', function(ev){ if(ev && ev.message) signaler(ev.message, (ev.filename || '').split('/').pop() + ':' + (ev.lineno || '') + ':' + (ev.colno || '')); });
-  window.addEventListener('unhandledrejection', function(ev){ var r = ev && ev.reason; signaler('Promesse rejetée : ' + (r && r.message ? r.message : String(r)), r && r.stack ? String(r.stack).split('\n')[1] : ''); });
-})();
+  })();
   window.VIGIE_PBKDF2 = P2;
 
   function reel(){ try{ return !!(S && S.etab && S.etab.nom); }catch(e){ return false; } }
@@ -371,11 +316,119 @@
   function signaler(msg, src){
     try{
       var id = idHop(); if(!id || ERGI.envoyees >= 20) return;
-      msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg]) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
-      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(window.USER && USER.login) || '', vue:window.VIEW || '', version:'0.9.1', nav:String(navigator.userAgent).slice(0, 160)};
+      msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg] || /permission-denied|insufficient permissions/i.test(msg)) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
+      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.2', nav:String(navigator.userAgent).slice(0, 160)};
       PP.fb().then(function(f){ return f.fs.setDoc(f.fs.doc(f.db, 'ergi_erreurs', id + '--' + Date.now() + '--' + Math.random().toString(36).slice(2, 8)), o); }).catch(function(){});
     }catch(e){}
   }
   window.addEventListener('error', function(ev){ if(ev && ev.message) signaler(ev.message, (ev.filename || '').split('/').pop() + ':' + (ev.lineno || '') + ':' + (ev.colno || '')); });
   window.addEventListener('unhandledrejection', function(ev){ var r = ev && ev.reason; signaler('Promesse rejetée : ' + (r && r.message ? r.message : String(r)), r && r.stack ? String(r.stack).split('\n')[1] : ''); });
+
+  /* ---------- 0.9.2 : accès à la base par jeton du serveur ERGI ----------
+     Le mot de passe est vérifié par le service d'authentification VIGIE, qui
+     remet un jeton Firebase valable pour CET hôpital seulement. Les règles
+     Firestore refusent tout le reste. Le mot de passe n'est gardé qu'en
+     mémoire (jamais enregistré) et seulement le temps de la session. */
+  var AUTH_URL = window.VIGIE_AUTH_URL || '__AUTH_URL__';
+  // configuration web Firebase de VIGIE (publique par conception : la protection vient des règles)
+  var FB_WEB = {apiKey:'AIzaSyC7cJ7uzGEJJot-NNNjNmoX-0mLtkO4Kbk', authDomain:'vigie-7309b.firebaseapp.com', projectId:'vigie-7309b', storageBucket:'vigie-7309b.firebasestorage.app', messagingSenderId:'1032239199748', appId:'1:1032239199748:web:46f00c0e9153127315a751'};
+  var A = {m:null, auth:null, hopJeton:null, uid:null, dernier:null, creation:null, enCours:null, essai:0};
+  function nrm(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+  function hopCourant(){ try{ return reel() && !(PP.local && PP.local()) ? nrm(S.etab.nom) : ''; }catch(e){ return ''; } }
+  async function modAuth(){
+    if(A.auth) return A.auth;
+    var base = new URL('vendor/firebase/10.14.1/', location.href).href;
+    var m = await delai(Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js')]), 15000);
+    var app = (m[0].getApps() || []).find(function(a){ return a.name === '[DEFAULT]'; }) || m[0].initializeApp(FB_WEB);
+    var auth = m[1].getAuth(app);
+    if(auth.authStateReady) await delai(auth.authStateReady(), 8000).catch(function(){});   // session déjà ouverte sur ce poste
+    A.m = m[1]; A.auth = auth;
+    return A.auth;
+  }
+  async function hopDuJeton(){
+    var u = A.auth && A.auth.currentUser; if(!u) return null;
+    if(A.uid === u.uid && A.hopJeton) return A.hopJeton;
+    try{ var r = await u.getIdTokenResult(); A.uid = u.uid; A.hopJeton = r.claims && r.claims.hop || null; }catch(e){ return null; }
+    return A.hopJeton;
+  }
+  function delai(p, ms){ return new Promise(function(ok, ko){ var t = setTimeout(function(){ ko(new Error('delai')); }, ms); p.then(function(v){ clearTimeout(t); ok(v); }, function(e){ clearTimeout(t); ko(e); }); }); }
+  async function appel(chemin, corps){
+    var r = await delai(fetch(AUTH_URL + chemin, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(corps || {}), credentials:'omit', cache:'no-store'}), 20000);
+    var j = {}; try{ j = await r.json(); }catch(e){}
+    j.status = r.status; return j;
+  }
+  async function ouvrir(jeton){
+    var auth = await modAuth();
+    await A.m.signInWithCustomToken(auth, jeton);
+    A.uid = null; A.hopJeton = null; await hopDuJeton();
+    bandeau('ergi_sync');
+  }
+  /* preuve de travail demandée par le serveur avant une inscription */
+  async function resoudre(defi, bits){
+    var enc = new TextEncoder(), n = 0;
+    function ok(buf){ var b = new Uint8Array(buf), r = bits, i = 0; while(r >= 8){ if(b[i++] !== 0) return false; r -= 8; } return r === 0 || (b[i] >> (8 - r)) === 0; }
+    for(;;){
+      var lot = [];
+      for(var k = 0; k < 2000; k++) lot.push(crypto.subtle.digest('SHA-256', enc.encode(defi + ':' + (n + k))));
+      var res = await Promise.all(lot);
+      for(k = 0; k < res.length; k++) if(ok(res[k])) return n + k;
+      n += 2000;
+    }
+  }
+  async function inscrire(sec){
+    var d = await appel('/inscription/defi', {});
+    if(d.status !== 200) throw new Error(d.erreur || 'défi');
+    var nonce = await resoudre(d.defi, d.bits);
+    var donnees = window.VIGIE_preparerCloud ? await VIGIE_preparerCloud() : JSON.stringify(S);
+    return appel('/inscription', {defi:d.defi, sig:d.sig, nonce:nonce, hop:sec.hop, login:sec.login, mdp:sec.mdp, donnees:donnees});
+  }
+  /* à la connexion : mot de passe vérifié par le serveur ERGI */
+  async function connecter(hop, login, mdp){
+    if(!hop || hop === 'demo') return {};
+    A.dernier = {hop:hop, login:String(login || '').toLowerCase(), mdp:String(mdp || '')};
+    var r;
+    try{ r = await appel('/connexion', {hop:hop, login:A.dernier.login, mdp:A.dernier.mdp}); }
+    catch(e){ return {}; }                                  // serveur injoignable : connexion hors ligne
+    if(r.status === 200 && r.jeton){ try{ await ouvrir(r.jeton); }catch(e){} return {}; }
+    if(r.status === 401 || r.status === 429) return {stop:true, message:r.erreur || 'Identifiant ou mot de passe incorrect.'};
+    if(r.status === 403 && r.suspendu){ appliquerErgi({statut:'suspendu', motif:r.motif || ''}); return {stop:true, message:r.erreur}; }
+    return {};                                              // hôpital pas encore en ligne, ou erreur du service
+  }
+  /* avant chaque échange avec la base : jeton valable pour l'hôpital ouvert */
+  async function pret(){
+    var hop = hopCourant(); if(!hop) return;
+    try{ await modAuth(); }catch(e){ return; }
+    if((await hopDuJeton()) === hop) return;
+    if(A.enCours) return A.enCours;
+    var sec = (A.dernier && A.dernier.hop === hop && A.dernier.mdp) ? A.dernier : (A.creation && A.creation.hop === hop ? A.creation : null);
+    if(!sec){ if(typeof USER !== 'undefined' && USER) bandeau('ergi_sync', 'Synchronisation en ligne en pause : déconnectez-vous puis reconnectez-vous pour la reprendre.'); return; }
+    if(Date.now() - A.essai < 30000) return;
+    A.essai = Date.now();
+    A.enCours = (async function(){
+      try{
+        var r = await appel('/connexion', {hop:hop, login:sec.login, mdp:sec.mdp});
+        if(r.status === 404 && r.inconnu) r = await inscrire(sec);
+        if(r.status === 200 && r.jeton) return ouvrir(r.jeton);
+        if(r.status === 403 && r.suspendu) appliquerErgi({statut:'suspendu', motif:r.motif || ''});
+        if(r.status === 409) bandeau('ergi_sync', 'Un autre hôpital porte déjà ce nom en ligne : contactez ERGI SYSTEMS NUMERIC pour le renommer.');
+      }catch(e){}
+    })().finally(function(){ A.enCours = null; });
+    return A.enCours;
+  }
+  /* création d'un hôpital : le mot de passe du directeur sert à l'inscrire en ligne */
+  var wTerminer0 = window.wTerminer;
+  if(typeof wTerminer0 === 'function') window.wTerminer = function(){
+    var e = (typeof W !== 'undefined' && W) ? W.etab : null, nom = e && e.nom, mdp = e && e.mdp;
+    var r = wTerminer0.apply(this, arguments);
+    try{
+      if(nom && mdp){
+        var c = (S.comptes || []).filter(function(x){ return x.kdf === 'p2'; }).find(function(x){ return egal(P2(String(mdp), x.sel || '', x.it || ITER), x.mdp); });
+        if(c) A.creation = {hop:nrm(nom), login:c.login, mdp:String(mdp)};
+      }
+    }catch(x){ A.errCreation = x.message; }
+    return r;
+  };
+  var deco0 = window.deconnexion;
+  if(typeof deco0 === 'function') window.deconnexion = function(){ A.dernier = null; A.creation = null; return deco0.apply(this, arguments); };
+  window.VIGIE_auth = {connecter:connecter, pret:pret, etat:function(){ return {hop:A.hopJeton, url:AUTH_URL, creation:!!A.creation, essai:A.essai, hopCourant:hopCourant(), err:A.errCreation}; }};
 })();

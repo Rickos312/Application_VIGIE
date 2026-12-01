@@ -250,6 +250,9 @@ async function api(req, res, s, url){
     const login = String(b.login || ''), act = b.action;
     if(act === 'debloquer'){
       const e = await ergiMaj(B, id, e => { e.commandes = (e.commandes || []).concat([{id:crypto.randomBytes(6).toString('hex'), type:'debloquer', login, t:new Date().toISOString()}]).slice(-50); });
+      // blocage côté serveur d'authentification (fichier partagé, relu par vigie-auth.js)
+      const fe = path.join(DATA, 'echecs-auth.json'), E = lireJSON(fe, null);
+      if(E && E.comptes && E.comptes[id + '|' + login.toLowerCase()]){ delete E.comptes[id + '|' + login.toLowerCase()]; ecrireJSON(fe, E); }
       audit('ERGI', 'déblocage du compte', id + ' / ' + login); return envoyer(res, 200, {ok:true, commandes:e.commandes.length});
     }
     const r = await modifierHopital(B, id, S => {

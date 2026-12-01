@@ -1,5 +1,5 @@
 // Liaison VIGIE <-> console ERGI : statut, commandes, remontée d'erreurs ; export de la base imitée pour la console
-const H = require("./harness"), fs = require('fs');
+const H = require('./harness'), fs = require('fs');
 const DIR = process.argv[2], PORT = +process.argv[3] || 8170, EXPORT = process.argv[4];
 const log = [], ok = (t, v) => log.push((v ? 'OK   ' : 'ÉCHEC ') + t);
 (async () => {
@@ -37,7 +37,7 @@ const log = [], ok = (t, v) => log.push((v ? 'OK   ' : 'ÉCHEC ') + t);
   // 5. erreur remontée
   await A.evaluate(() => { setTimeout(() => { throw new Error('Erreur de test VIGIE'); }, 0); }); await A.waitForTimeout(1200);
   const errs = [...H.STORE.keys()].filter(k => k.indexOf('ergi_erreurs/') === 0).map(k => H.STORE.get(k).data);
-  ok('Erreur technique remontée à ERGI (' + errs.length + ')', errs.some(e => /Erreur de test VIGIE/.test(e.msg) && e.hop === id && e.version === '0.9.1'));
+  ok('Erreur technique remontée à ERGI (' + errs.length + ')', errs.some(e => /Erreur de test VIGIE/.test(e.msg) && e.hop === id && e.version === '0.9.2'));
   if(EXPORT){
     const o = {};
     for(const [k, r] of H.STORE){ const i = k.indexOf('/'); const col = k.slice(0, i), d = k.slice(i + 1); if(!r.data) continue; o[col] = o[col] || {}; o[col][d] = r.data; }

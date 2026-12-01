@@ -4,7 +4,7 @@
 
 VIGIE montre en temps réel ce qui se passe dans un établissement de santé : qui travaille, où sont les patients, quels lits sont libres. Il calcule aussi la paie. Il s'utilise dans un navigateur, sur ordinateur, tablette ou téléphone.
 
-> Version **0.9.1** (1er décembre 2026). Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
+> Version **0.9.2** (1er décembre 2026). Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
 
 ## Fonctions
 
@@ -26,7 +26,9 @@ VIGIE montre en temps réel ce qui se passe dans un établissement de santé : q
 app/      Site à déployer tel quel (Cloudflare) : index.html, models/, vendor/, _headers
 src/      Sources des modules et script d'assemblage de app/index.html
 tests/    Tests automatiques (Playwright) : non-régression, parcours, paie, XSS, sécurité
-console/  Console Admin ERGI VIGIE : back-office ERGI de gestion à distance des hôpitaux (voir console/README.md)
+console/  Console Admin ERGI VIGIE et service d'authentification VIGIE (voir console/README.md)
+firestore.rules     Règles de la base : chaque hôpital n'accède qu'à ses propres données
+BASCULE_ETAPE2.md   Procédure de mise en service des règles (avant le 24/12/2026)
 ```
 
 `app/` ne doit contenir **que** le logiciel : tout ce dossier est publié. Les documents internes (documentation technique, sauvegardes, exports) n'ont rien à faire dans ce dépôt.
@@ -58,6 +60,7 @@ node t_rh.js        ../app       # paie et congés, bulletin calculé à la main
 node t_xss.js       ../app       # injection de code dans toutes les données
 node t_secu.js      ../app       # mots de passe, blocage, fichiers, CSV, CSP
 node t_ergi.js      ../app       # liaison avec la console ERGI : suspension, bandeaux, commandes, erreurs
+node t_auth.js      ../app       # base verrouillée : règles Firestore + service d'authentification ERGI
 ```
 
 Firestore est imité dans les tests : aucune donnée réelle n'est utilisée.

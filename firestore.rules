@@ -1,0 +1,54 @@
+rules_version = '2';
+// =========================================================================
+// Règles Firestore de VIGIE (projet vigie-7309b) – ERGI SYSTEMS NUMERIC
+//
+// Chaque poste reçoit du service d'authentification ERGI un jeton qui porte
+// l'hôpital du compte (« hop ») et son rôle (« role »). Un poste ne peut
+// lire et écrire QUE les documents de son hôpital :
+//   hopitaux/<hop>            données de l'hôpital
+//   hopitaux/<hop>--…         parcours patient, messagerie, photos…
+// Les noms d'hôpitaux ne contiennent jamais « -- » (lettres, chiffres et
+// tirets simples), ce qui empêche un hôpital d'atteindre les documents d'un
+// autre. La console ERGI passe par le compte de service (Admin SDK) et
+// n'est pas concernée par ces règles.
+// =========================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function connecte() {
+      return request.auth != null && request.auth.token.hop is string
+        && request.auth.token.hop.matches('^[a-z0-9]+(-[a-z0-9]+)*$');
+    }
+    function monHopital(id) {
+      return connecte() && (id == request.auth.token.hop || id.matches('^' + request.auth.token.hop + '--.+$'));
+    }
+
+    // Données des hôpitaux : uniquement le sien
+    match /hopitaux/{id} {
+      allow read, write: if monHopital(id);
+    }
+
+    // Statut, abonnement et commandes décidés par ERGI : lecture seule par l'hôpital
+    match /ergi_hopitaux/{id} {
+      allow read: if connecte() && id == request.auth.token.hop;
+      allow write: if false;
+    }
+
+    // Erreurs techniques remontées par les postes : écriture seule, format contrôlé
+    match /ergi_erreurs/{id} {
+      allow create: if connecte()
+        && id.matches('^' + request.auth.token.hop + '--.+$')
+        && request.resource.data.hop == request.auth.token.hop
+        && request.resource.data.keys().hasOnly(['hop', 't', 'msg', 'src', 'login', 'vue', 'version', 'nav'])
+        && request.resource.data.msg is string && request.resource.data.msg.size() <= 500
+        && request.resource.data.src is string && request.resource.data.src.size() <= 300
+        && request.resource.data.nav is string && request.resource.data.nav.size() <= 200;
+      allow read, update, delete: if false;
+    }
+
+    // Tout le reste est fermé
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

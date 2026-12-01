@@ -50,6 +50,17 @@ sudo systemctl daemon-reload && sudo systemctl enable --now vigie-console
 sudo systemctl status vigie-console
 ```
 
+## Service d'authentification VIGIE (étape 2)
+
+`vigie-auth.js` tourne à côté de la console, avec le même utilisateur et le même dossier `data/`, mais sur un autre port (127.0.0.1:8740). C'est le **seul** élément public : Nginx le publie en HTTPS sur `auth-vigie.ergisystems.com` (`deploiement/nginx-auth-vigie.conf`, nouveau fichier qui ne modifie pas la configuration de MbIA).
+
+- Il vérifie le mot de passe d'un compte VIGIE et remet un jeton Firebase valable pour l'hôpital de ce compte seulement.
+- Il inscrit les nouveaux hôpitaux (preuve de travail anti-robot, 3 par heure et par IP, statut « en attente »).
+- Il bloque après 5 échecs par compte et 30 par IP ; le bouton « Débloquer » de la console lève aussi ce blocage.
+- Journal : `data/auth.log`.
+
+Installation et ordre de bascule : voir `BASCULE_ETAPE2.md` à la racine du dépôt.
+
 ## Se connecter
 
 Depuis le PC d'ERGI :

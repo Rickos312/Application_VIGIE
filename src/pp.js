@@ -12,7 +12,7 @@
      Méthode : ajout par-dessus, le code d'origine n'est pas modifié.
      ========================================================= */
   var PP = window.PP = {};
-  var VERSION = '0.9.1';
+  var VERSION = '0.9.2';
   var FB_VER = '10.14.1';
   var FB_CONFIG = {
     apiKey: "AIzaSyC7cJ7uzGEJJot-NNNjNmoX-0mLtkO4Kbk",
@@ -212,8 +212,9 @@
     var base = new URL('vendor/firebase/' + FB_VER + '/', location.href).href;
     var m = await Promise.race([Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js')]),
       new Promise(function(ok, ko){ setTimeout(function(){ ko(new Error('delai')); }, 15000); })]);
-    var apps = (m[0].getApps && m[0].getApps()) || [], app = apps.find(function(a){ return a.name === 'vigie-parcours'; });
-    if(!app) app = m[0].initializeApp(FB_CONFIG, 'vigie-parcours');
+    // 0.9.2 : une seule application Firebase (celle de VIGIE), pour partager la session d'authentification
+    var apps = (m[0].getApps && m[0].getApps()) || [], app = apps.find(function(a){ return a.name === '[DEFAULT]'; });
+    if(!app) app = m[0].initializeApp(FB_CONFIG);
     ST.fb = {fs:m[1], db:m[1].getFirestore(app)};
     return ST.fb;
   }
