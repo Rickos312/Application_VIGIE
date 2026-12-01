@@ -195,11 +195,22 @@ fi
 # ---------------------------------------------------------------- 5. verifications
 titre "5. Verifications"
 verifier_mbia || { retour; err "MbIA ne repond plus par le frontal : tout a ete remis comme avant."; }
-if docker ps --format '{{.Names}}' | grep -qx vigie-caddy; then
-  c="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$VIGIE_DOMAINE:443:127.0.0.1" "https://$VIGIE_DOMAINE/sante" || true)"
-  [ "$c" = 200 ] && ok "VIGIE repond par le frontal (https://$VIGIE_DOMAINE)" || info "VIGIE ne repond pas encore ($c) : deployez VIGIE, puis verifiez le DNS"
+# AJOUTE : le Caddy de VIGIE est (re)demarre maintenant que le frontal tient 80/443,
+# pour qu'il demande son certificat HTTPS tout de suite (et non chez l'ancien detenteur des ports).
+VIGIE_DIR="$(cd "$ICI/.." && pwd)"
+if docker ps -a --format '{{.Names}}' | grep -qx vigie-web && [ -f "$VIGIE_DIR/docker-compose.yml" ]; then
+  # (le conteneur attend 4 s au demarrage, le temps que le frontal le trouve : voir docker-compose.yml de VIGIE)
+  (cd "$VIGIE_DIR" && docker compose up -d --force-recreate caddy >/dev/null 2>&1) || true
+  info "certificat HTTPS de VIGIE en cours d'obtention (jusqu'a 1 minute)..."
+  c=000
+  for i in $(seq 1 30); do
+    c="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "https://$VIGIE_DOMAINE/sante" || true)"
+    [ "$c" = 200 ] && break; sleep 3
+  done
+  if [ "$c" = 200 ]; then ok "VIGIE repond en HTTPS avec un certificat valide (https://$VIGIE_DOMAINE)"
+  else info "VIGIE n'a pas encore son certificat : verifiez le DNS (A $VIGIE_DOMAINE), puis : cd $VIGIE_DIR && docker compose logs caddy --tail 30"; fi
 else
-  info "VIGIE n'est pas encore deployee : sudo bash /opt/vigie/deploiement/deployer.sh"
+  info "VIGIE n'est pas encore deployee : sudo bash $VIGIE_DIR/deploiement/deployer.sh"
 fi
 echo
 echo "Termine. Frontal : /opt/frontal   |   Journal : docker logs frontal-haproxy --tail 50"

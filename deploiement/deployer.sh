@@ -98,7 +98,16 @@ for img in vigie-web vigie-serveur; do
   docker image inspect "$img:$VERSION" >/dev/null 2>&1 && docker tag "$img:$VERSION" "$img:precedent" || true
 done
 docker compose build --pull 2>/dev/null || docker compose build   # --pull : derniers correctifs des images de base ; sans, si le registre est indisponible
-docker compose up -d --remove-orphans
+# AJOUTE : le Caddy de VIGIE ne demarre que si le frontal tient deja les ports 80/443.
+# Sinon, Let's Encrypt frapperait chez l'application qui tient encore ces ports et la
+# demande de certificat echouerait (et compterait dans les limites de Let's Encrypt).
+if docker ps --format '{{.Names}}' | grep -qx frontal-haproxy; then FRONTAL=oui; else FRONTAL=non; fi
+if [ "$FRONTAL" = oui ]; then
+  docker compose up -d --remove-orphans
+else
+  docker compose up -d --remove-orphans web auth console
+  docker compose stop caddy >/dev/null 2>&1 || true
+fi
 info "attente du demarrage..."
 for i in $(seq 1 45); do
   W="$(docker inspect -f '{{.State.Health.Status}}' vigie-web 2>/dev/null || true)"
@@ -108,9 +117,13 @@ done
 [ "$W" = healthy ] || { docker compose logs --tail 30 web; err "le site (vigie-web) ne demarre pas. Retour possible : sudo bash deploiement/deployer.sh --retour"; }
 [ "$A" = healthy ] || { docker compose logs --tail 30 auth; err "le service d'authentification (vigie-auth) ne demarre pas. Retour possible : sudo bash deploiement/deployer.sh --retour"; }
 ok "vigie-web et vigie-auth en bonne sante"
-# AJOUTE (independance) : le Caddy propre a VIGIE
-for i in $(seq 1 15); do docker inspect -f '{{.State.Running}}' vigie-caddy 2>/dev/null | grep -q true && break; sleep 2; done
-docker inspect -f '{{.State.Running}}' vigie-caddy 2>/dev/null | grep -q true && ok "vigie-caddy (HTTPS de VIGIE) demarre" || { docker compose logs --tail 30 caddy; err "le Caddy de VIGIE ne demarre pas."; }
+# AJOUTE (independance) : le Caddy propre a VIGIE (demarre seulement quand le frontal est en place)
+if [ "$FRONTAL" = oui ]; then
+  for i in $(seq 1 15); do docker inspect -f '{{.State.Running}}' vigie-caddy 2>/dev/null | grep -q true && break; sleep 2; done
+  docker inspect -f '{{.State.Running}}' vigie-caddy 2>/dev/null | grep -q true && ok "vigie-caddy (HTTPS de VIGIE) demarre" || { docker compose logs --tail 30 caddy; err "le Caddy de VIGIE ne demarre pas."; }
+else
+  info "vigie-caddy (HTTPS) sera demarre par installer-frontal.sh, une fois le frontal en place"
+fi
 sleep 2
 if docker logs vigie-console 2>&1 | tail -1 | grep -q 'en attente'; then
   info "console ERGI en attente de son mot de passe : docker compose exec -it console node vigie-console.js mot-de-passe  (DEPLOIEMENT.md, etape 7)"

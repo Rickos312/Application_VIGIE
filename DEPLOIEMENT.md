@@ -170,11 +170,11 @@ cd /opt/vigie && sudo bash deploiement/deployer.sh
 Le script :
 1. vérifie Docker, `.env`, la clé Firebase et que le port local de la console (8730) est libre ;
 2. crée le réseau `frontal-vigie` ;
-3. construit les images, vérifie l'intégrité des fichiers (empreintes SHA-256), démarre `vigie-caddy`, `vigie-web`, `vigie-auth` et `vigie-console`, et attend qu'ils soient en bonne santé.
+3. construit les images, vérifie l'intégrité des fichiers (empreintes SHA-256), démarre `vigie-web`, `vigie-auth` et `vigie-console`, et attend qu'ils soient en bonne santé. Le Caddy de VIGIE (`vigie-caddy`, HTTPS) n'est démarré **qu'une fois le frontal en place** (étape 5) : sinon, Let's Encrypt frapperait chez MbIA, qui tient encore les ports 80/443, et la demande de certificat échouerait.
 
 Il **ne touche pas à MbIA**. Tant que le frontal n'est pas installé (étape 5), VIGIE tourne mais n'est pas encore visible sur Internet : le script l'indique en rouge, c'est normal.
 
-**Vérifier** : `docker compose ps` → 4 conteneurs `vigie-…` « Up ».
+**Vérifier** : `docker compose ps` → 3 conteneurs `vigie-…` « Up » (le 4ᵉ, `vigie-caddy`, démarre à l'étape 5).
 
 ---
 
@@ -191,7 +191,7 @@ Le script :
 2. crée les réseaux `frontal-mbia` et `frontal-vigie` (un par application) ;
 3. retrouve tout seul le `docker-compose.yml` de MbIA, en garde une copie (`…avant-frontal`), met en commentaire les lignes `ports` de son Caddy et lui ajoute le réseau `frontal-mbia`, avec une annotation sur chaque ligne ; fait valider le fichier par Docker avant de continuer ;
 4. bascule : le Caddy de MbIA libère 80/443, le frontal les prend ;
-5. vérifie que MbIA et VIGIE répondent. **Si MbIA ne répond pas, tout est remis comme avant automatiquement.**
+5. vérifie que MbIA répond (**sinon, tout est remis comme avant automatiquement**), puis démarre le Caddy de VIGIE, qui obtient son certificat HTTPS (moins d'une minute), et vérifie que `https://vigie.ergisystems.com` répond.
 
 **Vérifier** :
 - ouvrez MbIA comme d'habitude : elle fonctionne ;
