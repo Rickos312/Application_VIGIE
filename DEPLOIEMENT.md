@@ -187,7 +187,7 @@ sudo bash /opt/vigie/frontal/installer-frontal.sh
 ```
 
 Le script :
-1. copie le frontal dans `/opt/frontal` et crée `/opt/frontal/.env` (adresse de VIGIE ; **toutes les autres adresses restent à MbIA**) ;
+1. copie le frontal dans `/opt/frontal` et crée `/opt/frontal/.env` (adresse de VIGIE ; **toutes les autres adresses restent à MbIA**) ; retrouve l'adresse de MbIA dans son Caddyfile, y compris écrite sous forme de variable (`{$DOMAIN}` → `mbia.ergisystems.fr`), pour la vérifier après la bascule ;
 2. crée les réseaux `frontal-mbia` et `frontal-vigie` (un par application) ;
 3. retrouve tout seul le `docker-compose.yml` de MbIA, en garde une copie (`…avant-frontal`), met en commentaire les lignes `ports` de son Caddy et lui ajoute le réseau `frontal-mbia`, avec une annotation sur chaque ligne ; fait valider le fichier par Docker avant de continuer ;
 4. bascule : le Caddy de MbIA libère 80/443, le frontal les prend ;

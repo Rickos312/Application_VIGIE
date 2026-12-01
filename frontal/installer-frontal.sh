@@ -51,13 +51,25 @@ SAUVEGARDE="$MBIA_FICHIER.avant-frontal"
 mbia_compose(){ (cd "$MBIA_DOSSIER" && docker compose -p "$MBIA_PROJET" -f "$MBIA_FICHIER" "$@"); }
 # une adresse de MbIA (pour verifier qu'elle repond apres la bascule), lue dans son Caddyfile
 CF="$(docker inspect "$MBIA_CADDY" --format '{{range .Mounts}}{{if eq .Destination "/etc/caddy/Caddyfile"}}{{.Source}}{{end}}{{end}}')"
-MBIA_ADRESSE="$( [ -f "$CF" ] && grep -oE '^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}' "$CF" | grep -v "^$VIGIE_DOMAINE\$" | head -1 || true)"
+# MODIFIE : l'adresse peut etre ecrite en clair (mbia.exemple.com) ou par une variable ({$DOMAIN}) ;
+# dans ce cas sa valeur est lue dans l'environnement du conteneur Caddy de MbIA. MBIA_ADRESSE (.env) l'impose.
+MBIA_ADRESSE="${MBIA_ADRESSE:-}"
+if [ -z "$MBIA_ADRESSE" ] && [ -f "$CF" ]; then
+  PREMIERE="$(grep -vE '^[[:space:]]*(#|$)' "$CF" | grep -E '^[^[:space:]{(]|^\{\$' | grep -vE '^\{[[:space:]]*$' | head -1 | awk '{print $1}' | sed 's/,$//')"
+  case "$PREMIERE" in
+    '{$'*'}'*) VAR="$(echo "$PREMIERE" | sed -E 's/^\{\$([A-Za-z0-9_]+)(:[^}]*)?\}.*/\1/')"
+               MBIA_ADRESSE="$(docker inspect "$MBIA_CADDY" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n "s/^$VAR=//p" | head -1)" ;;
+    *) MBIA_ADRESSE="$(echo "$PREMIERE" | sed -E 's#^https?://##; s#[:/].*$##')" ;;
+  esac
+  [[ "$MBIA_ADRESSE" =~ ^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$ ]] && [ "$MBIA_ADRESSE" != "$VIGIE_DOMAINE" ] || MBIA_ADRESSE=""
+fi
+[ -n "$MBIA_ADRESSE" ] || [ "$MODE" = "--retour" ] || err "adresse de MbIA introuvable : indiquez-la dans $CIBLE/.env (MBIA_ADRESSE=...) pour que le script puisse verifier MbIA apres la bascule."
 
 verifier_mbia(){
   [ -n "$MBIA_ADRESSE" ] || { info "adresse de MbIA inconnue : verifiez-la dans un navigateur"; return 0; }
   for i in $(seq 1 15); do
     c="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 --resolve "$MBIA_ADRESSE:443:127.0.0.1" "https://$MBIA_ADRESSE/" || true)"
-    [ "$c" != "000" ] && { ok "MbIA repond par le frontal (https://$MBIA_ADRESSE -> $c)"; return 0; }
+    [ "$c" != "000" ] && { ok "MbIA repond (https://$MBIA_ADRESSE -> $c)"; return 0; }
     sleep 2
   done
   return 1
@@ -69,6 +81,8 @@ retour(){
   if [ -f "$SAUVEGARDE" ]; then cp -p "$SAUVEGARDE" "$MBIA_FICHIER"; ok "docker-compose.yml de MbIA restaure a l'identique"; fi
   mbia_compose up -d "$MBIA_SERVICE" >/dev/null 2>&1 && ok "Caddy de MbIA a nouveau sur les ports 80/443"
   docker network disconnect frontal-mbia "$MBIA_CADDY" >/dev/null 2>&1 || true
+  # AJOUTE : on attend que MbIA reponde a nouveau (quelques secondes de redemarrage)
+  verifier_mbia || rouge "MbIA ne repond pas encore : verifiez avec  docker ps  et  docker logs $MBIA_CADDY"
 }
 if [ "$MODE" = "--retour" ]; then retour; exit 0; fi
 
@@ -82,6 +96,7 @@ for d in $VIGIE_DOMAINE ${ADRESSES_VIGIE_EN_PLUS:-}; do
   echo "$d vigie_https" >> "$CIBLE/sni.map"; echo "$d vigie_http" >> "$CIBLE/http.map"
 done
 ok "adresses de VIGIE : $(cut -d' ' -f1 "$CIBLE/sni.map" | tr '\n' ' ')(toutes les autres -> MbIA)"
+ok "adresse de MbIA verifiee apres la bascule : $MBIA_ADRESSE"
 
 # ---------------------------------------------------------------- 2. reseaux
 titre "2. Reseaux (un par application)"
