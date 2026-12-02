@@ -20,9 +20,10 @@
 
   /* ---------- rôles et comptes du parcours ---------- */
   var RPP = {
-    // MODIFIE 0.9.4 : textes d'origine rétablis (pas de précision « triage » ni « caisse / facturation » affichée)
-    accueil:   {nom:'Accueil',                     txt:"crée le patient (nom et catégorie) puis l'envoie à l'admission"},
-    admission: {nom:'Admission',                   txt:"formalités et caisse, choix de la consultation, sortie du patient"},
+    // MODIFIE 0.9.4 : la description dit ce que fait le poste (le nom affiché reste « Accueil » / « Admission ») :
+    // l'accueil fait le triage ; l'admission fait la caisse, la facturation et la sortie (pas de compte propre pour ces tâches)
+    accueil:   {nom:'Accueil',                     txt:"accueille le patient, crée sa fiche avec son nom et sa catégorie, fait le triage puis l'envoie à l'admission"},
+    admission: {nom:'Admission',                   txt:"fait les formalités, la caisse et la facturation, choisit la consultation et enregistre la sortie du patient"},
     medecin:   {nom:'Médecin (consultation)',      txt:"reçoit le patient, demande les examens, décide de la sortie ou de l'hospitalisation"},
     secretaire:{nom:'Secrétariat médical',         txt:"suit la salle d'attente du médecin et appelle les patients"},
     examen:    {nom:'Examens (laboratoire, imagerie)', txt:"réalise les examens demandés puis renvoie le patient au médecin"},

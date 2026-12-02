@@ -6430,9 +6430,10 @@ function exportRetards(){
 
   /* ---------- rôles et comptes du parcours ---------- */
   var RPP = {
-    // MODIFIE 0.9.4 : textes d'origine rétablis (pas de précision « triage » ni « caisse / facturation » affichée)
-    accueil:   {nom:'Accueil',                     txt:"crée le patient (nom et catégorie) puis l'envoie à l'admission"},
-    admission: {nom:'Admission',                   txt:"formalités et caisse, choix de la consultation, sortie du patient"},
+    // MODIFIE 0.9.4 : la description dit ce que fait le poste (le nom affiché reste « Accueil » / « Admission ») :
+    // l'accueil fait le triage ; l'admission fait la caisse, la facturation et la sortie (pas de compte propre pour ces tâches)
+    accueil:   {nom:'Accueil',                     txt:"accueille le patient, crée sa fiche avec son nom et sa catégorie, fait le triage puis l'envoie à l'admission"},
+    admission: {nom:'Admission',                   txt:"fait les formalités, la caisse et la facturation, choisit la consultation et enregistre la sortie du patient"},
     medecin:   {nom:'Médecin (consultation)',      txt:"reçoit le patient, demande les examens, décide de la sortie ou de l'hospitalisation"},
     secretaire:{nom:'Secrétariat médical',         txt:"suit la salle d'attente du médecin et appelle les patients"},
     examen:    {nom:'Examens (laboratoire, imagerie)', txt:"réalise les examens demandés puis renvoie le patient au médecin"},
@@ -9213,15 +9214,16 @@ function exportRetards(){
      MODIFIE (02/12/2026) : le triage, la caisse / facturation et la sortie n'ont PAS de compte :
      le triage est fait par l'accueil, la caisse / facturation et la sortie par l'admission. */
   var PARCOURS = [
-    {k:'accueil',       lib:'Accueil',             role:'accueil',    svc:'Accueil',                         login:'accueil'},
-    {k:'admissions',    lib:'Admissions',            role:'admission',  svc:'Admissions',                      login:'admission'},   // MODIFIE : libellés simples, sans préciser triage / caisse / sortie
+    // AJOUTE : desc = ce que fait le poste, affiché sous son nom dans l'assistant (le nom reste simple)
+    {k:'accueil',       lib:'Accueil',             role:'accueil',    svc:'Accueil',                         login:'accueil',     desc:"Accueille le patient, crée sa fiche et fait le triage."},
+    {k:'admissions',    lib:'Admissions',            role:'admission',  svc:'Admissions',                      login:'admission',   desc:"Formalités, caisse et facturation, choix de la consultation, sortie du patient."},   // MODIFIE : libellés simples, sans préciser triage / caisse / sortie
     // SUPPRIME : comptes « triage » (accueil), « caisse » et « sortie » (admission) : pas de compte propre
-    {k:'secretariat',   lib:'Secrétariat médical',   role:'secretaire', svc:'Secrétariat médical',             login:'secretariat'},
-    {k:'consultations', lib:'Consultations',         role:'medecin',    svc:'Consultations externes',          login:'dr'},
-    {k:'laboratoire',   lib:'Laboratoire',           role:'examen',     svc:'Laboratoire',                     login:'labo',        ex:'labo'},
-    {k:'imagerie',      lib:'Imagerie',              role:'examen',     svc:'Imagerie médicale / Radiologie',  login:'imagerie',    ex:'img'},
-    {k:'pharmacie',     lib:'Pharmacie',             role:'pharma',     svc:'Pharmacie',                       login:'pharmacie'},
-    {k:'hospitalisation', lib:'Hospitalisation',     role:'hospit',     svc:'Hospitalisation',                 login:'hospit'}
+    {k:'secretariat',   lib:'Secrétariat médical',   role:'secretaire', svc:'Secrétariat médical',             login:'secretariat', desc:"Suit la salle d'attente du médecin et appelle les patients."},
+    {k:'consultations', lib:'Consultations',         role:'medecin',    svc:'Consultations externes',          login:'dr',          desc:"Reçoit le patient, demande les examens, décide de la sortie ou de l'hospitalisation."},
+    {k:'laboratoire',   lib:'Laboratoire',           role:'examen',     svc:'Laboratoire',                     login:'labo',        ex:'labo', desc:'Réalise les analyses demandées puis renvoie le patient au médecin.'},
+    {k:'imagerie',      lib:'Imagerie',              role:'examen',     svc:'Imagerie médicale / Radiologie',  login:'imagerie',    ex:'img',  desc:'Réalise les examens d\'imagerie puis renvoie le patient au médecin.'},
+    {k:'pharmacie',     lib:'Pharmacie',             role:'pharma',     svc:'Pharmacie',                       login:'pharmacie',   desc:'Délivre les premiers médicaments.'},
+    {k:'hospitalisation', lib:'Hospitalisation',     role:'hospit',     svc:'Hospitalisation',                 login:'hospit',      desc:'Installe le patient dans un lit et suit les lits disponibles.'}
   ];
   function preparer(){
     if(!W) return;
@@ -9247,8 +9249,9 @@ function exportRetards(){
       '<div class="note" style="margin-top:14px"><label style="display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" id="w_pp"' + (W.parcoursComplet ? ' checked' : '') + ' onchange="ORG.parcours(this.checked)"> Parcours patient complet</label>' +
       '<div class="mute" style="font-size:12px;margin-top:4px">Cochée : VIGIE crée aussi les comptes du parcours patient : accueil, admissions, secrétariat médical, consultations, laboratoire, imagerie, pharmacie, hospitalisation. Chacun a sa fiche du personnel. Non cochée : ces comptes ne sont pas créés (vous pourrez les ajouter plus tard).</div></div>';
     if(W.parcoursComplet){
+      // MODIFIE : sous le nom de chaque poste, sa description (ce qu'il fait)
       pp += '<table class="wtab" id="w_pptab" style="margin-top:10px"><tr><th>Poste du parcours</th><th>Nom et prénom</th><th>Service</th><th>Fonction</th></tr>' + W.pp.map(function(x, i){
-        return '<tr><td><b>' + esc(x.lib) + '</b></td><td><input value="' + esc(x.nom) + '" placeholder="Nom et prénom" oninput="ORG.p(' + i + ',\'nom\',this.value)"></td><td><span class="mute">' + esc(x.svc) + '</span></td>' +
+        return '<tr><td><b>' + esc(x.lib) + '</b>' + (x.desc ? '<div class="mute" style="font-size:11px;font-weight:400;max-width:220px">' + esc(x.desc) + '</div>' : '') + '</td><td><input value="' + esc(x.nom) + '" placeholder="Nom et prénom" oninput="ORG.p(' + i + ',\'nom\',this.value)"></td><td><span class="mute">' + esc(x.svc) + '</span></td>' +
           '<td><select onchange="ORG.p(' + i + ',\'fn\',this.value)">' + optionsFonctions(x.fn) + '</select></td></tr>';
       }).join('') + '</table><div class="mute" style="font-size:12px;margin-top:6px">Une même personne peut tenir plusieurs postes : saisissez le même nom, elle n\'aura qu\'une seule fiche.</div>';
     }
