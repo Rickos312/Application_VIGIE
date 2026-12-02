@@ -7,7 +7,7 @@ async function creer(A, hop, parcours){
   await A.waitForTimeout(300);
   await A.evaluate(pc => {
     W.comptes.forEach(c => { if(c.role === 'drh') c.nom = 'Mme Rose ELLA'; if(c.role === 'chef' && c.svc === 'Urgences') c.nom = 'Dr Jean NDONG'; if(c.role === 'major' && c.svc === 'Urgences') c.nom = 'M. Rodrigue OYONO'; });
-    if(pc){ ORG.parcours(true); W.pp.forEach((x, i) => { x.nom = i === 2 ? 'M. Alain KOUMBA' : 'Agent ' + ['ABA','BEKA','KOUMBA','DIBA','ELLA','FOGA','GABA','HOBA','IBA','JOBA','KABA'][i]; }); W.pp[2].nom = W.pp[0].nom; }
+    if(pc){ ORG.parcours(true); W.pp.forEach((x, i) => { x.nom = 'Agent ' + ['ABA','BEKA','KOUMBA','DIBA','ELLA','FOGA','GABA','HOBA'][i]; }); W.pp[2].nom = W.pp[0].nom; }
     wEtape(1);
   }, parcours);
   await A.waitForTimeout(300);
@@ -36,7 +36,7 @@ async function creer(A, hop, parcours){
     return {L, nbPers:S.personnel.length};
   });
   const roles = r.L.map(x => x.login);
-  ok('Comptes créés : ' + roles.join(', '), ['admin', 'dg', 'rh', 'accueil', 'admission', 'triage', 'caisse', 'secretariat', 'labo', 'imagerie', 'pharmacie', 'hospit', 'sortie'].every(l => roles.includes(l)) && roles.some(l => /^chef/.test(l)) && roles.some(l => /^major/.test(l)) && roles.some(l => /^dr\./.test(l)));
+  ok('Comptes créés : ' + roles.join(', '), ['admin', 'dg', 'rh', 'accueil', 'admission', 'secretariat', 'labo', 'imagerie', 'pharmacie', 'hospit'].every(l => roles.includes(l)) && !['triage', 'caisse', 'sortie'].some(l => roles.includes(l)) && roles.length === 13 && roles.some(l => /^chef/.test(l)) && roles.some(l => /^major/.test(l)) && roles.some(l => /^dr\./.test(l)));
   ok('Chaque compte est rattaché à une fiche du personnel', r.L.every(x => x.p && x.p.nom && x.p.svc && x.p.svc !== '—' && x.p.fnOk && x.p.poste));
   const de = l => r.L.find(x => x.login === l).p;
   ok('DG : Direction générale / Directeur général / poste Directeur général', de('dg').svc === 'Direction générale' && de('dg').fn === 'Directeur général' && de('dg').poste === 'Directeur général');
@@ -46,7 +46,8 @@ async function creer(A, hop, parcours){
   ok('Chef des Urgences : Urgences / Médecin urgentiste / Chef de service (' + JSON.stringify(chef) + ')', chef.svc === 'Urgences' && chef.fn === 'Médecin urgentiste' && chef.poste === 'Chef de service');
   ok('Major : poste Major (surveillant de service)', r.L.find(x => /^major/.test(x.login)).p.poste === 'Major (surveillant de service)');
   ok('Imagerie : compte examens « imagerie »', r.L.find(x => x.login === 'imagerie').ex === 'img' && de('imagerie').svc === 'Imagerie médicale / Radiologie');
-  ok('Même personne à l\'accueil et au triage : une seule fiche', r.L.find(x => x.login === 'accueil').pid === r.L.find(x => x.login === 'triage').pid);
+  ok('Même personne à l\'accueil et au secrétariat : une seule fiche', r.L.find(x => x.login === 'accueil').pid === r.L.find(x => x.login === 'secretariat').pid);
+  ok('Pas de compte triage, caisse ni sortie (accueil et admission)', !r.L.some(x => ['triage', 'caisse', 'sortie'].includes(x.login)));
   ok('Statut séparé (Titulaire par défaut)', r.L.every(x => x.p.statut === 'Titulaire'));
 
   // ---------- 3. l'administrateur ne crée de compte que pour une personne du fichier du personnel

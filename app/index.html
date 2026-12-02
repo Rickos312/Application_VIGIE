@@ -6038,7 +6038,7 @@ function exportRetards(){
     setTimeout(function(){
       modHaut("Créer votre hôpital en 3 étapes",
         '<div class="vg-tuto"><p><b>1. Votre hôpital.</b> Saisissez le nom, la ville et le directeur général. Vous êtes l\'administrateur : vous choisissez votre propre mot de passe.</p>' +
-        '<p><b>2. Les comptes.</b> Créez d\'abord le directeur général, puis la RH, les chefs de service et les majors (nom, service et fonction) : chacun a sa fiche du personnel. Cochez « Parcours patient complet » pour créer aussi les comptes de l\'accueil, des admissions, du triage, de la caisse, du secrétariat, des consultations, du laboratoire, de l\'imagerie, de la pharmacie, de l\'hospitalisation et de la sortie. Chacun reçoit un identifiant et un mot de passe provisoire, affiché une seule fois et imprimable.</p>' +
+        '<p><b>2. Les comptes.</b> Créez d\'abord le directeur général, puis la RH, les chefs de service et les majors (nom, service et fonction) : chacun a sa fiche du personnel. Cochez « Parcours patient complet » pour créer aussi les comptes de l\'accueil (qui fait aussi le triage), des admissions (caisse / facturation et sortie), du secrétariat, des consultations, du laboratoire, de l\'imagerie, de la pharmacie et de l\'hospitalisation. Chacun reçoit un identifiant et un mot de passe provisoire, affiché une seule fois et imprimable.</p>' +
         '<p><b>3. Vérification et formule.</b> Relisez le récapitulatif, créez l\'hôpital, puis choisissez votre formule.</p>' +
         '<p class="mute" style="font-size:13px">Notez bien le nom exact de l\'hôpital : il sert à vous reconnecter depuis un autre navigateur. Pensez ensuite à sauvegarder régulièrement (menu Administration).</p>' +
         '<label class="vg-chk"><input type="checkbox" id="vg_nm"> Ne plus afficher ce message</label></div>',
@@ -6430,8 +6430,9 @@ function exportRetards(){
 
   /* ---------- rôles et comptes du parcours ---------- */
   var RPP = {
-    accueil:   {nom:'Accueil',                     txt:"crée le patient (nom et catégorie) puis l'envoie à l'admission"},
-    admission: {nom:'Admission',                   txt:"formalités et caisse, choix de la consultation, sortie du patient"},
+    // MODIFIE 0.9.4 : l'accueil fait aussi le triage ; l'admission gère la caisse / facturation et la sortie (pas de compte propre)
+    accueil:   {nom:'Accueil',                     txt:"crée le patient (nom et catégorie), fait le triage, puis l'envoie à l'admission"},
+    admission: {nom:'Admission',                   txt:"formalités, caisse / facturation, choix de la consultation, sortie du patient"},
     medecin:   {nom:'Médecin (consultation)',      txt:"reçoit le patient, demande les examens, décide de la sortie ou de l'hospitalisation"},
     secretaire:{nom:'Secrétariat médical',         txt:"suit la salle d'attente du médecin et appelle les patients"},
     examen:    {nom:'Examens (laboratoire, imagerie)', txt:"réalise les examens demandés puis renvoie le patient au médecin"},
@@ -9209,19 +9210,18 @@ function exportRetards(){
      4. CRÉATION DE L'HÔPITAL
      ========================================================= */
   /* Comptes du parcours patient créés si la case « Parcours patient complet » est cochée.
-     Triage, caisse et sortie utilisent les droits existants (accueil / admission) avec leur propre compte. */
+     MODIFIE (02/12/2026) : le triage, la caisse / facturation et la sortie n'ont PAS de compte :
+     le triage est fait par l'accueil, la caisse / facturation et la sortie par l'admission. */
   var PARCOURS = [
-    {k:'accueil',       lib:'Accueil',               role:'accueil',    svc:'Accueil',                         login:'accueil'},
-    {k:'admissions',    lib:'Admissions',            role:'admission',  svc:'Admissions',                      login:'admission'},
-    {k:'triage',        lib:'Triage',                role:'accueil',    svc:'Triage',                          login:'triage',      fn:"Infirmier diplômé d'État"},
-    {k:'caisse',        lib:'Caisse / Facturation',  role:'admission',  svc:'Caisse / Facturation',            login:'caisse',      fn:'Caissier'},
+    {k:'accueil',       lib:'Accueil (et triage)',   role:'accueil',    svc:'Accueil',                         login:'accueil'},
+    {k:'admissions',    lib:'Admissions (caisse / facturation et sortie)', role:'admission', svc:'Admissions',   login:'admission'},
+    // SUPPRIME : comptes « triage » (accueil), « caisse » et « sortie » (admission) : pas de compte propre
     {k:'secretariat',   lib:'Secrétariat médical',   role:'secretaire', svc:'Secrétariat médical',             login:'secretariat'},
     {k:'consultations', lib:'Consultations',         role:'medecin',    svc:'Consultations externes',          login:'dr'},
     {k:'laboratoire',   lib:'Laboratoire',           role:'examen',     svc:'Laboratoire',                     login:'labo',        ex:'labo'},
     {k:'imagerie',      lib:'Imagerie',              role:'examen',     svc:'Imagerie médicale / Radiologie',  login:'imagerie',    ex:'img'},
     {k:'pharmacie',     lib:'Pharmacie',             role:'pharma',     svc:'Pharmacie',                       login:'pharmacie'},
-    {k:'hospitalisation', lib:'Hospitalisation',     role:'hospit',     svc:'Hospitalisation',                 login:'hospit'},
-    {k:'sortie',        lib:'Sortie',                role:'admission',  svc:'Sortie',                          login:'sortie',      fn:"Agent d'admission"}
+    {k:'hospitalisation', lib:'Hospitalisation',     role:'hospit',     svc:'Hospitalisation',                 login:'hospit'}
   ];
   function preparer(){
     if(!W) return;
@@ -9245,7 +9245,7 @@ function exportRetards(){
     t.innerHTML = '<tr><th>Poste</th><th>Nom et prénom</th><th>Service</th><th>Fonction</th><th></th></tr>' + lignes + adm;
     var pp = '<button class="btn" style="margin-top:10px" onclick="ORG.ajouter()">Ajouter un chef de service ou un major</button>' +
       '<div class="note" style="margin-top:14px"><label style="display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" id="w_pp"' + (W.parcoursComplet ? ' checked' : '') + ' onchange="ORG.parcours(this.checked)"> Parcours patient complet</label>' +
-      '<div class="mute" style="font-size:12px;margin-top:4px">Cochée : VIGIE crée aussi les comptes de tous les services du parcours patient (accueil, admissions, triage, caisse / facturation, secrétariat médical, consultations, laboratoire, imagerie, pharmacie, hospitalisation, sortie). Chacun a sa fiche du personnel. Non cochée : ces comptes ne sont pas créés (vous pourrez les ajouter plus tard).</div></div>';
+      '<div class="mute" style="font-size:12px;margin-top:4px">Cochée : VIGIE crée aussi les comptes du parcours patient : accueil (qui fait aussi le triage), admissions (qui gèrent aussi la caisse / facturation et la sortie), secrétariat médical, consultations, laboratoire, imagerie, pharmacie, hospitalisation. Chacun a sa fiche du personnel. Non cochée : ces comptes ne sont pas créés (vous pourrez les ajouter plus tard).</div></div>';
     if(W.parcoursComplet){
       pp += '<table class="wtab" id="w_pptab" style="margin-top:10px"><tr><th>Poste du parcours</th><th>Nom et prénom</th><th>Service</th><th>Fonction</th></tr>' + W.pp.map(function(x, i){
         return '<tr><td><b>' + esc(x.lib) + '</b></td><td><input value="' + esc(x.nom) + '" placeholder="Nom et prénom" oninput="ORG.p(' + i + ',\'nom\',this.value)"></td><td><span class="mute">' + esc(x.svc) + '</span></td>' +

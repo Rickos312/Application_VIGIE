@@ -258,19 +258,18 @@
      4. CRÉATION DE L'HÔPITAL
      ========================================================= */
   /* Comptes du parcours patient créés si la case « Parcours patient complet » est cochée.
-     Triage, caisse et sortie utilisent les droits existants (accueil / admission) avec leur propre compte. */
+     MODIFIE (02/12/2026) : le triage, la caisse / facturation et la sortie n'ont PAS de compte :
+     le triage est fait par l'accueil, la caisse / facturation et la sortie par l'admission. */
   var PARCOURS = [
-    {k:'accueil',       lib:'Accueil',               role:'accueil',    svc:'Accueil',                         login:'accueil'},
-    {k:'admissions',    lib:'Admissions',            role:'admission',  svc:'Admissions',                      login:'admission'},
-    {k:'triage',        lib:'Triage',                role:'accueil',    svc:'Triage',                          login:'triage',      fn:"Infirmier diplômé d'État"},
-    {k:'caisse',        lib:'Caisse / Facturation',  role:'admission',  svc:'Caisse / Facturation',            login:'caisse',      fn:'Caissier'},
+    {k:'accueil',       lib:'Accueil (et triage)',   role:'accueil',    svc:'Accueil',                         login:'accueil'},
+    {k:'admissions',    lib:'Admissions (caisse / facturation et sortie)', role:'admission', svc:'Admissions',   login:'admission'},
+    // SUPPRIME : comptes « triage » (accueil), « caisse » et « sortie » (admission) : pas de compte propre
     {k:'secretariat',   lib:'Secrétariat médical',   role:'secretaire', svc:'Secrétariat médical',             login:'secretariat'},
     {k:'consultations', lib:'Consultations',         role:'medecin',    svc:'Consultations externes',          login:'dr'},
     {k:'laboratoire',   lib:'Laboratoire',           role:'examen',     svc:'Laboratoire',                     login:'labo',        ex:'labo'},
     {k:'imagerie',      lib:'Imagerie',              role:'examen',     svc:'Imagerie médicale / Radiologie',  login:'imagerie',    ex:'img'},
     {k:'pharmacie',     lib:'Pharmacie',             role:'pharma',     svc:'Pharmacie',                       login:'pharmacie'},
-    {k:'hospitalisation', lib:'Hospitalisation',     role:'hospit',     svc:'Hospitalisation',                 login:'hospit'},
-    {k:'sortie',        lib:'Sortie',                role:'admission',  svc:'Sortie',                          login:'sortie',      fn:"Agent d'admission"}
+    {k:'hospitalisation', lib:'Hospitalisation',     role:'hospit',     svc:'Hospitalisation',                 login:'hospit'}
   ];
   function preparer(){
     if(!W) return;
@@ -294,7 +293,7 @@
     t.innerHTML = '<tr><th>Poste</th><th>Nom et prénom</th><th>Service</th><th>Fonction</th><th></th></tr>' + lignes + adm;
     var pp = '<button class="btn" style="margin-top:10px" onclick="ORG.ajouter()">Ajouter un chef de service ou un major</button>' +
       '<div class="note" style="margin-top:14px"><label style="display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" id="w_pp"' + (W.parcoursComplet ? ' checked' : '') + ' onchange="ORG.parcours(this.checked)"> Parcours patient complet</label>' +
-      '<div class="mute" style="font-size:12px;margin-top:4px">Cochée : VIGIE crée aussi les comptes de tous les services du parcours patient (accueil, admissions, triage, caisse / facturation, secrétariat médical, consultations, laboratoire, imagerie, pharmacie, hospitalisation, sortie). Chacun a sa fiche du personnel. Non cochée : ces comptes ne sont pas créés (vous pourrez les ajouter plus tard).</div></div>';
+      '<div class="mute" style="font-size:12px;margin-top:4px">Cochée : VIGIE crée aussi les comptes du parcours patient : accueil (qui fait aussi le triage), admissions (qui gèrent aussi la caisse / facturation et la sortie), secrétariat médical, consultations, laboratoire, imagerie, pharmacie, hospitalisation. Chacun a sa fiche du personnel. Non cochée : ces comptes ne sont pas créés (vous pourrez les ajouter plus tard).</div></div>';
     if(W.parcoursComplet){
       pp += '<table class="wtab" id="w_pptab" style="margin-top:10px"><tr><th>Poste du parcours</th><th>Nom et prénom</th><th>Service</th><th>Fonction</th></tr>' + W.pp.map(function(x, i){
         return '<tr><td><b>' + esc(x.lib) + '</b></td><td><input value="' + esc(x.nom) + '" placeholder="Nom et prénom" oninput="ORG.p(' + i + ',\'nom\',this.value)"></td><td><span class="mute">' + esc(x.svc) + '</span></td>' +
