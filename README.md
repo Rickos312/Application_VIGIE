@@ -48,6 +48,22 @@ DEPLOIEMENT.md      Mise en ligne pas à pas
 
 `app/` ne doit contenir **que** le logiciel : tout ce dossier est publié. Les documents internes (documentation technique, sauvegardes, exports) n'ont rien à faire dans ce dépôt. Aucun compte, aucune clé et aucune configuration propre à un serveur n'est écrite dans le code : tout vient du fichier `.env` du serveur.
 
+## Lire le code en couleurs
+
+<!-- AJOUTE 0.9.5 : lecture du code en couleurs -->
+- **Commentaires en vert, sécurité en rouge, code en gris.**
+- Page de lecture : `docs/code-vigie.html`. Elle s'ouvre dans n'importe quel navigateur, téléphone compris.
+- Régénérer la page après une modification :
+
+  ```bash
+  python3 outils/code_en_couleurs.py
+  ```
+
+- Sont en rouge :
+  - `src/secu.js`, `console/vigie-auth.js` et `firestore.rules`, en entier ;
+  - ailleurs, les lignes qui parlent de mots de passe, de jetons, de blocages ou de droits, ou qui sont marquées « SÉCURITÉ ».
+- Dans VS Code, `.vscode/settings.json` applique les mêmes couleurs. Le rouge demande l'extension recommandée « Highlight ».
+
 ## Architecture
 
 - **Application web statique** : `app/index.html` contient l'interface et la logique (modules `VG` synchronisation et messagerie, `PP` parcours patient et lits, `RH` paie et congés, sécurité, `VIGIE_sync` fusion des modifications entre postes).
