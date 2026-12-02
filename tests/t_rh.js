@@ -15,14 +15,14 @@ async function connecter(page, hop, login, mdp){
   const A = await H.ordinateur(browser, 'admin', url);
   await A.evaluate(h => { W = null; vCreer(); const v = (id, x) => { document.getElementById(id).value = x; }; v('w_nom', h); v('w_dg', 'Dr Paul MBA'); v('w_mdp', 'Secret-VIGIE-2026'); v('w_mdp2', 'Secret-VIGIE-2026'); v('w_adm', 'Mme Claire OBAME'); wEtape(1); }, HOP);
   await A.waitForTimeout(300);
-  await A.evaluate(() => { W.comptes.forEach(c => { if(c.role === 'drh') c.nom = 'Mme Rose ELLA'; if(c.role === 'chef' && /SAU/.test(c.svc)) c.nom = 'Dr Jean NDONG'; }); wEtape(1); });
+  await A.evaluate(() => { W.comptes.forEach(c => { if(c.role === 'drh') c.nom = 'Mme Rose ELLA'; if(c.role === 'chef' && /Urgences/.test(c.svc)) c.nom = 'Dr Jean NDONG'; }); wEtape(1); });
   await A.waitForTimeout(300);
   await A.evaluate(() => { wTerminer(); choisirFormule('an1'); payer(); }); await A.waitForTimeout(2600);
   const mdp = await A.evaluate(() => MDP_PROVISOIRES.slice());
   await A.evaluate(() => entrerDG()); await A.waitForTimeout(1200); await A.evaluate(() => { MDP_PROVISOIRES = []; closeM(); }); await calme(A);
   // le personnel (comme un import par la RH)
   const pids = await A.evaluate(() => {
-    const sv = S.services.find(s => /SAU/.test(s.nom)) || S.services[0];
+    const sv = S.services.find(s => /Urgences/.test(s.nom)) || S.services[0];
     const L = [['MOUSSAVOU', 'Prisca', 'F', 'Infirmier·ère interne'], ['NZÉ', 'Landry', 'H', 'Médecin interne'], ['ONDO', 'Ulrich', 'H', 'Brancardier·ère']];
     const ids = L.map((x, i) => { const p = {id:'t' + i, nom:x[0], prenom:x[1], sexe:x[2], fonction:x[3], categorie:'paramedical', serviceId:sv.id, matricule:'PMB-50' + i, equipe:'eqA', debutValidite:'2025-01-06', finValidite:'2027-12-31'}; S.personnel.push(p); return p.id; });
     save(); return ids;

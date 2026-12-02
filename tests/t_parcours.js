@@ -30,7 +30,7 @@ async function calme(page){
   // --- l'administrateur crée l'établissement
   const A = await H.ordinateur(browser, 'admin', url);
   await A.evaluate(h => { W = null; vCreer(); const v = (id, x) => { document.getElementById(id).value = x; }; v('w_nom', h); v('w_dg', 'Dr Paul MBA'); v('w_mdp', 'Secret-VIGIE-2026'); v('w_mdp2', 'Secret-VIGIE-2026'); v('w_adm', 'Mme Claire OBAME'); wEtape(1); }, HOP);
-  await A.waitForTimeout(300); await A.evaluate(() => { W.comptes.forEach(c => { if(/SAU/.test(c.svc) && c.role === 'chef') c.nom = 'Dr Jean NDONG'; if(/SAU/.test(c.svc) && c.role === 'major') c.nom = 'Mme Rita OYANE'; }); wEtape(1); }); await A.waitForTimeout(300);
+  await A.waitForTimeout(300); await A.evaluate(() => { W.comptes.forEach(c => { if(/Urgences/.test(c.svc) && c.role === 'chef') c.nom = 'Dr Jean NDONG'; if(/Urgences/.test(c.svc) && c.role === 'major') c.nom = 'Mme Rita OYANE'; }); wEtape(1); }); await A.waitForTimeout(300);
   await A.evaluate(() => { wTerminer(); choisirFormule('an1'); payer(); }); await A.waitForTimeout(2600);
   await A.evaluate(() => { entrerDG(); }); await A.waitForTimeout(1500); const mdpDG = await A.evaluate(() => (MDP_PROVISOIRES.find(x => x.login === 'dg') || {}).mdp), mdpMajor = await A.evaluate(() => MDP_PROVISOIRES.find(x => /^major/.test(x.login))); await A.evaluate(() => { MDP_PROVISOIRES = []; closeM(); }); await calme(A);
   // --- organisation du parcours
@@ -43,7 +43,11 @@ async function calme(page){
   await A.evaluate(() => PP.vue('org')); await A.waitForTimeout(300);
   const acces = {};
   async function compte(nom, role, extra){
-    await A.fill('#pp_cn', nom); await A.selectOption('#pp_cr', role);
+    // 0.9.4 : la personne doit d'abord figurer dans le fichier du personnel (fiche RH), puis elle est choisie dans la liste
+    const pid = await A.evaluate(n => { const d = decoupeNom(n); let p = S.personnel.find(x => x.nom === d.nom && x.prenom === d.prenom);
+      if(!p){ p = {id:'t' + uid(), nom:d.nom, prenom:d.prenom, sexe:/^(Mme|Mlle)$/i.test(d.titre) ? 'F' : 'H', fonction:/^Dr$/i.test(d.titre) ? 'Médecin généraliste' : "Agent d'accueil", poste:'Agent', statutPro:'Titulaire', categorie:'medical', serviceId:S.services[0].id, matricule:'T-' + uid(), equipe:'eqA'}; S.personnel.push(p); save(); }
+      ORG.actualiser(); return p.id; }, nom);
+    await A.selectOption('#pp_pers', pid); await A.selectOption('#pp_cr', role);
     if(extra && extra.spec) await A.selectOption('#pp_cs', extra.spec);
     if(extra && extra.ex) await A.selectOption('#pp_ce', extra.ex);
     await A.click('button:has-text("Créer le compte")'); await A.waitForTimeout(300);
@@ -103,7 +107,7 @@ async function calme(page){
   ok('Retour chez le médecin', await D.locator('.pp-salle.mine .pp-tok:has-text("ESSONO")').count() === 1);
   // --- le service déclare ses lits (compte Hospitalisation), le major confirme
   await F.evaluate(() => PP.vue('lits')); await F.waitForTimeout(300);
-  const sau = await F.evaluate(() => S.services.find(s => /SAU/.test(s.nom)).id);
+  const sau = await F.evaluate(() => S.services.find(s => /Urgences/.test(s.nom)).id);
   if(await F.locator('#pp_lsvc').count()) { await F.selectOption('#pp_lsvc', sau); await F.waitForTimeout(200); }
   await F.fill('#pp_lnb', '5'); await F.click('button:has-text("+ Ajouter")');
   await F.fill('#pp_lnb', '2'); await F.selectOption('#pp_ltype', 'passage'); await F.click('button:has-text("+ Ajouter")');

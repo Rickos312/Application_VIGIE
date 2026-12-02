@@ -37,7 +37,7 @@ const log = [], ok = (t, v) => log.push((v ? 'OK   ' : 'ÉCHEC ') + t);
   // 5. erreur remontée
   await A.evaluate(() => { setTimeout(() => { throw new Error('Erreur de test VIGIE'); }, 0); }); await A.waitForTimeout(1200);
   const errs = [...H.STORE.keys()].filter(k => k.indexOf('ergi_erreurs/') === 0).map(k => H.STORE.get(k).data);
-  ok('Erreur technique remontée à ERGI (' + errs.length + ')', errs.some(e => /Erreur de test VIGIE/.test(e.msg) && e.hop === id && e.version === '0.9.3'));
+  ok('Erreur technique remontée à ERGI (' + errs.length + ')', errs.some(e => /Erreur de test VIGIE/.test(e.msg) && e.hop === id && e.version === '0.9.4'));
   if(EXPORT){
     const o = {};
     for(const [k, r] of H.STORE){ const i = k.indexOf('/'); const col = k.slice(0, i), d = k.slice(i + 1); if(!r.data) continue; o[col] = o[col] || {}; o[col][d] = r.data; }

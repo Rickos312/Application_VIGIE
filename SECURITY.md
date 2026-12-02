@@ -28,6 +28,7 @@ Audit du 1er décembre 2026, versions 0.9.1 et 0.9.2.
 | Conteneurs (0.9.3) | Sans droits root, système de fichiers en lecture seule, aucun privilège Linux, mémoire limitée ; réseaux propres à VIGIE, aucun réseau partagé avec MbIA ; seul son Caddy est relié au frontal, qui ne voit que les Caddy des applications. |
 | Synchronisation (0.9.3) | Envoi par transaction Firestore avec fusion des modifications des autres postes : plus d'écrasement entre postes (`tests/t_conflit.js`). |
 | Comptes (0.9.3) | Firebase, hébergement, dépôt et serveur appartiennent à ERGI ; aucune configuration ni compte personnel dans le code. |
+| Comptes (0.9.4) | Chaque compte de connexion est rattaché à une fiche du personnel connue de la RH : l'administrateur ne peut pas créer de compte pour une personne absente du fichier du personnel. |
 | Secrets dans Git | `.gitignore` (.env, clés, sauvegardes, documents internes) et contrôle automatique Gitleaks à chaque envoi. |
 
 ## Reste à faire

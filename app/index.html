@@ -653,10 +653,8 @@ input.ro{background:#f3f6f8;color:#40515f}
       <button class="btn sm" id="back" onclick="retour()" style="display:none">← Retour</button>
       <h1 id="title">Tableau de bord<small id="hopname"></small></h1>
       <div class="mwho"><button class="btn sm" onclick="aide()">Aide</button><button class="btn sm" onclick="deconnexion()">Quitter</button></div>
-      <div class="clock" title="Faites glisser pour simuler l'heure de la journée">
-        <div><span>Heure simulée</span><br><b id="clk">14:00</b></div>
-        <input type="range" id="slider" min="300" max="1439" step="5">
-        <button class="btn sm" id="now" title="Revenir à l'heure actuelle">Maintenant</button>
+      <div class="clock" title="Heure réelle de l'ordinateur">
+        <div><span>Heure réelle</span><br><b id="clk">--:--</b></div>
       </div>
     </header>
     <main class="content" id="view"></main>
@@ -3001,74 +2999,145 @@ const ST = {
 };
 
 // Services d'un hôpital général public, regroupés par pôle
-// Organisation par pôles (pôles cliniques, pôle médico-technique, pôle administratif)
 const SERVICES = [
- ['Pôle Urgences – Réanimation',["Service d'Accueil des Urgences (SAU)",'Urgences pédiatriques','Réanimation polyvalente','SAMU / SMUR']],
- ['Pôle Médecine',['Médecine interne','Cardiologie','Pneumologie','Gastro-entérologie','Neurologie','Néphrologie – Hémodialyse','Endocrinologie – Diabétologie','Maladies infectieuses','Dermatologie','Psychiatrie','Oncologie','Consultations externes']],
- ['Pôle Chirurgie et Bloc opératoire',['Chirurgie générale et viscérale','Traumatologie – Orthopédie','Urologie','Neurochirurgie','ORL','Ophtalmologie','Odontostomatologie','Bloc opératoire','Anesthésie']],
- ['Pôle Mère-Enfant',['Gynécologie – Obstétrique',"Maternité – Salle d'accouchement",'Pédiatrie','Néonatologie']],
- ['Pôle Médico-technique (plateau technique)',['Imagerie médicale (radiologie)','Laboratoire de biologie médicale','Banque de sang','Pharmacie hospitalière','Kinésithérapie – Rééducation']],
- ['Pôle Administration et Logistique',['Accueil – Admissions','Direction et ressources humaines','Hygiène hospitalière','Services techniques et maintenance','Morgue']]
+ // 0.9.4 : le SERVICE est le LIEU ou la personne travaille (liste du 02/12/2026)
+ ['Pôle Soins',['Urgences','Consultations externes','Médecine générale','Médecine interne','Cardiologie','Pneumologie','Gastro-entérologie','Néphrologie','Neurologie','Endocrinologie-Diabétologie','Dermatologie','Infectiologie','Hématologie','Oncologie','Gériatrie','Pédiatrie','Néonatologie','Gynécologie-Obstétrique / Maternité','Psychiatrie','Ophtalmologie','ORL','Stomatologie / Dentaire','Chirurgie générale','Orthopédie-Traumatologie','Urologie','Neurochirurgie','Bloc opératoire','Anesthésie','Réanimation / Soins intensifs','Hospitalisation','Kinésithérapie / Rééducation']],
+ ['Pôle Médico-technique',['Laboratoire','Imagerie médicale / Radiologie','Pharmacie','Banque de sang','Stérilisation']],
+ ['Pôle Parcours patient',['Accueil','Admissions','Triage','Caisse / Facturation','Secrétariat médical','Sortie']],
+ ['Pôle Administration et support',['Direction générale','Ressources humaines','Comptabilité / Finances','Informatique','Logistique / Magasin','Maintenance biomédicale','Hygiène','Sécurité','Cuisine','Buanderie','Archives','Service social','Ambulances']]
 ];
 
 const NOMS = ['Ondo','Nguema','Mba','Obame','Ella','Nzé','Moussavou','Boussougou','Mouketou','Koumba','Mabika','Nzamba','Ndong','Essono','Mintsa','Bekale','Oyono','Mengue','Akue','Ngoma','Bivigou','Mboumba','Ngouoni','Allogo','Mihindou','Nziengui','Engone','Assoumou','Mayombo','Biyoghe','Mve','Okomo'];
 const PRENOMS = ['Jean-Pierre','Marie-Claire','Prisca','Hervé','Ghislain','Nadège','Rodrigue','Christelle','Landry','Sylvie','Brice','Annick','Fabrice','Laetitia','Ulrich','Josiane','Arnaud','Patricia','Yannick','Solange','Davy','Murielle','Steeve','Gisèle','Carine','Wilfried','Edwige','Franck','Ornella','Junior'];
-/* v0.7 – Fonctions exercées à l'hôpital (liste organisée) et tenue associée.
-   [fonction, catégorie interne, couleur de blouse, couleur du col (null = combinaison), outil] */
+/* 0.9.4 – La FONCTION est le métier ou la spécialité (liste du 02/12/2026).
+   « Interne » et « externe » ne sont pas des fonctions : ce sont des statuts (voir STATUTS_PRO).
+   [fonction, catégorie, couleur de blouse, couleur du col (null = combinaison), outil] */
 const METIERS = [
-  ['Corps médical', [
-    ['Médecin interne','medical','#ffffff','#9fe3b0','steth'],
-    ['Médecin externe','medical','#ffffff','#9fd0f3','steth'],
-    ['Pharmacien·ne','medical','#1fc7b6','#1aa6d8','pilule'],
-    ['Radiologue','medical','#1e1e22','#ffffff','film'],
-    ['Psychologue','medical','#ffffff','#1fc7b6','carnet']]],
-  ['Soins infirmiers et maïeutique', [
-    ['Infirmier·ère interne','paramedical','#9fe3b0','#ffffff','seringue'],
-    ['Infirmier·ère externe','paramedical','#9fd0f3','#ffffff','seringue'],
-    ['Sage-femme','paramedical','#f8c9dc','#ffffff','steth'],
-    ['Aide-soignant·e','paramedical','#7cf03c','#ffffff',''],
-    ['Kinésithérapeute','paramedical','#ffffff','#9b59b6','']]],
-  ['Médico-technique', [
-    ['Laborantin·e','paramedical','#ffffff','#f5a3a3','tube'],
-    ['Technicien·ne','admin','#f07c1e',null,'cle']]],
-  ['Transport et logistique', [
-    ['Brancardier·ère','admin','#ffffff','#f8c9dc',''],
-    ['Ambulancier·ère','admin','#ffffff','blanc-jaune','radio'],
-    ['Morguier·ère','admin','#1e1e22',null,'']]],
-  ['Administration', [
-    ['Personnel administratif','admin','#1f2f5c','#ffffff','dossier']]],
-  ['Formation et renfort', [
-    ['Stagiaire interne','interne','#8e44ad','#ffffff','carnet'],
-    ["Main-d'œuvre non permanente",'temporaire','#f2c230','#ffffff','']]]
+  ['Médecins', [
+    ['Médecin généraliste','medical','#ffffff','#9fe3b0','steth'], ['Médecin urgentiste','medical','#ffffff','#f5a3a3','steth'],
+    ['Interniste','medical','#ffffff','#9fe3b0','steth'], ['Cardiologue','medical','#ffffff','#f5a3a3','steth'],
+    ['Pneumologue','medical','#ffffff','#9fd0f3','steth'], ['Gastro-entérologue','medical','#ffffff','#9fe3b0','steth'],
+    ['Néphrologue','medical','#ffffff','#9fd0f3','steth'], ['Neurologue','medical','#ffffff','#9fd0f3','steth'],
+    ['Endocrinologue-diabétologue','medical','#ffffff','#9fe3b0','steth'], ['Rhumatologue','medical','#ffffff','#9fd0f3','steth'],
+    ['Dermatologue','medical','#ffffff','#9fe3b0','steth'], ['Infectiologue','medical','#ffffff','#9fe3b0','steth'],
+    ['Hématologue','medical','#ffffff','#f5a3a3','steth'], ['Oncologue','medical','#ffffff','#9fd0f3','steth'],
+    ['Gériatre','medical','#ffffff','#9fe3b0','steth'], ['Pédiatre','medical','#ffffff','#f8c9dc','steth'],
+    ['Néonatologue','medical','#ffffff','#f8c9dc','steth'], ['Gynécologue-obstétricien','medical','#ffffff','#f8c9dc','steth'],
+    ['Psychiatre','medical','#ffffff','#1fc7b6','carnet'], ['Ophtalmologue','medical','#ffffff','#9fd0f3','steth'],
+    ['ORL','medical','#ffffff','#9fd0f3','steth'], ['Anesthésiste-réanimateur','medical','#2e8b84',null,'seringue'],
+    ['Radiologue','medical','#1e1e22','#ffffff','film'], ['Biologiste médical','medical','#ffffff','#f5a3a3','tube'],
+    ['Anatomopathologiste','medical','#ffffff','#f5a3a3','tube'], ['Médecin légiste','medical','#ffffff','#7f8c8d','carnet'],
+    ['Médecin du travail','medical','#ffffff','#9fe3b0','steth']]],
+  ['Chirurgiens', [
+    ['Chirurgien généraliste / viscéral','medical','#2e8b84',null,''], ['Orthopédiste-traumatologue','medical','#2e8b84',null,''],
+    ['Urologue','medical','#2e8b84',null,''], ['Neurochirurgien','medical','#2e8b84',null,''],
+    ['Chirurgien cardio-thoracique','medical','#2e8b84',null,''], ['Chirurgien pédiatrique','medical','#2e8b84',null,''],
+    ['Chirurgien plasticien','medical','#2e8b84',null,''], ['Chirurgien maxillo-facial','medical','#2e8b84',null,''],
+    ['Chirurgien-dentiste','medical','#ffffff','#9fd0f3','']]],
+  ['Soins infirmiers et maternité', [
+    ["Infirmier diplômé d'État",'paramedical','#9fe3b0','#ffffff','seringue'], ['Infirmier anesthésiste','paramedical','#2e8b84',null,'seringue'],
+    ['Infirmier de bloc opératoire','paramedical','#2e8b84',null,''], ['Infirmier de réanimation','paramedical','#9fd0f3','#ffffff','seringue'],
+    ['Infirmier puériculteur','paramedical','#f8c9dc','#9fe3b0','seringue'], ['Sage-femme','paramedical','#f8c9dc','#ffffff','steth'],
+    ['Aide-soignant','paramedical','#7cf03c','#ffffff',''], ['Auxiliaire de puériculture','paramedical','#f8e08e','#ffffff',''],
+    ['Brancardier','paramedical','#ffffff','#f8c9dc','']]],
+  ['Pharmacie et médico-technique', [
+    ['Pharmacien','medical','#1fc7b6','#1aa6d8','pilule'], ['Préparateur en pharmacie','paramedical','#1fc7b6','#ffffff','pilule'],
+    ['Technicien de laboratoire','paramedical','#ffffff','#f5a3a3','tube'], ['Manipulateur en imagerie médicale','paramedical','#1e1e22','#9fd0f3','film'],
+    ['Technicien de stérilisation','paramedical','#9fd0f3','#ffffff',''], ['Technicien biomédical','admin','#f07c1e',null,'cle']]],
+  ['Rééducation et accompagnement', [
+    ['Kinésithérapeute','paramedical','#ffffff','#9b59b6',''], ['Ergothérapeute','paramedical','#ffffff','#9b59b6',''],
+    ['Orthophoniste','paramedical','#ffffff','#9b59b6','carnet'], ['Psychologue','paramedical','#ffffff','#1fc7b6','carnet'],
+    ['Diététicien / nutritionniste','paramedical','#ffffff','#f2c230','carnet'], ['Assistant social','admin','#1f2f5c','#9fd0f3','dossier']]],
+  ['Administration et support', [
+    ['Directeur général','admin','#1f2f5c','#ffffff','dossier'], ['Directeur administratif et financier','admin','#1f2f5c','#ffffff','dossier'],
+    ['Directeur des ressources humaines','admin','#1f2f5c','#ffffff','dossier'], ['Gestionnaire RH','admin','#1f2f5c','#ffffff','dossier'],
+    ['Comptable','admin','#1f2f5c','#ffffff','dossier'], ['Caissier','admin','#1f2f5c','#f2c230','dossier'],
+    ['Agent de facturation','admin','#1f2f5c','#f2c230','dossier'], ["Agent d'accueil",'admin','#1f2f5c','#9fd0f3','dossier'],
+    ["Agent d'admission",'admin','#1f2f5c','#9fd0f3','dossier'], ['Secrétaire médicale','admin','#1f2f5c','#ffffff','dossier'],
+    ['Archiviste','admin','#1f2f5c','#ffffff','dossier'], ['Informaticien','admin','#1f2f5c','#1aa6d8','dossier'],
+    ['Logisticien / magasinier','admin','#f07c1e',null,'cle'], ["Agent d'hygiène / d'entretien",'admin','#7fb3d5',null,''],
+    ['Agent de sécurité','admin','#1e1e22','#f2c230','radio'], ['Ambulancier / chauffeur','admin','#ffffff','blanc-jaune','radio'],
+    ['Cuisinier','admin','#ffffff',null,''], ['Lingère','admin','#f8c9dc',null,'']]]
 ];
+/* 0.9.4 – POSTE : responsabilité hiérarchique (différent de la fonction et du service) */
+const POSTES = ['Directeur général','Directeur des ressources humaines','Administrateur du logiciel','Chef de service','Major (surveillant de service)',"Chef d'équipe",'Agent'];
+/* 0.9.4 – STATUT : situation administrative (« interne » et « externe » sont des statuts, pas des fonctions) */
+const STATUTS_PRO = ['Titulaire','Contractuel','Vacataire','Interne','Externe / stagiaire'];
+
 const METIER = {}; METIERS.forEach(([g, l]) => l.forEach(([n, cat, b, col, outil]) => METIER[n] = {n, g, cat, b, col, outil}));
 const FONCTIONS = {medical:[], paramedical:[], interne:[], admin:[], temporaire:[]};
 Object.values(METIER).forEach(m => FONCTIONS[m.cat].push(m.n));
-/* anciennes fonctions → nouvelle liste */
+/* 0.9.4 – anciennes fonctions (ou texte libre d'un fichier importé) → nouvelle liste des fonctions */
+const ANCIENNES_FONCTIONS = {'Médecin interne':'Médecin généraliste', 'Médecin externe':'Médecin généraliste', 'Pharmacien·ne':'Pharmacien',
+  'Infirmier·ère interne':"Infirmier diplômé d'État", 'Infirmier·ère externe':"Infirmier diplômé d'État", 'Aide-soignant·e':'Aide-soignant',
+  'Laborantin·e':'Technicien de laboratoire', 'Technicien·ne':'Technicien biomédical', 'Brancardier·ère':'Brancardier', 'Ambulancier·ère':'Ambulancier / chauffeur',
+  'Morguier·ère':"Agent d'hygiène / d'entretien", 'Personnel administratif':'Secrétaire médicale', 'Stagiaire interne':"Infirmier diplômé d'État",
+  "Main-d'œuvre non permanente":"Agent d'hygiène / d'entretien", 'Médecin, chef de service':'Médecin généraliste', 'Infirmier(ère) major':"Infirmier diplômé d'État"};
 function migrerFonction(f, cat){
-  if(METIER[f]) return f; const x = String(f || '').toLowerCase();
-  if(/radiolog/.test(x)) return 'Radiologue';
-  if(/biolog|laborat|labo/.test(x)) return 'Laborantin·e';
-  if(/pharma/.test(x)) return 'Pharmacien·ne';
-  if(/psycho/.test(x)) return 'Psychologue';
-  if(/kin[eé]/.test(x)) return 'Kinésithérapeute';
-  if(/sage/.test(x)) return 'Sage-femme';
-  if(/aide-soign|aide soign/.test(x)) return 'Aide-soignant·e';
-  if(/brancard/.test(x)) return 'Brancardier·ère';
-  if(/ambulanc/.test(x)) return 'Ambulancier·ère';
-  if(/morgu/.test(x)) return 'Morguier·ère';
-  if(/techn|maintenance|entretien|manipulat/.test(x)) return 'Technicien·ne';
-  if(/stagiaire|interne des|élève|eleve|interne en/.test(x) || cat === 'interne') return 'Stagiaire interne';
-  if(/infirm/.test(x)) return 'Infirmier·ère interne';
-  if(/accueil|secr[eé]t|admin/.test(x) || cat === 'admin') return 'Personnel administratif';
-  if(/vacat|saison|main/.test(x) || cat === 'temporaire') return "Main-d'œuvre non permanente";
-  if(cat === 'paramedical') return 'Infirmier·ère interne';
-  return 'Médecin interne';
+  if(METIER[f]) return f;
+  if(ANCIENNES_FONCTIONS[f]) return ANCIENNES_FONCTIONS[f];
+  const n = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+  const exact = Object.keys(METIER).find(k => n(k) === n(f)); if(exact) return exact;
+  const x = String(f || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const regles = [[/sage/, 'Sage-femme'], [/infirm.*anesth/, 'Infirmier anesthesiste'], [/infirm.*bloc/, 'Infirmier de bloc operatoire'],
+    [/infirm.*rea/, 'Infirmier de reanimation'], [/pueric/, 'Infirmier puericulteur'], [/infirm/, "Infirmier diplome d'Etat"], [/aide.?soign/, 'Aide-soignant'],
+    [/brancard/, 'Brancardier'], [/ambulanc|chauffeur/, 'Ambulancier / chauffeur'], [/prepar/, 'Preparateur en pharmacie'], [/pharma/, 'Pharmacien'],
+    [/radiolog/, 'Radiologue'], [/manipulat|imagerie/, 'Manipulateur en imagerie medicale'], [/biolog/, 'Biologiste medical'], [/labo/, 'Technicien de laboratoire'],
+    [/kine/, 'Kinesitherapeute'], [/psychiatr/, 'Psychiatre'], [/psycho/, 'Psychologue'], [/dentist/, 'Chirurgien-dentiste'], [/chirurg/, 'Chirurgien generaliste / visceral'],
+    [/cardio/, 'Cardiologue'], [/pediatr/, 'Pediatre'], [/gyn|obst/, 'Gynecologue-obstetricien'], [/anesth/, 'Anesthesiste-reanimateur'], [/urgent/, 'Medecin urgentiste'],
+    [/medecin|docteur|^dr\b/, 'Medecin generaliste'], [/secret/, 'Secretaire medicale'], [/accueil/, "Agent d'accueil"], [/admission/, "Agent d'admission"],
+    [/caiss/, 'Caissier'], [/factur/, 'Agent de facturation'], [/comptab/, 'Comptable'], [/informat/, 'Informaticien'], [/securit|gardien/, 'Agent de securite'],
+    [/cuisin/, 'Cuisinier'], [/linge|buander/, 'Lingere'], [/entretien|hygiene|menage|morgu/, "Agent d'hygiene / d'entretien"], [/sterilis/, 'Technicien de sterilisation'],
+    [/techn|maintenance/, 'Technicien biomedical'], [/magasin|logisti/, 'Logisticien / magasinier'], [/archiv/, 'Archiviste'], [/ressources humaines|\brh\b/, 'Gestionnaire RH']];
+  const r = regles.find(([re]) => re.test(x));
+  if(r){ const k = Object.keys(METIER).find(k => n(k) === n(r[1])); if(k) return k; }
+  if(cat === 'medical') return 'Médecin généraliste';
+  if(cat === 'admin' || cat === 'temporaire') return "Agent d'accueil";
+  return "Infirmier diplômé d'État";
 }
+/* 0.9.4 – statut déduit d'une ancienne fiche (avant la 0.9.4, « interne / externe » étaient écrits dans la fonction) */
+function statutDeAncienne(f, cat){
+  const x = String(f || '').toLowerCase();
+  if(/stagiaire|élève|eleve/.test(x) && !/interne/.test(x)) return 'Externe / stagiaire';
+  if(/interne/.test(x) && !/^interniste/.test(x)) return 'Interne';
+  if(/externe/.test(x)) return 'Externe / stagiaire';
+  if(/main-d|non permanente|vacat/.test(x) || cat === 'temporaire') return 'Vacataire';
+  if(cat === 'interne') return 'Interne';
+  return 'Titulaire';
+}
+/* 0.9.4 – catégorie (utilisée pour les tableaux et les couleurs) : déduite du statut, puis de la fonction */
+function categorieDe094(p){
+  if(p.statutPro === 'Interne' || p.statutPro === 'Externe / stagiaire') return 'interne';
+  if(p.statutPro === 'Vacataire') return 'temporaire';
+  return (METIER[p.fonction] || {}).cat || 'paramedical';
+}
+/* 0.9.4 – mise à niveau d'une fiche : statut, poste, fonction de la nouvelle liste, catégorie */
+function normaliserFiche094(p){
+  let n = 0;
+  if(!p.statutPro){ p.statutPro = statutDeAncienne(p.fonction, p.categorie); n++; }
+  if(!p.poste){ const x = String(p.fonction || '').toLowerCase(); p.poste = /chef de service/.test(x) ? 'Chef de service' : /major/.test(x) ? 'Major (surveillant de service)' : 'Agent'; n++; }
+  const f = migrerFonction(p.fonction, p.categorie); if(f !== p.fonction){ p.fonction = f; n++; }
+  const c = categorieDe094(p); if(c !== p.categorie){ p.categorie = c; n++; }
+  return n;
+}
+
+function optionsPostes(sel){ return POSTES.map(x => `<option ${x === (sel || 'Agent') ? 'selected' : ''}>${esc(x)}</option>`).join(''); }
+function optionsStatuts(sel){ return STATUTS_PRO.map(x => `<option ${x === (sel || 'Titulaire') ? 'selected' : ''}>${esc(x)}</option>`).join(''); }
 function optionsFonctions(sel){ return `<option value="">Choisir la fonction…</option>` + METIERS.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([n]) => `<option ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join(''); }
 
 let S;                      // état complet de l'application
-let T = 14*60;              // heure simulée, en minutes depuis minuit
+// 0.9.4 : heure RÉELLE (date et heure de l'ordinateur), en minutes depuis minuit ; plus d'heure simulée
+function heureReelle(){ const d = new Date(); return d.getHours()*60 + d.getMinutes(); }
+let T = heureReelle();
+/* 0.9.4 : pointages du jour. Un pointage daté (ts = date et heure réelles) est replacé par rapport
+   à minuit aujourd'hui (négatif = la veille, pour l'équipe de nuit) ; les plus anciens sont ignorés. */
+function ptsJour(){
+  T = heureReelle();   // l'heure de référence est toujours celle de l'instant présent
+  const m0 = new Date(); m0.setHours(0, 0, 0, 0); const z = m0.getTime(), L = S.pointages || [], c = ptsJour.c;
+  if(c && c.s === L && c.n === L.length && c.z === z && c.d === L[L.length - 1]) return c.v;
+  const v = L.map(x => x.ts ? Object.assign({}, x, {t:Math.floor((x.ts - z) / 60000)}) : x).filter(x => x.t >= -1440);
+  ptsJour.c = {s:L, n:L.length, z, d:L[L.length - 1], v}; return v;
+}
 let VIEW = 'dash', PARAM = null, FILTRE = 'tous';
 let HIST = [];   // historique de navigation (bouton Retour)
 
@@ -3103,13 +3172,13 @@ function demo(){
   let n = 1;
   plan.forEach(([cat, nb]) => { for(let i = 0; i < nb; i++){
     const p = {id:'p'+n, matricule:'CHG-'+String(1000+n), nom:pick(NOMS).toUpperCase(), prenom:pick(PRENOMS), categorie:cat,
-      fonction:pick(FONCTIONS[cat]), equipe:(r() < .2 ? 'eqN' : (r() < .5 ? 'eqB' : 'eqA')), serviceId:null, photo:null,
+      fonction:pick(FONCTIONS[cat].length ? FONCTIONS[cat] : FONCTIONS.paramedical), statutPro:cat === 'interne' ? 'Interne' : cat === 'temporaire' ? 'Vacataire' : 'Titulaire', poste:'Agent', equipe:(r() < .2 ? 'eqN' : (r() < .5 ? 'eqB' : 'eqA')), serviceId:null, photo:null,
       debutValidite:'', finValidite:'', badge:null};
     if(cat === 'interne'){ p.debutValidite = '2026-09-01'; p.finValidite = i < 2 ? '2026-11-15' : '2027-02-28'; }
     personnel.push(p); n++;
   }});
   // Affectation : les 8 services les plus visibles, les autres personnes restent à affecter (démonstration)
-  const cibles = ["Service d'Accueil des Urgences (SAU)",'Réanimation polyvalente','Chirurgie générale et viscérale','Pédiatrie',"Maternité – Salle d'accouchement",'Consultations externes','Médecine interne','Laboratoire de biologie médicale'];
+  const cibles = ['Urgences','Réanimation / Soins intensifs','Chirurgie générale','Pédiatrie','Gynécologie-Obstétrique / Maternité','Consultations externes','Médecine interne','Laboratoire'];
   const ids = cibles.map(c => services.find(s => s.nom === c).id);
   personnel.forEach((p, i) => { if(i % 7 !== 6){ p.serviceId = ids[i % ids.length]; p.badge = {numero:'B-'+p.matricule.slice(4), cree:today()}; } });
   // Pointages du jour (minutes depuis minuit ; négatif = la veille)
@@ -3132,8 +3201,8 @@ function demo(){
   // Effectif minimum en poste par service (alerte de sous-effectif), chef de service et major
   services.forEach(s => { s.min = /Urgences|Réanimation|Maternité/.test(s.nom) ? 3 : 2;
     const m = personnel.filter(p => p.serviceId === s.id);
-    s.chef = m.find(p => p.categorie === 'medical')?.id || null;
-    s.major = m.find(p => /Infirmier/.test(p.fonction) && p.categorie === 'paramedical')?.id || null; });
+    s.chef = m.find(p => p.categorie === 'medical')?.id || null; m.forEach(p => { if(p.id === s.chef) p.poste = 'Chef de service'; });
+    s.major = m.find(p => /Infirmier/.test(p.fonction) && p.categorie === 'paramedical')?.id || null; m.forEach(p => { if(p.id === s.major) p.poste = 'Major (surveillant de service)'; }); });
   // Absences déjà déclarées (démonstration)
   const absences = [];
   const abs = personnel.filter(p => p.serviceId && !pointages.some(x => x.pid === p.id) && p.equipe !== 'eqN');
@@ -3150,12 +3219,12 @@ function actif(p){ // un interne n'a plus d'accès après sa date de fin
 function absenceDu(p){ return (S.absences || []).find(a => a.pid === p.id && a.du <= today() && a.au >= today()); }
 function equipeDe(p){ return S.equipes.find(e => e.id === p.equipe) || S.equipes[0]; }
 
-// Calcule le statut d'une personne à l'heure simulée T
+// Calcule le statut d'une personne à l'heure réelle T (0.9.4)
 function statut(p){
   if(!p.serviceId) return {k:'libre'};
   if(!actif(p)) return {k:'expire'};
   const eq = equipeDe(p), deb = toMin(eq.debut), quota = eq.duree*60;
-  const pts = S.pointages.filter(x => x.pid === p.id && x.t <= T).sort((a, b) => a.t - b.t);
+  const pts = ptsJour().filter(x => x.pid === p.id && x.t <= T).sort((a, b) => a.t - b.t);
   if(!pts.length){
     const ab = absenceDu(p);
     if(ab && ab.statut === 'validee') return {k:'justifie', ab};
@@ -3320,7 +3389,6 @@ function render(){
   $('#back').style.display = HIST.length ? '' : 'none';
   $('#sidehop').textContent = S.settings.hopital.replace(' (démonstration)', '');
   $('#clk').textContent = hm(T);
-  $('#slider').value = T;
   const titles = {dash:DASHV === 'plan' && ['dg','drh'].includes(USER.role) ? "Tableau de bord · Plan de l'hôpital" : 'Tableau de bord', svc:'Services', pers:'Personnel', badge:'Badges du personnel', borne:'Pointage du service', param:'Paramètres', svcd:'Service', plan:"Plan de l'hôpital", rap:'Rapports RH', equipe:"Comptes de l'équipe"};
   $('#title').firstChild.textContent = titles[VIEW];
   ({dash:vDash, svc:vSvc, svcd:vSvcDetail, pers:vPers, badge:vBadge, borne:vBorne, param:vParam, plan:vPlan, rap:vRapports, equipe:vEquipe})[VIEW]();
@@ -3353,7 +3421,7 @@ function vDash(){
   const sousEff = svcs.filter(s => enPoste(s) < (s.min || 0));
   $('#view').innerHTML = `
     ${banniere()}${dashTabs()}
-    ${intro("voir en un coup d'œil qui est présent, en retard, en heures sup, à relever ou absent, service par service.", "filtrer par pôle, cliquer sur une personne pour voir sa fiche, ouvrir la fiche d'un service, faire glisser l'heure simulée en haut pour voir la journée défiler.")}
+    ${intro("voir en un coup d'œil qui est présent, en retard, en heures sup, à relever ou absent, service par service.", "filtrer par pôle, cliquer sur une personne pour voir sa fiche, ouvrir la fiche d'un service, l'heure affichée en haut est l'heure réelle de l'ordinateur.")}
     <div class="grid k4">
       ${kp('ok','Présents')}${kp('retard','En retard')}${kp('sup','En heures sup')}${kp('alerte','À relever')}${kp('absent','Absents non justifiés')}${kp('justifie','Absences justifiées')}
     </div>
@@ -3390,19 +3458,21 @@ function cardSvc(s){
 /* ---------- fiche d'une personne ---------- */
 function fiche(id){
   const p = S.personnel.find(x => x.id === id); const st = statut(p); const s = ST[st.k];
-  const pts = S.pointages.filter(x => x.pid === id).sort((a, b) => a.t - b.t);
+  const pts = ptsJour().filter(x => x.pid === id).sort((a, b) => a.t - b.t);
   modal(`${esc(p.prenom+' '+p.nom)}`, `
     <div class="row" style="gap:18px;align-items:flex-start">
       ${avatar(p,'lg',st)}
       <div style="flex:1;min-width:220px">
         <div style="font-size:16px;font-weight:700">${esc(p.prenom+' '+p.nom)}</div>
-        <div class="mute">${esc(p.fonction)} · ${esc(svcNom(p.serviceId))}</div>
+        <div class="mute">${esc(p.fonction)} · ${esc(p.poste || 'Agent')} · ${esc(svcNom(p.serviceId))}</div>
         <div style="margin:8px 0">${pill(st.k)}</div>
         <div style="font-size:13px">${s.txt}</div>
       </div>
     </div>
     <table style="margin-top:14px">
       <tr><th>Matricule</th><td>${esc(p.matricule)}</td><th>Service</th><td>${esc(svcNom(p.serviceId))}</td></tr>
+      <tr><th>Fonction</th><td>${esc(p.fonction)}</td><th>Poste</th><td>${esc(p.poste || 'Agent')}</td></tr>
+      <tr><th>Statut</th><td>${esc(p.statutPro || 'Titulaire')}</td><th></th><td></td></tr>
       <tr><th>Naissance</th><td>${p.naissance ? fr(p.naissance) + ' (' + age(p.naissance) + ' ans)' : '—'}</td><th>Sexe</th><td>${p.sexe === 'F' ? 'Femme' : p.sexe === 'H' ? 'Homme' : '—'}</td></tr>
       <tr><th>Téléphones</th><td>${esc([p.tel1, p.tel2].filter(Boolean).join(' · ') || '—')}</td><th>Code service</th><td>${esc(codeService(p))}</td></tr>
       <tr><th>Réf. hôpital</th><td>${esc(refHopital())}</td><th>N° d'inscription</th><td>${p.numInscription ? String(p.numInscription).padStart(3, '0') : '—'}</td></tr>
@@ -3539,10 +3609,10 @@ function vPers(){
 }
 function tabPers(){
   const q = ($('#pq')?.value || '').toLowerCase(), c = $('#pc')?.value, a = $('#pa')?.value;
-  const l = S.personnel.filter(p => (!c || p.categorie === c || p.fonction === c) && (!a || (a === 'oui') === !!p.serviceId) && (p.prenom+' '+p.nom+' '+p.matricule+' '+p.fonction).toLowerCase().includes(q));
-  $('#ptab').innerHTML = `<div style="overflow-x:auto"><table><tr><th></th><th>Nom</th><th>Matricule</th><th>Fonction</th><th>Code service</th><th>Équipe</th><th>Service</th><th>Validité</th><th></th></tr>
+  const l = S.personnel.filter(p => (!c || p.categorie === c || p.fonction === c) && (!a || (a === 'oui') === !!p.serviceId) && (p.prenom+' '+p.nom+' '+p.matricule+' '+p.fonction+' '+(p.poste || '')+' '+(p.statutPro || '')).toLowerCase().includes(q));
+  $('#ptab').innerHTML = `<div style="overflow-x:auto"><table><tr><th></th><th>Nom</th><th>Matricule</th><th>Fonction</th><th>Poste</th><th>Statut</th><th>Code service</th><th>Équipe</th><th>Service</th><th>Validité</th><th></th></tr>
     ${l.map(p => `<tr><td>${avatar(p,'sm')}</td><td><a href="#" onclick="fiche('${p.id}');return false"><b>${esc(p.prenom+' '+p.nom)}</b></a></td><td>${esc(p.matricule)}</td>
-      <td>${esc(p.fonction)}</td><td style="font-size:12px">${esc(codeService(p))}</td><td>${esc(equipeDe(p).nom)}</td>
+      <td>${esc(p.fonction)}</td><td>${esc(p.poste || 'Agent')}</td><td>${esc(p.statutPro || 'Titulaire')}</td><td style="font-size:12px">${esc(codeService(p))}</td><td>${esc(equipeDe(p).nom)}</td>
       <td>${p.serviceId ? esc(svcNom(p.serviceId)) : '<span class="mute">Non affecté</span>'}</td>
       <td>${p.finValidite ? `${fr(p.finValidite)} ${actif(p) ? '' : '<span style="color:var(--alerte)">(expirée)</span>'}` : '<span class="mute">Permanent</span>'}</td>
       <td style="text-align:right;white-space:nowrap">${p.badge ? '' : `<span class="pill" style="--c:#f08c1a;margin-right:6px"><i></i>${S.bio && S.bio[p.id] ? 'Fiche à compléter' : 'Visage à enregistrer'}</span>`}<button class="btn sm" onclick="editer('${p.id}')">Modifier la fiche</button></td></tr>`).join('')}</table></div>
@@ -3563,8 +3633,10 @@ function editer(id){
       <label>Date de naissance<input type="date" id="f_nais" value="${esc(p.naissance || '')}" max="${today()}" oninput="$('#f_age').value=this.value?age(this.value)+' ans':''"></label>
       <label>Âge<input id="f_age" value="${p.naissance ? age(p.naissance) + ' ans' : ''}" readonly tabindex="-1" class="ro"></label>
       <label>Sexe<select id="f_sexe" onchange="majApercu()"><option value="">Choisir…</option><option value="H" ${p.sexe==='H'?'selected':''}>Homme</option><option value="F" ${p.sexe==='F'?'selected':''}>Femme</option></select></label>
-      <label>Fonction<select id="f_fn" onchange="majApercu()">${optionsFonctions(p.fonction)}</select></label>
-      <label class="full">Service d'affectation<select id="f_svc" onchange="majCode()"><option value="">Choisir le service…</option>${S.services.map(s => `<option value="${s.id}" ${p.serviceId===s.id?'selected':''}>${esc(s.nom)}</option>`).join('')}</select></label>
+      <label>Fonction (métier, spécialité)<select id="f_fn" onchange="majApercu()">${optionsFonctions(p.fonction)}</select></label>
+      <label>Poste (responsabilité)<select id="f_poste">${optionsPostes(p.poste)}</select></label>
+      <label>Statut<select id="f_stat" onchange="majApercu()">${optionsStatuts(p.statutPro)}</select></label>
+      <label class="full">Service (lieu de travail)<select id="f_svc" onchange="majCode()"><option value="">Choisir le service…</option>${S.services.map(s => `<option value="${s.id}" ${p.serviceId===s.id?'selected':''}>${esc(s.nom)}</option>`).join('')}</select></label>
       <label>Numéro de matricule<input id="f_mat" value="${esc(p.matricule)}" placeholder="Ex. : CHG-1065"></label>
       <label>Référence / code de l'hôpital<input id="f_ref" value="${esc(refHopital())}" readonly tabindex="-1" class="ro"></label>
       <label class="full">Code du service (automatique)<input id="f_code" value="${esc(codeService(p))}" readonly tabindex="-1" class="ro"></label>
@@ -3591,7 +3663,7 @@ function photo(f){
 function enreg(id){
   if(USER.role !== 'drh') return toast('Seule la RH peut créer ou modifier une fiche.');
   const v = k => $('#'+k).value.trim();
-  const manque = [['f_nom','le nom'],['f_prenom','le prénom'],['f_nais','la date de naissance'],['f_sexe','le sexe'],['f_fn','la fonction'],['f_svc','le service d\'affectation'],['f_mat','le numéro de matricule'],['f_tel1','le téléphone 1'],['f_tel2','le téléphone 2'],['f_deb','la date de début de validité'],['f_fin','la date de fin de validité']].filter(([k]) => !v(k)).map(x => x[1]);
+  const manque = [['f_nom','le nom'],['f_prenom','le prénom'],['f_nais','la date de naissance'],['f_sexe','le sexe'],['f_fn','la fonction'],['f_poste','le poste'],['f_stat','le statut'],['f_svc','le service'],['f_mat','le numéro de matricule'],['f_tel1','le téléphone 1'],['f_tel2','le téléphone 2'],['f_deb','la date de début de validité'],['f_fin','la date de fin de validité']].filter(([k]) => !v(k)).map(x => x[1]);
   if(manque.length) return toast('À compléter : ' + manque.join(', ') + '.');
   if(v('f_nais') > today()) return toast('La date de naissance ne peut pas être dans le futur.');
   if([v('f_tel1'), v('f_tel2')].some(x => x.replace(/\D/g, '').length < 8)) return toast('Indiquez deux numéros de téléphone complets (8 chiffres au moins).');
@@ -3599,7 +3671,7 @@ function enreg(id){
   if(S.personnel.some(x => x.id !== id && x.matricule.toLowerCase() === v('f_mat').toLowerCase())) return toast('Ce numéro de matricule est déjà utilisé.');
   if(S.personnel.some(x => x.id !== id && x.naissance && x.naissance === v('f_nais') && x.nom === v('f_nom').toUpperCase() && String(x.prenom).toLowerCase() === v('f_prenom').toLowerCase())) return toast('Cette personne est déjà enregistrée (même nom, prénom et date de naissance). Ouvrez sa fiche dans la liste du personnel.');
   const m = METIER[v('f_fn')];
-  const data = {matricule:v('f_mat'), nom:v('f_nom').toUpperCase(), prenom:v('f_prenom'), naissance:v('f_nais'), sexe:v('f_sexe'), fonction:m.n, categorie:m.cat, serviceId:v('f_svc'),
+  const data = {matricule:v('f_mat'), nom:v('f_nom').toUpperCase(), prenom:v('f_prenom'), naissance:v('f_nais'), sexe:v('f_sexe'), fonction:m.n, poste:v('f_poste'), statutPro:v('f_stat'), categorie:categorieDe094({fonction:m.n, statutPro:v('f_stat')}), serviceId:v('f_svc'),
     tel1:v('f_tel1'), tel2:v('f_tel2'), debutValidite:v('f_deb'), finValidite:v('f_fin'), equipe:v('f_eq'), refHopital:refHopital()};
   let p;
   if(id){ p = S.personnel.find(x => x.id === id); if(!p) return toast('Fiche introuvable.'); Object.assign(p, data); }
@@ -3635,7 +3707,7 @@ function integrer(rows){
   if(!rows || rows.length < 2) return toast('Fichier vide ou illisible.');
   const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
   const h = rows[0].map(norm); const col = (...n) => h.findIndex(x => n.some(k => x.includes(k)));
-  const c = {mat:col('matricule'), nom:col('nom'), pre:col('prenom'), cat:col('categorie'), fn:col('fonction','poste'), eq:col('equipe'), deb:col('debut'), fin:col('fin'), svc:col('service'), sexe:col('sexe'), nais:col('naissance'), age:h.findIndex(x => x === 'age' || x === 'ageans')};
+  const c = {mat:col('matricule'), nom:col('nom'), pre:col('prenom'), cat:col('categorie'), fn:col('fonction','metier','specialite'), po:col('poste','responsabilite'), st:col('statut'), eq:col('equipe'), deb:col('debut'), fin:col('fin'), svc:col('service'), sexe:col('sexe'), nais:col('naissance'), age:h.findIndex(x => x === 'age' || x === 'ageans')};
   const tels = h.map((x, i) => /^(tel|telephone|portable|contact)/.test(x) ? i : -1).filter(i => i >= 0); c.t1 = tels[0] ?? -1; c.t2 = tels[1] ?? -1;
   if(c.nom < 0 || c.pre < 0) return toast('Colonnes « nom » et « prénom » introuvables.');
   // « nom » ne doit pas pointer sur « prenom »
@@ -3657,9 +3729,11 @@ function integrer(rows){
     if(!naissance && c.age >= 0 && +r[c.age] > 0) naissance = (new Date().getFullYear() - (+r[c.age])) + '-01-01';
     if(S.personnel.some(x => x.nom === nom && String(x.prenom).toLowerCase() === prenom.toLowerCase() && (!naissance || !x.naissance || x.naissance === naissance))){ dbl++; return; }
     let cat = c.cat >= 0 ? catOf(r[c.cat]) : 'paramedical';
-    const fonction = c.fn >= 0 && r[c.fn] ? metierDe(r[c.fn], cat) : FONCTIONS[cat][0];
-    if(METIER[fonction]) cat = METIER[fonction].cat;
-    S.personnel.push({id:'p'+uid(), matricule:(c.mat >= 0 && String(r[c.mat]).trim()) || prefixe + '-' + (3001 + S.personnel.length), nom, prenom, categorie:cat, fonction,
+    const fonction = c.fn >= 0 && r[c.fn] ? metierDe(r[c.fn], cat) : (FONCTIONS[cat][0] || FONCTIONS.paramedical[0]);
+    const statutPro = c.st >= 0 && r[c.st] ? (STATUTS_PRO.find(s => norm(s) === norm(r[c.st]) || norm(s).startsWith(norm(r[c.st]).slice(0, 5))) || statutDeAncienne(r[c.st], cat)) : statutDeAncienne(r[c.fn] || '', cat);
+    const poste = c.po >= 0 && r[c.po] ? (POSTES.find(s => norm(s) === norm(r[c.po]) || norm(s).startsWith(norm(r[c.po]).slice(0, 5))) || 'Agent') : 'Agent';
+    cat = categorieDe094({fonction, statutPro});
+    S.personnel.push({id:'p'+uid(), matricule:(c.mat >= 0 && String(r[c.mat]).trim()) || prefixe + '-' + (3001 + S.personnel.length), nom, prenom, categorie:cat, fonction, poste, statutPro,
       equipe:c.eq >= 0 ? eqOf(r[c.eq]) : 'eqA', serviceId:null, photo:null, naissance, debutValidite:c.deb >= 0 ? date(r[c.deb]) : '', finValidite:c.fin >= 0 ? date(r[c.fin]) : '', badge:null,
       sexe:c.sexe >= 0 ? (/^f/i.test(String(r[c.sexe]).trim()) ? 'F' : /^[hm]/i.test(String(r[c.sexe]).trim()) ? 'H' : '') : '',
       tel1:c.t1 >= 0 ? String(r[c.t1]).trim() : '', tel2:c.t2 >= 0 ? String(r[c.t2]).trim() : '', refHopital:refHopital()});
@@ -3715,14 +3789,14 @@ function vBorne(){
         <div class="steps" id="steps"><span>1. Badge</span><span>2. Visage / empreinte</span><span>3. Porte</span></div>
       </div>
       <div class="card"><h2>Simuler un passage</h2>
-        <div class="mute" style="font-size:12px;margin-bottom:8px">Choisissez la personne qui se présente à la porte (heure simulée : <b>${hm(T)}</b>).</div>
+        <div class="mute" style="font-size:12px;margin-bottom:8px">Choisissez la personne qui se présente à la porte (heure réelle : <b>${hm(T)}</b>).</div>
         <input class="search" style="width:100%;margin-bottom:8px" placeholder="Rechercher…" oninput="document.querySelectorAll('#blist .pick').forEach(e=>e.style.display=e.textContent.toLowerCase().includes(this.value.toLowerCase())?'':'none')">
         <div id="blist" style="max-height:330px;overflow:auto">${tous.map(p => { const st = statut(p); return `<div class="pick ${BORNE.pid===p.id?'sel':''}" onclick="BORNE.pid='${p.id}';vBorne()">${avatar(p,'sm',st)}<div style="flex:1"><b>${esc(p.prenom+' '+p.nom)}</b><div class="mute" style="font-size:11px">${esc(svcNom(p.serviceId))}</div></div>${pill(st.k)}</div>`; }).join('')}</div>
         <div style="display:grid;gap:8px;margin-top:12px"><button class="btn pri" onclick="passage('Badge + reconnaissance faciale')">Passer : badge + visage</button><button class="btn" onclick="passage('Badge + empreinte')">Passer : badge + empreinte</button></div>
       </div>
     </div>
     <div class="card" style="margin-top:16px"><h2>Derniers passages</h2>
-      ${S.pointages.filter(x => x.t <= T).sort((a, b) => b.t - a.t).slice(0, 10).map(x => { const p = S.personnel.find(y => y.id === x.pid); return p ? `<div class="row" style="padding:6px 0;border-bottom:1px solid #f0f3f6">${avatar(p,'sm')}<b style="width:60px">${hm(x.t)}</b><span style="flex:1">${esc(p.prenom+' '+p.nom)} – ${x.type==='entree'?'entrée':'sortie'}</span><span class="mute">${esc(svcNom(x.sid))}</span></div>` : ''; }).join('') || '<div class="mute">Aucun passage.</div>'}
+      ${ptsJour().filter(x => x.t <= T).sort((a, b) => b.t - a.t).slice(0, 10).map(x => { const p = S.personnel.find(y => y.id === x.pid); return p ? `<div class="row" style="padding:6px 0;border-bottom:1px solid #f0f3f6">${avatar(p,'sm')}<b style="width:60px">${hm(x.t)}</b><span style="flex:1">${esc(p.prenom+' '+p.nom)} – ${x.type==='entree'?'entrée':'sortie'}</span><span class="mute">${esc(svcNom(x.sid))}</span></div>` : ''; }).join('') || '<div class="mute">Aucun passage.</div>'}
     </div>`;
 }
 function passage(mode){
@@ -3738,7 +3812,7 @@ function passage(mode){
     else if(p.serviceId !== BORNE.sid) refus = `Non autorisé dans ce service (affecté à : ${svcNom(p.serviceId)})`;
     if(refus){ door.classList.add('ko'); $('#msg').textContent = 'Accès refusé'; $('#sub').textContent = refus; S.journal.unshift({t:new Date().toISOString(), txt:`Refus à ${hm(T)} : ${p.prenom} ${p.nom} – ${refus}`}); save(); return setTimeout(() => vBorne(), 2600); }
     const st = statut(p); const type = st.dedans ? 'sortie' : 'entree';
-    S.pointages.push({pid:p.id, sid:BORNE.sid, type, t:T, mode}); if(type === 'entree') logRetard(p); save();
+    S.pointages.push({pid:p.id, sid:BORNE.sid, type, t:(T = heureReelle()), mode}); if(type === 'entree') logRetard(p); save();
     door.classList.add('okk'); $('#msg').textContent = type === 'entree' ? 'Bonjour ' + p.prenom + ', bienvenue' : 'Au revoir ' + p.prenom;
     const st2 = statut(p);
     $('#sub').textContent = `${type === 'entree' ? 'Entrée' : 'Sortie'} enregistrée à ${hm(T)} · ${type === 'entree' ? ST[st2.k].nom : 'travaillé : ' + dur(st2.travail)}`;
@@ -3816,8 +3890,8 @@ const fcfa = n => Math.round(n).toLocaleString('fr-FR').replace(/ | /g, ' ') 
 const COMPTES_DEMO = [
   {login:'dg', nom:'Dr Hervé MOUSSAVOU', role:'dg'},
   {login:'drh', nom:'Mme Solange NZÉ', role:'drh'},
-  {login:'chef.sau', nom:'Dr Christelle ENGONE', role:'chef', svc:"Service d'Accueil des Urgences (SAU)"},
-  {login:'major.sau', nom:'M. Rodrigue OYONO', role:'major', svc:"Service d'Accueil des Urgences (SAU)"},
+  {login:'chef.sau', nom:'Dr Christelle ENGONE', role:'chef', svc:'Urgences'},
+  {login:'major.sau', nom:'M. Rodrigue OYONO', role:'major', svc:'Urgences'},
   {login:'chef.pediatrie', nom:'Dr Nadège MOUSSAVOU', role:'chef', svc:'Pédiatrie'},
   {login:'admin', nom:'Administrateur VIGIE', role:'admin'}
 ];
@@ -3893,7 +3967,7 @@ let W = null;
 function vCreer(){
   clearInterval(SLIDE_T);
   if(!W) W = {step:1, etab:{nom:'', type:TYPES_ETAB[0], ville:'Libreville', adresse:'', dg:'', email:'', tel:''},
-    comptes:[{role:'drh', nom:'', svc:''}, {role:'chef', nom:'', svc:"Service d'Accueil des Urgences (SAU)"}, {role:'major', nom:'', svc:"Service d'Accueil des Urgences (SAU)"}, {role:'chef', nom:'', svc:'Pédiatrie'}, {role:'major', nom:'', svc:'Pédiatrie'}]};
+    comptes:[{role:'drh', nom:'', svc:''}, {role:'chef', nom:'', svc:'Urgences'}, {role:'major', nom:'', svc:'Urgences'}, {role:'chef', nom:'', svc:'Pédiatrie'}, {role:'major', nom:'', svc:'Pédiatrie'}]};
   $('#app').style.display = 'none';
   const st = W.step, e = W.etab;
   const etapes = ['Votre hôpital','Les comptes','Vérification'];
@@ -4299,9 +4373,7 @@ function aide(){
 // Logo par défaut de l'établissement de démonstration (remplaçable dans Paramètres)
 const LOGO_DEFAUT = 'data:image/png;base64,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';
 S = load() || demo(); if(!S.absences) S.absences = []; if(!S.settings.logo) S.settings.logo = LOGO_DEFAUT; if(!S.histo) S.histo = genHisto(); save();
-$('#slider').oninput = e => { T = +e.target.value; if(VIEW !== 'borne') render(); else { $('#clk').textContent = hm(T); } };
-$('#slider').onchange = () => render();
-$('#now').onclick = () => { const d = new Date(); T = Math.max(300, d.getHours()*60 + d.getMinutes()); render(); toast('Heure réelle : ' + hm(T)); };
+// 0.9.4 : curseur d'heure simulée supprimé ; l'horloge suit l'heure de l'ordinateur (organisation.js)
 vLanding();
 // Écran d'ouverture : logo et nom de l'application
 (function(){ const d = document.createElement('div'); d.className = 'splash';
@@ -4540,7 +4612,7 @@ function enregistrerPassage(p, mode){
   else if(p.serviceId !== BORNE.sid) refus = `Non autorisé dans ce service (affecté à : ${svcNom(p.serviceId)})`;
   if(refus){ door.classList.add('ko'); resultat(false, 'Accès refusé', refus, p); S.journal.unshift({t:new Date().toISOString(), txt:`Refus à ${hm(T)} : ${p.prenom} ${p.nom} – ${refus} (${mode})`}); save(); return false; }
   const st = statut(p), type = st.dedans ? 'sortie' : 'entree';
-  S.pointages.push({pid:p.id, sid:BORNE.sid, type, t:T, mode}); if(type === 'entree') logRetard(p); save();
+  S.pointages.push({pid:p.id, sid:BORNE.sid, type, t:(T = heureReelle()), mode}); if(type === 'entree') logRetard(p); save();
   const st2 = statut(p);
   door.classList.add('okk'); resultat(true, type === 'entree' ? `Accès autorisé · Bonjour ${p.prenom}` : `Accès autorisé · Au revoir ${p.prenom}`, `${type === 'entree' ? 'Entrée' : 'Sortie'} à ${hm(T)} · ${mode}${type === 'entree' ? '' : ' · travaillé : ' + dur(st2.travail)}`, p);
   return true;
@@ -4795,7 +4867,7 @@ majApercu = function(){
   const el = $('#phprev'); if(!el) return;
   const g = k => ($('#' + k) || {}).value || '';
   const fn = g('f_fn') || 'Personnel administratif';
-  el.innerHTML = avatar({id:window._pid || 'apercu', nom:g('f_nom') || 'x', prenom:g('f_prenom'), categorie:(METIER[fn] || {}).cat || 'admin', fonction:fn, sexe:g('f_sexe')}, 'lg', {k:'libre'});
+  el.innerHTML = avatar({id:window._pid || 'apercu', nom:g('f_nom') || 'x', prenom:g('f_prenom'), categorie:categorieDe094({fonction:fn, statutPro:g('f_stat')}), fonction:fn, sexe:g('f_sexe')}, 'lg', {k:'libre'});
 };
 legendeTenues = function(){
   return `<div class="card" style="margin-top:12px"><h2>Tenues par fonction</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">${Object.values(METIER).map(m => `<div class="row" style="gap:8px;font-size:12px"><div class="av sm" style="--c:#dfe5eb">${avatarSVG({id:m.n, nom:m.n, prenom:'', fonction:m.n, categorie:m.cat, sexe:'H'})}</div><span>${esc(m.n)}</span></div>`).join('')}</div></div>`;
@@ -4813,8 +4885,7 @@ window.addEventListener('storage', e => {
 (function migrer07(){
   let n = 0;
   S.personnel.forEach(p => {
-    const f = migrerFonction(p.fonction, p.categorie); if(f !== p.fonction){ p.fonction = f; n++; }
-    p.categorie = METIER[p.fonction].cat;
+    n += normaliserFiche094(p);   // 0.9.4 (remplace : migrerFonction + p.categorie = METIER[p.fonction].cat)
   });
   if(!S.compteurInscription){ let k = 0; S.personnel.forEach(p => { if(!p.numInscription) p.numInscription = ++k; else k = Math.max(k, p.numInscription); }); S.compteurInscription = k; }
   else S.personnel.forEach(p => { if(!p.numInscription) p.numInscription = nouvelleInscription(); });
@@ -5390,7 +5461,7 @@ function exportRetards(){
 
   function wDefaut(){
     return {step:1, etab:{nom:'', type:TYPES_ETAB[0], ville:'Libreville', adresse:'', dg:'', email:'', tel:'', admin:''},
-      comptes:[{role:'dg', nom:'', svc:''}, {role:'drh', nom:'', svc:''}, {role:'chef', nom:'', svc:"Service d'Accueil des Urgences (SAU)"}, {role:'major', nom:'', svc:"Service d'Accueil des Urgences (SAU)"}, {role:'chef', nom:'', svc:'Pédiatrie'}, {role:'major', nom:'', svc:'Pédiatrie'}]};
+      comptes:[{role:'dg', nom:'', svc:''}, {role:'drh', nom:'', svc:''}, {role:'chef', nom:'', svc:'Urgences'}, {role:'major', nom:'', svc:'Urgences'}, {role:'chef', nom:'', svc:'Pédiatrie'}, {role:'major', nom:'', svc:'Pédiatrie'}]};
   }
   var vCreer0 = window.vCreer;
   window.vCreer = function(){
@@ -5967,7 +6038,7 @@ function exportRetards(){
     setTimeout(function(){
       modHaut("Créer votre hôpital en 3 étapes",
         '<div class="vg-tuto"><p><b>1. Votre hôpital.</b> Saisissez le nom, la ville et le directeur général. Vous êtes l\'administrateur : vous choisissez votre propre mot de passe.</p>' +
-        '<p><b>2. Les comptes.</b> Créez d\'abord le directeur général, puis la RH, les chefs de service et les majors. Chacun reçoit un identifiant et un mot de passe provisoire, affiché une seule fois et imprimable.</p>' +
+        '<p><b>2. Les comptes.</b> Créez d\'abord le directeur général, puis la RH, les chefs de service et les majors (nom, service et fonction) : chacun a sa fiche du personnel. Cochez « Parcours patient complet » pour créer aussi les comptes de l\'accueil, des admissions, du triage, de la caisse, du secrétariat, des consultations, du laboratoire, de l\'imagerie, de la pharmacie, de l\'hospitalisation et de la sortie. Chacun reçoit un identifiant et un mot de passe provisoire, affiché une seule fois et imprimable.</p>' +
         '<p><b>3. Vérification et formule.</b> Relisez le récapitulatif, créez l\'hôpital, puis choisissez votre formule.</p>' +
         '<p class="mute" style="font-size:13px">Notez bien le nom exact de l\'hôpital : il sert à vous reconnecter depuis un autre navigateur. Pensez ensuite à sauvegarder régulièrement (menu Administration).</p>' +
         '<label class="vg-chk"><input type="checkbox" id="vg_nm"> Ne plus afficher ce message</label></div>',
@@ -6351,7 +6422,7 @@ function exportRetards(){
      Méthode : ajout par-dessus, le code d'origine n'est pas modifié.
      ========================================================= */
   var PP = window.PP = {};
-  var VERSION = '0.9.3';
+  var VERSION = '0.9.4';
   var FB_VER = '10.14.1';
   // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
   var FB_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;
@@ -8638,7 +8709,7 @@ function exportRetards(){
     try{
       var id = idHop(); if(!id || ERGI.envoyees >= 20) return;
       msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg] || /permission-denied|insufficient permissions/i.test(msg)) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
-      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.3', nav:String(navigator.userAgent).slice(0, 160)};
+      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.4', nav:String(navigator.userAgent).slice(0, 160)};
       PP.fb().then(function(f){ return f.fs.setDoc(f.fs.doc(f.db, 'ergi_erreurs', id + '--' + Date.now() + '--' + Math.random().toString(36).slice(2, 8)), o); }).catch(function(){});
     }catch(e){}
   }
@@ -8874,6 +8945,387 @@ function exportRetards(){
   function oublier(id){ delete MEM[id]; try{ localStorage.removeItem(cleBase(id)); }catch(e){} }
 
   window.VIGIE_sync = { fusion3: fusion3, memoriser: memoriser, base: lire, oublier: oublier, egal: egal };
+})();
+
+</script>
+<script>
+(function(){
+  'use strict';
+  /* =========================================================
+     VIGIE 0.9.4 (02/12/2026) – ORGANISATION DES COMPTES ET HEURE RÉELLE
+     ERGI SYSTEMS NUMERIC
+     1. Heure réelle : l'horloge suit la date et l'heure de l'ordinateur
+        (l'heure simulée est supprimée dans patches_094.py).
+     3. Tout compte est rattaché à une personne connue de la RH : chaque compte
+        VIGIE est lié à une fiche du personnel (DG, DRH et administrateur compris) ;
+        l'administrateur choisit la personne dans le fichier du personnel, il ne
+        peut plus saisir un nom inconnu.
+     4. Création de l'hôpital : DG, DRH, chefs de service, majors et administrateur,
+        chacun avec sa fiche (nom, service, fonction, poste) ; case « Parcours
+        patient complet » pour créer aussi les comptes du parcours patient.
+     Méthode : ajout par-dessus (chargé en dernier), le code d'origine n'est pas modifié.
+     ========================================================= */
+  var VERSION = '0.9.4';
+
+  /* ---------------------------------------------------------------- utilitaires */
+  function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
+  function sv(nom){
+    // service retrouvé par son nom (nom exact, puis nom approchant : « Pharmacie » = « Pharmacie hospitalière »)
+    var k = norm(nom); if(!k || !S || !S.services) return null;
+    return S.services.find(function(s){ return norm(s.nom) === k; }) ||
+           S.services.find(function(s){ var n = norm(s.nom); return n.indexOf(k) > -1 || k.indexOf(n) > -1; }) || null;
+  }
+  function svOuCree(nom){
+    var s = sv(nom); if(s || !nom) return s;
+    var pole = ((typeof SERVICES !== 'undefined' ? SERVICES : []).find(function(p){ return p[1].indexOf(nom) > -1; }) || [])[0] || 'Pôle Administration et support';
+    s = {id:'s' + uid(), nom:nom, pole:pole}; S.services.push(s); return s;
+  }
+  function occupe(){
+    if(document.getElementById('modal')) return true;
+    if(typeof FLUX !== 'undefined' && FLUX) return true;
+    var a = document.activeElement;
+    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest && a.closest('#app'));
+  }
+
+  /* =========================================================
+     1. HEURE RÉELLE
+     ========================================================= */
+  function majHeure(){
+    var m = heureReelle(), el = document.getElementById('clk');
+    if(m !== T){
+      T = m;
+      // le tableau de bord se met à jour à chaque minute (présents, retards, heures sup)
+      if(USER && ['dash', 'svc', 'svcd', 'plan'].indexOf(VIEW) > -1 && !occupe()){ try{ render(); }catch(e){} }
+    }
+    if(el && el.textContent !== hm(T)) el.textContent = hm(T);
+    var c = document.querySelector('.clock');
+    if(c) c.title = "Heure réelle de l'ordinateur : " + new Date().toLocaleString('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'});
+  }
+  setInterval(majHeure, 5000);
+  try{ majHeure(); }catch(e){}
+
+  /* =========================================================
+     3. COMPTE = PERSONNE DU FICHIER DU PERSONNEL
+     ========================================================= */
+  // poste (responsabilité hiérarchique) donné par le rôle du compte
+  var POSTE_ROLE = {dg:'Directeur général', drh:'Directeur des ressources humaines', admin:'Administrateur du logiciel', chef:'Chef de service', major:'Major (surveillant de service)'};
+  // service (lieu de travail) par défaut d'un rôle
+  function serviceDuRole(c){
+    var r = c.role;
+    if(r === 'dg') return 'Direction générale';
+    if(r === 'drh') return 'Ressources humaines';
+    if(r === 'admin') return 'Informatique';
+    if(r === 'accueil') return 'Accueil';
+    if(r === 'admission') return 'Admissions';
+    if(r === 'medecin') return 'Consultations externes';
+    if(r === 'secretaire') return 'Secrétariat médical';
+    if(r === 'examen') return c.ex === 'img' ? 'Imagerie médicale / Radiologie' : 'Laboratoire';
+    if(r === 'hospit') return 'Hospitalisation';
+    if(r === 'pharma') return 'Pharmacie';
+    return c.svc || '';
+  }
+  // fonction (métier) proposée pour un chef de service selon son service
+  var FN_CHEF = {urgences:'Médecin urgentiste', pediatrie:'Pédiatre', cardiologie:'Cardiologue', pneumologie:'Pneumologue', neurologie:'Neurologue',
+    nephrologie:'Néphrologue', dermatologie:'Dermatologue', infectiologie:'Infectiologue', hematologie:'Hématologue', oncologie:'Oncologue', geriatrie:'Gériatre',
+    neonatologie:'Néonatologue', psychiatrie:'Psychiatre', ophtalmologie:'Ophtalmologue', orl:'ORL', medecineinterne:'Interniste', chirurgiegenerale:'Chirurgien généraliste / viscéral',
+    urologie:'Urologue', neurochirurgie:'Neurochirurgien', anesthesie:'Anesthésiste-réanimateur', laboratoire:'Biologiste médical', pharmacie:'Pharmacien'};
+  function fonctionDuRole(c){
+    var r = c.role, s = norm(c.svc || '');
+    if(r === 'dg') return 'Directeur général';
+    if(r === 'drh') return 'Directeur des ressources humaines';
+    if(r === 'admin') return 'Informaticien';
+    if(r === 'chef'){
+      var k = Object.keys(FN_CHEF).find(function(x){ return s.indexOf(x) === 0; });
+      if(k) return FN_CHEF[k];
+      if(/gynecolog|maternite/.test(s)) return 'Gynécologue-obstétricien';
+      if(/reanimation/.test(s)) return 'Anesthésiste-réanimateur';
+      if(/imagerie|radiolog/.test(s)) return 'Radiologue';
+      if(/orthoped|traumato/.test(s)) return 'Orthopédiste-traumatologue';
+      if(/stomato|dentaire/.test(s)) return 'Chirurgien-dentiste';
+      if(/gastro/.test(s)) return 'Gastro-entérologue';
+      if(/endocrino/.test(s)) return 'Endocrinologue-diabétologue';
+      return 'Médecin généraliste';
+    }
+    if(r === 'major') return /maternite|gynecolog/.test(s) ? 'Sage-femme' : "Infirmier diplômé d'État";
+    if(r === 'accueil') return "Agent d'accueil";
+    if(r === 'admission') return "Agent d'admission";
+    if(r === 'medecin') return 'Médecin généraliste';
+    if(r === 'secretaire') return 'Secrétaire médicale';
+    if(r === 'examen') return c.ex === 'img' ? 'Manipulateur en imagerie médicale' : 'Technicien de laboratoire';
+    if(r === 'hospit') return "Infirmier diplômé d'État";
+    if(r === 'pharma') return 'Pharmacien';
+    return "Agent d'accueil";
+  }
+  // nom affiché du compte, avec le titre : Dr (médecins, chirurgiens), sinon Mme / M. selon le sexe de la fiche
+  function nomComplet(p){
+    var m = METIER[p.fonction], titre = m && (m.g === 'Médecins' || m.g === 'Chirurgiens') ? 'Dr ' : p.sexe === 'F' ? 'Mme ' : p.sexe === 'H' ? 'M. ' : '';
+    return titre + (p.prenom ? p.prenom + ' ' : '') + p.nom;
+  }
+
+  /* Personne choisie dans le fichier du personnel (création d'un compte par l'administrateur) */
+  var PID_CHOISI = null;
+  /* Données saisies dans l'assistant de création de l'hôpital (fonction, service, poste du parcours) */
+  var CREATION = null;
+  function infoCreation(c){
+    if(!CREATION) return null;
+    var x = CREATION.find(function(e){ return !e.pris && e.role === c.role && String(e.nom).trim() === String(c.nom).trim(); });
+    if(x) x.pris = true;
+    return x || null;
+  }
+
+  /* Nouvelle fiche du personnel pour la personne d'un compte */
+  function nouvelleFiche(c, info, idFixe){
+    var d = decoupeNom(c.nom);
+    if(/^(Mme|Mlle)$/i.test(d.titre) && FEM.indexOf(d.prenom) < 0) FEM.push(d.prenom);
+    var svc = svOuCree((info && info.svc) || c.svc || serviceDuRole(c));
+    var p = {id:idFixe || 'p' + uid(), matricule:refHopital() + '-' + (5000 + S.personnel.length + 1), nom:d.nom, prenom:d.prenom,
+      fonction:(info && info.fn && METIER[info.fn]) ? info.fn : fonctionDuRole(Object.assign({}, c, {svc:svc ? svc.nom : c.svc})),
+      poste:POSTE_ROLE[c.role] || 'Agent', statutPro:'Titulaire', equipe:'eqA', serviceId:svc ? svc.id : null, photo:null,
+      debutValidite:'', finValidite:'', sexe:/^(Mme|Mlle)$/i.test(d.titre) ? 'F' : /^(M\.|Mr)$/i.test(d.titre) ? 'H' : '', badge:null,
+      numInscription:nouvelleInscription(), refHopital:refHopital(), creeAvecCompte:c.login || true};
+    p.categorie = categorieDe094(p);
+    S.personnel.push(p);
+    if(S.histo && !S.histo[p.id]) S.histo[p.id] = {abs:0, nj:0, ret:0, hsup:0};
+    return p;
+  }
+
+  /* REMPLACE appliquerComptes (v0.5) : avant, seuls les chefs de service et les majors avaient une fiche.
+     Maintenant CHAQUE compte est rattaché à une fiche du personnel (c.pid). */
+  window.appliquerComptes = function(liste){
+    liste.forEach(function(c){
+      if(c.role === 'dg') S.settings.directeur = c.nom;
+      if(c.role === 'drh') S.settings.drh = c.nom;
+      var info = infoCreation(c);
+      if(info && info.ex) c.ex = info.ex;
+      if(info && info.spec) c.spec = info.spec;
+      var p = null;
+      if(c.pid) p = S.personnel.find(function(x){ return x.id === c.pid; });
+      if(!p && PID_CHOISI) p = S.personnel.find(function(x){ return x.id === PID_CHOISI; });
+      if(!p && CREATION){ var d = decoupeNom(c.nom); p = S.personnel.find(function(x){ return x.creeAvecCompte && x.nom === d.nom && x.prenom === d.prenom; }); }   // même personne, plusieurs comptes
+      if(!p) p = nouvelleFiche(c, info);
+      c.pid = p.id;
+      // le poste suit la responsabilité donnée par le compte (on ne rétrograde jamais un poste déjà plus élevé)
+      if(POSTE_ROLE[c.role] && (!p.poste || p.poste === 'Agent' || p.poste === "Chef d'équipe")) p.poste = POSTE_ROLE[c.role];
+      if(c.role === 'chef' || c.role === 'major'){
+        var s = sv(c.svc); if(s){ s[c.role] = p.id; if(!p.serviceId) p.serviceId = s.id; }
+      }
+    });
+  };
+
+  /* Comptes existants (hôpitaux créés avant la 0.9.4) : chaque compte reçoit sa fiche.
+     Identifiant de fiche fixe (« pc- » + identifiant du compte) : deux ordinateurs qui font
+     la mise à niveau en même temps créent la MÊME fiche (pas de doublon après synchronisation). */
+  var S_VU = null;
+  function miseANiveau(){
+    if(!S || S === S_VU) return; S_VU = S;
+    var n = 0;
+    (S.personnel || []).forEach(function(p){ n += normaliserFiche094(p); });
+    if(S.etab && S.etab.nom && S.comptes && S.comptes.length && USER){
+      S.comptes.forEach(function(c){
+        if(c.pid && S.personnel.some(function(x){ return x.id === c.pid; })) return;
+        var p = persDeCompte(Object.assign({}, c, {pid:null}));
+        if(!p){ var id = 'pc-' + norm(c.login); p = S.personnel.find(function(x){ return x.id === id; }) || nouvelleFiche(c, null, id); }
+        c.pid = p.id; n++;
+        if(POSTE_ROLE[c.role] && (!p.poste || p.poste === 'Agent')) p.poste = POSTE_ROLE[c.role];
+      });
+    }
+    if(n){ try{ save(); }catch(e){} }
+  }
+
+  /* ---------------------------------------------------------------- création d'un compte par l'administrateur
+     Le champ « Nom complet » est remplacé par le choix d'une personne du fichier du personnel. */
+  function optionsPersonnes(){
+    var L = (S.personnel || []).filter(function(p){ return actif(p) !== false; }).slice().sort(function(a, b){ return (a.nom + a.prenom).localeCompare(b.nom + b.prenom); });
+    var avec = {}; (comptes() || []).forEach(function(c){ if(c.pid && c.actif !== false) avec[c.pid] = (avec[c.pid] || 0) + 1; });
+    return '<option value="">Choisir la personne…</option>' + L.map(function(p){
+      return '<option value="' + esc(p.id) + '">' + esc(p.nom + ' ' + p.prenom) + ' – ' + esc(p.fonction || '') + ' · ' + esc(svcNom(p.serviceId)) + (avec[p.id] ? ' (a déjà un compte)' : '') + '</option>';
+    }).join('');
+  }
+  // pfx : préfixe des champs du formulaire (ad = Administration, eq = Comptes de l'équipe, pp = parcours patient)
+  var CHAMPS = {ad:{nom:'ad_nom', sexe:'ad_sexe', svc:'ad_svc'}, eq:{nom:'eq_nom', sexe:'eq_sexe', svc:'eq_svc'}, pp:{nom:'pp_cn'}};
+  function decorer(){
+    Object.keys(CHAMPS).forEach(function(k){
+      var f = CHAMPS[k], champ = document.getElementById(f.nom);
+      if(!champ || document.getElementById(k + '_pers')) return;
+      var lab = champ.closest('label');
+      champ.type = 'hidden'; champ.value = '';
+      var nl = document.createElement('label'); nl.className = 'full';
+      nl.innerHTML = 'Personne (fichier du personnel)<select id="' + k + '_pers" onchange="ORG.choisir(\'' + k + '\')">' + optionsPersonnes() + '</select>' +
+        '<span class="mute" style="font-size:11px;font-weight:400">Un compte est toujours rattaché à une personne connue de la RH. Si elle n\'apparaît pas, la RH doit d\'abord créer sa fiche (onglet Personnel).</span>';
+      if(lab){ lab.style.display = 'none'; lab.parentNode.insertBefore(nl, lab); }
+    });
+  }
+  window.ORG = {
+    // liste des personnes remise à jour (fiche créée pendant que le formulaire est ouvert)
+    actualiser:function(){ Object.keys(CHAMPS).forEach(function(k){ var s = document.getElementById(k + '_pers'); if(s){ var v = s.value; s.innerHTML = optionsPersonnes(); s.value = v; } }); },
+    choisir:function(k){
+      var f = CHAMPS[k], id = (document.getElementById(k + '_pers') || {}).value;
+      var p = S.personnel.find(function(x){ return x.id === id; });
+      var n = document.getElementById(f.nom); if(n) n.value = p ? nomComplet(p) : '';
+      if(p && f.sexe){ var se = document.getElementById(f.sexe); if(se && p.sexe) se.value = p.sexe; }
+      if(p && f.svc){ var sc = document.getElementById(f.svc); if(sc && p.serviceId) sc.value = p.serviceId; }
+    }
+  };
+  function avecPersonne(k, fn){
+    return function(){
+      var sel = document.getElementById(k + '_pers');
+      if(sel && !sel.value) return toast("Choisissez la personne dans le fichier du personnel : un compte ne peut être créé que pour une personne connue de la RH.");
+      if(sel) ORG.choisir(k);
+      PID_CHOISI = sel ? sel.value : null;
+      var avant = (S.comptes || []).length;
+      try{ return fn.apply(this, arguments); }
+      finally{
+        // comptes qui ne passent pas par appliquerComptes (parcours patient) : rattachement direct
+        if(PID_CHOISI && S.comptes && S.comptes.length > avant){
+          var p = S.personnel.find(function(x){ return x.id === PID_CHOISI; });
+          S.comptes.slice(avant).forEach(function(c){ if(!c.pid){ c.pid = PID_CHOISI; } });
+          if(p) S.comptes.slice(avant).forEach(function(c){ if(POSTE_ROLE[c.role] && (!p.poste || p.poste === 'Agent')) p.poste = POSTE_ROLE[c.role]; });
+          try{ save(); }catch(e){}
+        }
+        PID_CHOISI = null;
+        setTimeout(decorer, 0);
+      }
+    };
+  }
+  if(window.VG && VG.ajouter) VG.ajouter = avecPersonne('ad', VG.ajouter);
+  if(typeof window.ajouterCompte === 'function') window.ajouterCompte = avecPersonne('eq', window.ajouterCompte);
+  if(window.PP && PP.creerCompte) PP.creerCompte = avecPersonne('pp', PP.creerCompte);
+
+  // formulaires redessinés sans passer par render() (page Organisation du parcours) : on les surveille aussi
+  var attente = false;
+  try{ new MutationObserver(function(){ if(attente) return; attente = true; setTimeout(function(){ attente = false; try{ decorer(); }catch(e){} }, 0); })
+    .observe(document.body, {childList:true, subtree:true}); }catch(e){}
+  // après chaque affichage : mise à niveau des données et formulaires de création de compte
+  var render0 = window.render;
+  window.render = function(){
+    try{ miseANiveau(); }catch(e){}
+    var r = render0.apply(this, arguments);
+    try{ decorer(); }catch(e){}
+    try{ majHeure(); }catch(e){}
+    return r;
+  };
+
+  /* =========================================================
+     4. CRÉATION DE L'HÔPITAL
+     ========================================================= */
+  /* Comptes du parcours patient créés si la case « Parcours patient complet » est cochée.
+     Triage, caisse et sortie utilisent les droits existants (accueil / admission) avec leur propre compte. */
+  var PARCOURS = [
+    {k:'accueil',       lib:'Accueil',               role:'accueil',    svc:'Accueil',                         login:'accueil'},
+    {k:'admissions',    lib:'Admissions',            role:'admission',  svc:'Admissions',                      login:'admission'},
+    {k:'triage',        lib:'Triage',                role:'accueil',    svc:'Triage',                          login:'triage',      fn:"Infirmier diplômé d'État"},
+    {k:'caisse',        lib:'Caisse / Facturation',  role:'admission',  svc:'Caisse / Facturation',            login:'caisse',      fn:'Caissier'},
+    {k:'secretariat',   lib:'Secrétariat médical',   role:'secretaire', svc:'Secrétariat médical',             login:'secretariat'},
+    {k:'consultations', lib:'Consultations',         role:'medecin',    svc:'Consultations externes',          login:'dr'},
+    {k:'laboratoire',   lib:'Laboratoire',           role:'examen',     svc:'Laboratoire',                     login:'labo',        ex:'labo'},
+    {k:'imagerie',      lib:'Imagerie',              role:'examen',     svc:'Imagerie médicale / Radiologie',  login:'imagerie',    ex:'img'},
+    {k:'pharmacie',     lib:'Pharmacie',             role:'pharma',     svc:'Pharmacie',                       login:'pharmacie'},
+    {k:'hospitalisation', lib:'Hospitalisation',     role:'hospit',     svc:'Hospitalisation',                 login:'hospit'},
+    {k:'sortie',        lib:'Sortie',                role:'admission',  svc:'Sortie',                          login:'sortie',      fn:"Agent d'admission"}
+  ];
+  function preparer(){
+    if(!W) return;
+    if(W.parcoursComplet === undefined) W.parcoursComplet = false;
+    if(!W.pp) W.pp = PARCOURS.map(function(x){ return Object.assign({nom:''}, x, {fn:x.fn || fonctionDuRole(x)}); });
+    W.comptes.forEach(function(c){ if(!c.fn || !METIER[c.fn]) c.fn = fonctionDuRole(c); });
+  }
+  function optsSvc(v){ return S.services.map(function(s){ return '<option ' + (s.nom === v ? 'selected' : '') + '>' + esc(s.nom) + '</option>'; }).join(''); }
+  function etape2(){
+    var box = document.querySelector('.wbox'), t = box && box.querySelector('table.wtab'); if(!t) return;
+    var btn = t.nextElementSibling; if(btn && btn.tagName === 'BUTTON') btn.remove();
+    var lignes = W.comptes.map(function(c, i){
+      var fixe = c.role === 'dg' || c.role === 'drh';
+      return '<tr><td>' + (c.role === 'dg' ? '<b>Directeur général</b>' : '<select onchange="ORG.w(' + i + ',\'role\',this.value,1)">' + [['drh', 'Directeur des RH'], ['chef', 'Chef de service'], ['major', 'Major (surveillant)']].map(function(o){ return '<option value="' + o[0] + '"' + (c.role === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') + '</td>' +
+        '<td><input value="' + esc(c.nom) + '" placeholder="Nom et prénom" oninput="ORG.w(' + i + ',\'nom\',this.value)"></td>' +
+        '<td>' + (fixe ? '<span class="mute">' + esc(serviceDuRole(c)) + '</span>' : '<select onchange="ORG.w(' + i + ',\'svc\',this.value,1)">' + optsSvc(c.svc) + '</select>') + '</td>' +
+        '<td><select onchange="ORG.w(' + i + ',\'fn\',this.value)">' + optionsFonctions(c.fn) + '</select></td>' +
+        '<td>' + (c.role === 'dg' ? '<span class="mute" style="font-size:12px">Obligatoire</span>' : '<button class="btn sm dan" onclick="ORG.retirer(' + i + ')">Retirer</button>') + '</td></tr>';
+    }).join('');
+    var adm = '<tr><td><b>Administrateur</b></td><td>' + esc(W.etab.admin || '') + ' <span class="mute">(vous)</span></td><td><span class="mute">Informatique</span></td><td><span class="mute">Informaticien</span></td><td><span class="mute" style="font-size:12px">Étape 1</span></td></tr>';
+    t.innerHTML = '<tr><th>Poste</th><th>Nom et prénom</th><th>Service</th><th>Fonction</th><th></th></tr>' + lignes + adm;
+    var pp = '<button class="btn" style="margin-top:10px" onclick="ORG.ajouter()">Ajouter un chef de service ou un major</button>' +
+      '<div class="note" style="margin-top:14px"><label style="display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" id="w_pp"' + (W.parcoursComplet ? ' checked' : '') + ' onchange="ORG.parcours(this.checked)"> Parcours patient complet</label>' +
+      '<div class="mute" style="font-size:12px;margin-top:4px">Cochée : VIGIE crée aussi les comptes de tous les services du parcours patient (accueil, admissions, triage, caisse / facturation, secrétariat médical, consultations, laboratoire, imagerie, pharmacie, hospitalisation, sortie). Chacun a sa fiche du personnel. Non cochée : ces comptes ne sont pas créés (vous pourrez les ajouter plus tard).</div></div>';
+    if(W.parcoursComplet){
+      pp += '<table class="wtab" id="w_pptab" style="margin-top:10px"><tr><th>Poste du parcours</th><th>Nom et prénom</th><th>Service</th><th>Fonction</th></tr>' + W.pp.map(function(x, i){
+        return '<tr><td><b>' + esc(x.lib) + '</b></td><td><input value="' + esc(x.nom) + '" placeholder="Nom et prénom" oninput="ORG.p(' + i + ',\'nom\',this.value)"></td><td><span class="mute">' + esc(x.svc) + '</span></td>' +
+          '<td><select onchange="ORG.p(' + i + ',\'fn\',this.value)">' + optionsFonctions(x.fn) + '</select></td></tr>';
+      }).join('') + '</table><div class="mute" style="font-size:12px;margin-top:6px">Une même personne peut tenir plusieurs postes : saisissez le même nom, elle n\'aura qu\'une seule fiche.</div>';
+    }
+    t.insertAdjacentHTML('afterend', '<div id="w_ppbox">' + pp + '</div>');
+  }
+  function etape3(){
+    var rec = document.querySelector('.wbox table.recap'); if(!rec) return;
+    var tous = W.comptes.filter(function(c){ return c.nom.trim(); }).map(function(c){ return {nom:c.nom, poste:POSTE_ROLE[c.role] || 'Agent', svc:(c.role === 'dg' || c.role === 'drh') ? serviceDuRole(c) : c.svc, fn:c.fn}; });
+    tous.push({nom:W.etab.admin || 'Administrateur', poste:'Administrateur du logiciel', svc:'Informatique', fn:'Informaticien'});
+    if(W.parcoursComplet) W.pp.forEach(function(x){ if(x.nom.trim()) tous.push({nom:x.nom, poste:'Agent', svc:x.svc, fn:x.fn, lib:x.lib}); });
+    rec.querySelectorAll('tr').forEach(function(tr){
+      var th = tr.querySelector('th');
+      if(th && th.textContent === 'Comptes'){
+        tr.querySelector('td').innerHTML = tous.map(function(x){ return '<b>' + esc(x.nom) + '</b> – ' + esc(x.lib ? 'Parcours patient : ' + x.lib : x.poste) + '<br><span class="mute" style="font-size:12px">Service : ' + esc(x.svc) + ' · Fonction : ' + esc(x.fn) + ' · Poste : ' + esc(x.poste) + '</span>'; }).join('<br>');
+      }
+    });
+    rec.insertAdjacentHTML('beforeend', '<tr><th>Parcours patient complet</th><td>' + (W.parcoursComplet ? 'Oui : ' + W.pp.filter(function(x){ return x.nom.trim(); }).length + ' compte(s) du parcours' : 'Non') + '</td></tr>');
+    var note = document.querySelector('.wbox .note');
+    if(note) note.textContent += ' Chaque compte est rattaché à une fiche du personnel (nom, service, fonction, poste) que la RH complétera (date de naissance, téléphones, visage, badge).';
+  }
+  ORG.w = function(i, k, v, redessiner){
+    var c = W.comptes[i]; if(!c) return; c[k] = v;
+    if(k === 'role' || k === 'svc') c.fn = fonctionDuRole(c);
+    if(redessiner) window.vCreer();
+  };
+  ORG.p = function(i, k, v){ if(W.pp[i]) W.pp[i][k] = v; };
+  ORG.retirer = function(i){ if(W.comptes[i] && W.comptes[i].role !== 'dg'){ W.comptes.splice(i, 1); window.vCreer(); } };
+  ORG.ajouter = function(){ var s = S.services[0] ? S.services[0].nom : ''; W.comptes.push({role:'chef', nom:'', svc:s, fn:fonctionDuRole({role:'chef', svc:s})}); window.vCreer(); };
+  ORG.parcours = function(on){ W.parcoursComplet = !!on; window.vCreer(); };
+
+  var vCreer0 = window.vCreer;
+  window.vCreer = function(){
+    if(W) preparer();
+    var r = vCreer0.apply(this, arguments);
+    if(W) preparer();
+    try{ if(W && W.step === 2) etape2(); if(W && W.step === 3) etape3(); }catch(e){ if(window.console) console.error(e); }
+    return r;
+  };
+  var wEtape0 = window.wEtape;
+  window.wEtape = function(d){
+    if(W && W.step === 2 && d > 0){
+      var err = document.getElementById('w_err');
+      var sansFn = W.comptes.filter(function(c){ return c.nom.trim() && !METIER[c.fn]; });
+      if(sansFn.length){ if(err) err.textContent = 'Choisissez la fonction de ' + sansFn[0].nom + '.'; return; }
+      if(W.parcoursComplet){
+        var vide = W.pp.filter(function(x){ return !x.nom.trim(); });
+        if(vide.length){ if(err) err.textContent = 'Parcours patient complet : indiquez le nom de la personne pour : ' + vide.map(function(x){ return x.lib; }).join(', ') + '.'; return; }
+      }
+    }
+    return wEtape0.apply(this, arguments);
+  };
+  // identifiant des comptes du parcours créés avec l'hôpital
+  var identifiant0 = window.identifiant;
+  window.identifiant = function(c){
+    if(c && c.login0){
+      if(c.login0 === 'dr'){ var mots = String(c.nom).replace(/^(dr|pr|docteur|professeur)\.?\s+/i, '').split(/\s+/); return ('dr.' + (norm(mots[mots.length - 1]) || 'medecin')).slice(0, 30); }
+      return c.login0;
+    }
+    return identifiant0.apply(this, arguments);
+  };
+  var wTerminer0 = window.wTerminer;
+  window.wTerminer = function(){
+    if(!W) return wTerminer0.apply(this, arguments);
+    preparer();
+    var ajout = W.parcoursComplet ? W.pp.filter(function(x){ return x.nom.trim(); }).map(function(x){
+      return {role:x.role, nom:x.nom.trim(), svc:x.svc, fn:x.fn, ex:x.ex, login0:x.login};
+    }) : [];
+    W.comptes = W.comptes.concat(ajout);
+    CREATION = W.comptes.filter(function(c){ return c.nom.trim(); }).map(function(c){
+      return {role:c.role, nom:c.nom.trim(), fn:c.fn, ex:c.ex, svc:(c.role === 'dg' || c.role === 'drh') ? serviceDuRole(c) : c.svc};
+    });
+    CREATION.push({role:'admin', nom:(W.etab.admin || 'Administrateur').trim(), fn:'Informaticien', svc:'Informatique'});
+    try{ return wTerminer0.apply(this, arguments); }
+    finally{ CREATION = null; S_VU = null; }
+  };
+
+  try{ var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION; }catch(e){}
 })();
 
 </script>

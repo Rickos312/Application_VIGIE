@@ -4,7 +4,14 @@
 
 VIGIE montre en temps réel ce qui se passe dans un établissement de santé : qui travaille, où sont les patients, quels lits sont libres. Il calcule aussi la paie. Il s'utilise dans un navigateur, sur ordinateur, tablette ou téléphone.
 
-> Version **0.9.3** (1er décembre 2026). Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
+> Version **0.9.4** (2 décembre 2026). Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
+
+## Nouveautés de la 0.9.4 (2 décembre 2026)
+
+- **Heure réelle** : l'heure simulée (curseur et bouton « Maintenant ») est supprimée. VIGIE n'utilise que la date et l'heure de l'ordinateur ; le tableau de bord se met à jour chaque minute, et les pointages des jours précédents ne comptent plus pour aujourd'hui.
+- **Service, fonction, poste et statut** : quatre informations distinctes dans la fiche du personnel. Service = lieu de travail ; fonction = métier ou spécialité ; poste = responsabilité hiérarchique ; statut = titulaire, contractuel, vacataire, interne, externe / stagiaire (« interne » et « externe » ne sont plus des fonctions). Exemple : Dr Paul MBA, service Cardiologie, fonction Cardiologue, poste Chef de service. Nouvelles listes : 55 services en 4 pôles, 75 fonctions, 7 postes. Les anciennes fiches sont converties automatiquement (« Infirmier·ère interne » → fonction Infirmier diplômé d'État, statut Interne).
+- **Tout compte est rattaché à une personne connue de la RH** : chaque compte (DG, DRH et administrateur compris) est lié à une fiche du personnel. Pour créer un compte, l'administrateur choisit la personne dans le fichier du personnel ; il ne peut plus saisir un nom inconnu. Les comptes des hôpitaux existants reçoivent leur fiche automatiquement.
+- **Création de l'hôpital** : comptes du DG, de la DRH, des chefs de service, des majors et de l'administrateur, chacun avec sa fiche (nom, service, fonction, poste). Case **« Parcours patient complet »** : cochée, VIGIE crée aussi les comptes de l'accueil, des admissions, du triage, de la caisse / facturation, du secrétariat médical, des consultations, du laboratoire, de l'imagerie, de la pharmacie, de l'hospitalisation et de la sortie (triage, caisse et sortie utilisent les droits de l'accueil ou de l'admission, avec leur propre identifiant).
 
 ## Fonctions
 
@@ -28,7 +35,7 @@ VIGIE tourne sur le **VPS d'ERGI** (Hostinger), en conteneurs Docker, **indépen
 
 ```
 app/                Application assemblée (publiée par le conteneur vigie-web) : index.html, models/, vendor/
-src/                Sources des modules et script d'assemblage de app/index.html
+src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js)
 tests/              Tests automatiques (Playwright) : non-régression, parcours, paie, synchronisation, XSS, sécurité
 console/            Console Admin ERGI et service d'authentification (voir console/README.md)
 deploiement/        Images Docker (web, serveur), Caddyfile de VIGIE, script deployer.sh
@@ -57,7 +64,7 @@ cd src
 python3 build.py base-v0.5.html ../app/index.html
 ```
 
-`base-v0.5.html` est la version 0.5 figée. Les modules s'y ajoutent sans modifier son code, à une exception près : le chargement du SDK Firebase, qui passe en local.
+`base-v0.5.html` est la version 0.5 figée. Les modules s'y ajoutent sans modifier son code, à deux exceptions près : le chargement du SDK Firebase, qui passe en local, et les remplacements de la 0.9.4 (`src/patches_094.py` : heure réelle, listes des services et des fonctions, champs poste et statut), chacun vérifié et commenté (ancien texte → nouveau texte). Le module `src/organisation.js`, chargé en dernier, rattache les comptes au fichier du personnel et gère la case « Parcours patient complet ».
 
 ## Tests
 
@@ -72,6 +79,7 @@ node t_secu.js      ../app       # mots de passe, blocage, fichiers, CSV, CSP
 node t_ergi.js      ../app       # liaison avec la console ERGI : suspension, bandeaux, commandes, erreurs
 node t_auth.js      ../app       # base verrouillée : règles Firestore + service d'authentification ERGI
 node t_conflit.js   ../app       # plusieurs postes modifient en même temps : rien ne se perd (0.9.3)
+node t_094.js       ../app       # heure réelle, service / fonction / poste / statut, comptes rattachés au personnel (0.9.4)
 ```
 
 Firestore est imité dans les tests : aucune donnée réelle n'est utilisée.

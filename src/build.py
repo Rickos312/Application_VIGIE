@@ -7,6 +7,7 @@ js2 = open('rh.js', encoding='utf-8').read()
 js3 = open('accueil.js', encoding='utf-8').read()
 js4 = open('secu.js', encoding='utf-8').read()
 js5 = open('sync.js', encoding='utf-8').read()
+js6 = open('organisation.js', encoding='utf-8').read()   # AJOUTE 0.9.4 : heure reelle, comptes rattaches au personnel, parcours patient complet
 import os
 # Le service d'authentification est servi a la meme adresse que VIGIE (chemin /auth) : rien a ajouter.
 # S'il est sur une autre adresse, la declarer ici pour la CSP : VIGIE_AUTH_ORIGINE=https://auth.exemple.com
@@ -94,7 +95,13 @@ h = h.replace(old, new)
 # 1.0 : config.js (configuration propre a chaque serveur) charge avant tout le reste
 h = h.replace('<head>', '<head>\n<script src="config.js"></script>', 1)
 h = h.replace('<head>', '<head>\n<meta http-equiv="Content-Security-Policy" content="' + CSP + '">', 1)
+# AJOUTE 0.9.4 : modifications du 02/12/2026 (heure reelle, service / fonction / poste / statut) : voir patches_094.py
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import patches_094
+h = patches_094.appliquer(h)
 h = h.replace('</head>', '<style>\n' + css + '</style>\n</head>', 1)
-h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5)) + '</body>', 1)
+# MODIFIE 0.9.4 : + js6 (organisation.js), charge en dernier
+h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5, js6)) + '</body>', 1)
 open(out, 'w', encoding='utf-8').write(h)
 print(out, len(h))
