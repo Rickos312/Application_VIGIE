@@ -6,10 +6,11 @@ const DIR = process.argv[2], PORT = +process.argv[3] || 8123, SHOT = process.arg
   const browser = await H.chromium.launch();
   const res = {pages:{}, erreurs:[]};
   // 1) Démonstration : chaque compte, chaque page du menu
-  const A = await H.ordinateur(browser, 'demo', url);
-  const logins = await A.evaluate(() => comptes().filter(c => !c.mdp && c.actif !== false).map(c => c.login));
+  const A = await H.ordinateur(browser, 'essai', url);   // MODIFIE 0.9.5 : plus de démonstration
+  await H.donneesTest(A);   // AJOUTE 0.9.5 : comptes de test de chaque rôle
+  const logins = await A.evaluate(() => comptes().filter(c => c.actif !== false).map(c => c.login));   // MODIFIE 0.9.5
   for(const l of logins){
-    await A.evaluate(l => { vLogin(); document.getElementById('lg_u').value = l; document.getElementById('lg_p').value = 'demo'; connexion(); }, l);
+    await A.evaluate(l => { vLogin(); document.getElementById('lg_h').value = ''; document.getElementById('lg_u').value = l; document.getElementById('lg_p').value = 'MotDePasseTest2026'; connexion(); }, l);   // MODIFIE 0.9.5
     await A.waitForTimeout(500);
     await A.evaluate(() => closeM());
     const menu = await A.$$eval('#nav button', bs => bs.map(b => b.getAttribute('onclick')));
@@ -23,7 +24,7 @@ const DIR = process.argv[2], PORT = +process.argv[3] || 8123, SHOT = process.arg
     await A.evaluate(() => { closeM(); deconnexion(); });
   }
   // aide et visite guidée
-  await A.evaluate(() => { vLogin(); document.getElementById('lg_u').value = 'dg'; document.getElementById('lg_p').value = 'demo'; connexion(); });
+  await A.evaluate(() => { vLogin(); document.getElementById('lg_h').value = ''; document.getElementById('lg_u').value = 'admin'; document.getElementById('lg_p').value = 'MotDePasseTest2026'; connexion(); });   // MODIFIE 0.9.5 : l'administrateur (seul à voir les comptes de l'équipe)
   await A.waitForTimeout(300);
   await A.evaluate(() => { aide(); closeM(); VG.visite(0); VG.visite(1); closeM(); go('equipe'); });
   await A.waitForTimeout(300);

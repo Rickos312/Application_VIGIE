@@ -5,8 +5,8 @@ const log = [], ok = (t, v) => log.push((v ? 'OK   ' : 'ÉCHEC ') + t);
 async function calme(page){ await page.evaluate(() => { try{ S.tutos = S.tutos || {}; if(USER) S.tutos[USER.login] = {vu:true, masquer:true}; }catch(e){} closeM(); }); await page.waitForTimeout(1700); await page.evaluate(() => closeM()); }
 async function connecter(page, hop, login, mdp){
   await page.evaluate(() => vLogin()); await page.waitForTimeout(200);
-  await page.evaluate(a => { document.getElementById('lg_h').value = a[0]; document.getElementById('lg_u').value = a[1]; document.getElementById('lg_p').value = a[2]; connexion(); }, [hop, login, mdp]);
-  await page.waitForTimeout(2500); await calme(page);
+  await page.evaluate(a => { document.getElementById('lg_h').value = a[0]; document.getElementById('lg_u').value = a[1]; document.getElementById('lg_p').value = a[2]; connexion(); }, [hop, login, H.mdpActuel(mdp)]);   // MODIFIE 0.9.5 : mot de passe choisi si déjà changé
+  await page.waitForTimeout(2500); const n = await H.mdpPerso(page); if(n) H.CHANGES[mdp] = n; await calme(page);   // AJOUTE 0.9.5 : changement obligatoire du mot de passe provisoire
 }
 (async () => {
   const srv = await H.serveur(DIR, PORT), url = 'http://localhost:' + PORT + '/';
@@ -133,7 +133,7 @@ async function connecter(page, hop, login, mdp){
   await R.reload(); await R.waitForTimeout(2000);
   ok('RH après actualisation : ' + await R.evaluate(() => USER ? USER.role + ' sur ' + VIEW : 'déconnecté'), await R.evaluate(() => USER && VIEW === 'paie'));
   await A.evaluate(() => { closeM(); go('paie'); }); await A.waitForTimeout(800);
-  ok('L\'administrateur a la page Paie', await A.locator('.pp-tabs button:has-text("Bulletins du mois")').count() === 1);
+  ok('L\'administrateur n\'a pas la page Paie (0.9.5)', await A.locator('.pp-tabs button:has-text("Bulletins du mois")').count() === 0 && await A.evaluate(() => VIEW !== 'paie'));   // MODIFIE 0.9.5 : plus de Paie pour l'administrateur
   await R.evaluate(() => { closeM(); aide(); }); await R.waitForTimeout(200);
   ok('Aide RH : thème paie', await R.locator('#modal summary:has-text("Préparer la paie")').count() === 1);
   const err = [].concat(A.erreurs, R.erreurs, C.erreurs);

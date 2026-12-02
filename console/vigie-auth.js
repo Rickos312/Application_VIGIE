@@ -18,6 +18,7 @@
    - blocage par compte (5 échecs, puis 30 s doublé jusqu'à 15 min) et par
      adresse IP (30 échecs en 15 min → 15 min) ;
    - hôpital suspendu par ERGI : aucun jeton ;
+   - 0.9.5 : hôpital en attente de validation ERGI : jeton pour l'administrateur seulement ;
    - inscription : preuve de travail (bloque les scripts en masse),
      3 inscriptions par heure et par IP, données vérifiées (taille, comptes,
      mots de passe hachés), impossible d'écraser un hôpital existant,
@@ -189,6 +190,8 @@ async function connexion(req, res, h, ip){
   }
   const ergi = await base().lit('ergi_hopitaux', hop);
   if(ergi && ergi.statut === 'suspendu'){ journal({ev:'refus suspendu', hop, login, ip}); return envoyer(res, 403, {erreur:"L'accès de votre établissement est suspendu.", suspendu:true, motif:ergi.motif || ''}, h); }
+  // AJOUTE 0.9.5 (SÉCURITÉ) : hôpital en attente de validation ERGI : seul l'administrateur reçoit un jeton
+  if(ergi && ergi.statut === 'en_attente' && c.role !== 'admin'){ journal({ev:'refus en attente', hop, login, ip}); return envoyer(res, 403, {erreur:"Votre hôpital sera activé après validation par ERGI SYSTEMS NUMERIC. En attendant, seul l'administrateur peut se connecter.", attente:true}, h); }
   reussite(k);
   const jeton = await base().jeton(hop + ':' + login, {hop, role:String(c.role)});
   journal({ev:'connexion', hop, login, ip});

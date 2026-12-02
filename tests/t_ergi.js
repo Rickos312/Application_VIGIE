@@ -22,7 +22,10 @@ const log = [], ok = (t, v) => log.push((v ? 'OK   ' : 'ÉCHEC ') + t);
   // 2. en attente
   H.STORE.set('ergi_hopitaux/' + id, {v:2, data:{statut:'en_attente', commandes:[]}});
   await A.evaluate(() => VIGIE_ergi.lire()); await A.waitForTimeout(500);
-  ok('En attente : bandeau, pas de blocage', await A.evaluate(() => !document.getElementById('ergi_bloc') && /attente de validation/.test((document.getElementById('ergi_info') || {}).textContent || '')));
+  ok('En attente : administrateur connecté : bandeau, pas de blocage', await A.evaluate(() => USER.role === 'admin' && !document.getElementById('ergi_bloc') && /activé après validation/.test((document.getElementById('ergi_info') || {}).textContent || '')));   // MODIFIE 0.9.5
+  await A.evaluate(() => { USER.role = 'dg'; VIGIE_ergi.appliquer({statut:'en_attente', commandes:[]}); });   // AJOUTE 0.9.5 : autre compte
+  ok('En attente : autre compte bloqué', await A.evaluate(() => /en attente de validation/.test((document.getElementById('ergi_bloc') || {}).textContent || '')));   // AJOUTE 0.9.5
+  await A.evaluate(() => { USER.role = 'admin'; });   // AJOUTE 0.9.5 : retour à l'administrateur
   // 3. actif, abonnement expiré
   H.STORE.set('ergi_hopitaux/' + id, {v:3, data:{statut:'actif', abonnement:{formule:'an1', debut:'2025-01-01', fin:'2025-12-31'}, commandes:[]}});
   await A.evaluate(() => VIGIE_ergi.lire()); await A.waitForTimeout(500);
@@ -37,7 +40,7 @@ const log = [], ok = (t, v) => log.push((v ? 'OK   ' : 'ÉCHEC ') + t);
   // 5. erreur remontée
   await A.evaluate(() => { setTimeout(() => { throw new Error('Erreur de test VIGIE'); }, 0); }); await A.waitForTimeout(1200);
   const errs = [...H.STORE.keys()].filter(k => k.indexOf('ergi_erreurs/') === 0).map(k => H.STORE.get(k).data);
-  ok('Erreur technique remontée à ERGI (' + errs.length + ')', errs.some(e => /Erreur de test VIGIE/.test(e.msg) && e.hop === id && e.version === '0.9.4'));
+  ok('Erreur technique remontée à ERGI (' + errs.length + ')', errs.some(e => /Erreur de test VIGIE/.test(e.msg) && e.hop === id && e.version === '0.9.5'));   // MODIFIE 0.9.5
   if(EXPORT){
     const o = {};
     for(const [k, r] of H.STORE){ const i = k.indexOf('/'); const col = k.slice(0, i), d = k.slice(i + 1); if(!r.data) continue; o[col] = o[col] || {}; o[col][d] = r.data; }

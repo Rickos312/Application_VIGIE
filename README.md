@@ -4,7 +4,53 @@
 
 VIGIE montre en temps réel ce qui se passe dans un établissement de santé : qui travaille, où sont les patients, quels lits sont libres. Il calcule aussi la paie. Il s'utilise dans un navigateur, sur ordinateur, tablette ou téléphone.
 
-> Version **0.9.4** (2 décembre 2026). Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
+> Version **0.9.5** (2 décembre 2026), version officielle. Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
+
+## Nouveautés de la 0.9.5 : version officielle (2 décembre 2026)
+
+<!-- AJOUTE 0.9.5 -->
+- **Fin de la démonstration.** Il n'y a plus d'hôpital de démonstration :
+  - plus de comptes ni de données fictifs ;
+  - plus de bouton de rechargement ;
+  - le mot de passe « demo » n'ouvre plus rien.
+  L'écran de connexion garde seulement le nom de l'hôpital, l'identifiant, le mot de passe, « Se connecter » et « Mot de passe oublié ? ».
+- **Paiement.**
+  - Plus aucune mention de démonstration.
+  - L'hôpital est activé « après validation par ERGI SYSTEMS NUMERIC ».
+  - En attendant, seul l'administrateur peut se connecter, avec un bandeau ; les autres comptes sont refusés par le serveur.
+- **Mots de passe.**
+  - Un mot de passe provisoire doit être changé dès la première connexion : 12 caractères au moins, lettres et chiffres, saisi deux fois.
+  - « Changer mon mot de passe » est proposé à chaque compte.
+  - « Mot de passe oublié ? » renvoie vers l'administrateur VIGIE de l'établissement.
+  - Les mots de passe provisoires créés par l'administrateur ou par ERGI sont tous à changer.
+  - Le journal ne contient jamais de mot de passe.
+- **Droits par rôle.**
+  - Chaque compte ne voit que ses pages. Une page absente du menu est refusée, même par un autre chemin.
+  - Les pages en consultation seule affichent un bandeau ; leurs champs sont grisés et leurs boutons de modification masqués.
+  - L'administrateur n'a plus Rapports, Paie ni Congés. Le directeur consulte tout sans rien modifier. La RH n'a plus Paramètres, Parcours ni Administration.
+- **Borne.**
+  - « Pointage par le responsable » remplace la simulation. Le pointage est marqué « pointé par [nom du compte] ».
+  - Plus d'empreinte digitale.
+  - Une borne peut couvrir plusieurs services, par exemple « Borne de l'administration ».
+  - La RH pointe seulement les services administratifs.
+  - Case « Dispensé de pointage » dans la fiche du directeur général, réservée à la RH.
+- **Départs.**
+  - Aucune fiche ni aucun compte avec un historique n'est supprimé.
+  - La RH enregistre la date et le motif de sortie. Le compte est alors désactivé à cette date, et le badge refusé à la borne.
+  - L'administrateur désactive un compte avec un motif et peut le réactiver.
+  - Un filtre « Anciens comptes / personnel sorti » montre les comptes désactivés et les personnes sorties.
+  - Seul un compte jamais utilisé peut être supprimé.
+- **Messagerie.**
+  - Séparateurs « Aujourd'hui », « Hier », le jour, ou la date complète.
+  - Heure d'envoi à côté de chaque message.
+  - Au survol, ou par appui long sur téléphone, la date et l'heure complètes et, pour l'expéditeur, qui a lu et quand.
+- **Couleurs de présence.**
+  - Orange « En retard » tant que les heures ne sont pas faites.
+  - Puis vert « Présent » pendant le « délai avant passage en heures sup » (30 min, réglable dans Paramètres).
+  - Puis jaune « Heures sup ».
+  - Puis rouge « À relever ».
+  - Les heures sup sont comptées depuis la fin des heures de l'équipe.
+- **Code en couleurs** : commentaires en vert, sécurité en rouge, code en gris (voir « Lire le code en couleurs »).
 
 ## Nouveautés de la 0.9.4 (2 décembre 2026)
 
@@ -35,7 +81,7 @@ VIGIE tourne sur le **VPS d'ERGI** (Hostinger), en conteneurs Docker, **indépen
 
 ```
 app/                Application assemblée (publiée par le conteneur vigie-web) : index.html, models/, vendor/
-src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js)
+src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js)
 tests/              Tests automatiques (Playwright) : non-régression, parcours, paie, synchronisation, XSS, sécurité
 console/            Console Admin ERGI et service d'authentification (voir console/README.md)
 deploiement/        Images Docker (web, serveur), Caddyfile de VIGIE, script deployer.sh
@@ -96,6 +142,7 @@ node t_ergi.js      ../app       # liaison avec la console ERGI : suspension, ba
 node t_auth.js      ../app       # base verrouillée : règles Firestore + service d'authentification ERGI
 node t_conflit.js   ../app       # plusieurs postes modifient en même temps : rien ne se perd (0.9.3)
 node t_094.js       ../app       # heure réelle, service / fonction / poste / statut, comptes rattachés au personnel (0.9.4)
+node t_095.js       ../app       # version officielle : paiement, mots de passe, droits, borne, départs, couleurs (0.9.5)
 ```
 
 Firestore est imité dans les tests : aucune donnée réelle n'est utilisée.

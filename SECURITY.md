@@ -29,6 +29,7 @@ Audit du 1er décembre 2026, versions 0.9.1 et 0.9.2.
 | Synchronisation (0.9.3) | Envoi par transaction Firestore avec fusion des modifications des autres postes : plus d'écrasement entre postes (`tests/t_conflit.js`). |
 | Comptes (0.9.3) | Firebase, hébergement, dépôt et serveur appartiennent à ERGI ; aucune configuration ni compte personnel dans le code. |
 | Comptes (0.9.4) | Chaque compte de connexion est rattaché à une fiche du personnel connue de la RH : l'administrateur ne peut pas créer de compte pour une personne absente du fichier du personnel. |
+| Version officielle (0.9.5) | Plus de démonstration : un compte sans mot de passe ne se connecte jamais. Hôpital en attente de validation ERGI : jeton du serveur pour l'administrateur seulement. Mot de passe provisoire à changer dès la connexion (12 caractères, lettres et chiffres, saisi deux fois), jamais écrit dans le journal ; l'administrateur ne connaît jamais le mot de passe final. Droits par rôle : page hors menu refusée, consultation seule (champs grisés, modifications refusées). Badge d'une personne sortie refusé. Limite : les droits sont appliqués par l'application ; le document de l'hôpital reste modifiable par tout compte de l'hôpital. Le contrôle côté serveur est à prévoir. |
 | Secrets dans Git | `.gitignore` (.env, clés, sauvegardes, documents internes) et contrôle automatique Gitleaks à chaque envoi. |
 
 ## Reste à faire

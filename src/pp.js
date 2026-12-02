@@ -12,7 +12,7 @@
      Méthode : ajout par-dessus, le code d'origine n'est pas modifié.
      ========================================================= */
   var PP = window.PP = {};
-  var VERSION = '0.9.4';
+  var VERSION = '0.9.5';   // MODIFIE 0.9.5
   var FB_VER = '10.14.1';
   // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
   var FB_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;
@@ -47,7 +47,7 @@
   function superviseur(){ return USER && ['dg', 'admin', 'major', 'chef'].indexOf(USER.role) > -1; }
 
   /* Tant qu'aucun établissement n'est créé dans ce navigateur, le parcours reste sur cet ordinateur (pas d'envoi en ligne) */
-  function estDemo(){ return !(S && S.etab && S.etab.nom); }
+  function estLocal(){ return !(S && S.etab && S.etab.nom); }   // MODIFIE 0.9.5 : estLocal -> estLocal (établissement pas encore créé)
   var descCompte0 = window.descCompte;
   window.descCompte = function(c){
     if(c && RPP[c.role]){
@@ -91,7 +91,7 @@
     if(!S) return null;
     var c = S.parcours;
     if(!c){
-      var hk = estDemo() ? 'demo' : norm(S.etab.nom);
+      var hk = estLocal() ? 'local' : norm(S.etab.nom);   // MODIFIE 0.9.5 : 'demo' -> 'local'
       if(DEFAUT.k === hk && DEFAUT.c) c = DEFAUT.c;
       else c = (DEFAUT = {k:hk, c:{configure:false, combine:false,
         specs:['Médecine générale', 'Gynécologie', 'Pédiatrie', 'Cardiologie'],
@@ -107,7 +107,7 @@
     Object.keys(SEUILS_DEF).forEach(function(k){ if(!c.seuils[k]) c.seuils[k] = SEUILS_DEF[k].slice(); });
     if(!c.cle){
       var adm = (S.comptes || []).find(function(x){ return x.role === 'admin' && x.sel; });
-      c.cle = adm ? adm.sel.slice(0, 10) : 'demo';
+      c.cle = adm ? adm.sel.slice(0, 10) : 'local';   // MODIFIE 0.9.5 : 'demo' -> 'local'
     }
     return c;
   }
@@ -195,7 +195,7 @@
      ========================================================= */
   var ST = {ctx:'', pts:{}, cpt:{}, pending:{}, pret:false, prem:true, mode:'local', unsub:null, fb:null, histCache:{}, drag:null, saisie:'', vue:'salles', tout:false, histMode:'jour', histJour:'', histMois:'', hist:null, timer:null, lastSal:{}};
   PP.ST = ST;
-  function hopId(){ return estDemo() ? 'demo' : norm(S.etab.nom); }
+  function hopId(){ return estLocal() ? 'local' : norm(S.etab.nom); }   // MODIFIE 0.9.5 : 'demo' -> 'local'
   function ctxCle(){ return hopId() + '--' + cfg().cle; }
   function lsCle(){ return 'vigie.parcours.' + ctxCle(); }
   function liveId(){ return hopId() + '--parcours--' + cfg().cle; }
@@ -204,7 +204,7 @@
 
   async function firebasePP(){
     if(ST.fb) return ST.fb;
-    if(estDemo()) throw new Error('demo');
+    if(estLocal()) throw new Error('local');   // MODIFIE 0.9.5
     var base = new URL('vendor/firebase/' + FB_VER + '/', location.href).href;
     var m = await Promise.race([Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js')]),
       new Promise(function(ok, ko){ setTimeout(function(){ ko(new Error('delai')); }, 15000); })]);
@@ -226,11 +226,11 @@
     ST.ctx = cle; ST.prem = true; ST.recu = false; ST.lastSal = {}; ST.histCache = {}; ST.hist = null;
     var l = lsGet(lsCle()) || {};
     ST.pts = l.pts || {}; ST.cpt = l.cpt || {}; ST.pending = l.pending || {};
-    ST.mode = estDemo() ? 'local' : 'cloud';
+    ST.mode = estLocal() ? 'local' : 'cloud';
     nettoyer();
     ST.pret = true;
     noterSalles(true);
-    if(!estDemo()) abonner(cle);
+    if(!estLocal()) abonner(cle);
   }
   async function abonner(cle){
     try{
@@ -255,7 +255,7 @@
   /* Écrit un patient (création, déplacement, correction) */
   function ecrire(p){
     p.maj = maintenant(); ST.pts[p.id] = p; ST.pending[p.id] = 1; sauverLocal();
-    if(estDemo()){ delete ST.pending[p.id]; sauverLocal(); diffuserLocal(); return; }
+    if(estLocal()){ delete ST.pending[p.id]; sauverLocal(); diffuserLocal(); return; }
     envoyer(p.id);
   }
   async function envoyer(id){
@@ -269,13 +269,13 @@
   function envoyerAttente(){ Object.keys(ST.pending).forEach(function(id){ envoyer(id); }); }
   function effacer(id){
     delete ST.pts[id]; ST.pending[id] = 1; sauverLocal();
-    if(estDemo()){ delete ST.pending[id]; sauverLocal(); diffuserLocal(); return; }
+    if(estLocal()){ delete ST.pending[id]; sauverLocal(); diffuserLocal(); return; }
     envoyer(id);
   }
   /* Numéro du jour : un compteur partagé par tous les postes (transaction en ligne) */
   async function numeroter(p){
     var j = p.jour;
-    if(!estDemo()){
+    if(!estLocal()){
       try{
         var fb = await firebasePP(), ref = refDoc(liveId());
         var n = await Promise.race([fb.fs.runTransaction(fb.db, async function(tx){
@@ -300,7 +300,7 @@
   window.addEventListener('storage', function(e){
     if(!ST.pret || !e.key) return;
     if(e.key === 'vigie.parcours.signal' || e.key === lsCle()){
-      if(!estDemo()) return;
+      if(!estLocal()) return;
       var l = lsGet(lsCle()) || {}; ST.pts = l.pts || {}; ST.cpt = l.cpt || {};
       arrivees(); redessiner();
     }
@@ -322,7 +322,7 @@
     var jours = Object.keys(loc).sort(); while(jours.length > 62){ delete loc[jours.shift()]; }
     lsSet(histLocalCle(), loc);
     delete ST.histCache[p.jour];
-    if(estDemo()) return;
+    if(estLocal()) return;
     firebasePP().then(function(fb){ var o = {hopital:hopId(), jour:p.jour, recs:{}}; o.recs[p.id] = r; return fb.fs.setDoc(refDoc(histId(p.jour)), o, {merge:true}); }).catch(function(){});
   }
   /* Le nom s'efface 24 h après la sortie ; le numéro et les temps restent dans l'historique */
@@ -587,7 +587,7 @@
       '<span><i class="sq" style="--c:#f0a24a"></i>Attente longue (seuil orange)</span><span><i class="sq" style="--c:#d63b3b"></i>Attente trop longue (seuil rouge)</span><span><i style="--c:#1f9d55"></i>Pris en charge</span></div>';
   }
   function etatLigne(){
-    if(estDemo()) return '<span class="mute" style="font-size:12px">Les patients sont enregistrés sur cet ordinateur.</span>';
+    if(estLocal()) return '<span class="mute" style="font-size:12px">Les patients sont enregistrés sur cet ordinateur.</span>';
     return '<span class="mute" style="font-size:12px" id="pp_etat">' + (ST.mode === 'cloud' ? 'En direct avec tous les postes de l\'hôpital.' : 'Hors ligne : les changements partiront dès que la connexion revient.') + '</span>';
   }
   function majEtat(){ var e = document.getElementById('pp_etat'); if(e) e.outerHTML = etatLigne(); }
@@ -676,7 +676,7 @@
   }
   function vSalles(c){
     var mes = mesSalles();
-    if(!cfg().configure && gestion() && !estDemo()){
+    if(!cfg().configure && gestion() && !estLocal()){
       c.insertAdjacentHTML('beforeend', '<div class="pp-warn"><b>Mettez en place le parcours de votre établissement.</b> Indiquez les services présents (accueil et admission séparés ou combinés, consultations, laboratoire, imagerie, lits), puis créez les comptes des postes. <button class="btn sm pri" style="margin-left:8px" onclick="PP.vue(\'org\')">Organiser le parcours</button></div>');
     }
     c.insertAdjacentHTML('beforeend', '<div class="pp-bar" id="pp_barre"></div><div id="pp_kpi"></div>' + legende() + '<div id="pp_plateau"></div>');
@@ -715,7 +715,7 @@
   setInterval(function(){
     if(!USER) return;
     if(!aLaPage()) return;
-    try{ preparer(); nettoyer(); if(Object.keys(ST.pending).length && !estDemo()) envoyerAttente(); }catch(e){}
+    try{ preparer(); nettoyer(); if(Object.keys(ST.pending).length && !estLocal()) envoyerAttente(); }catch(e){}
     if(VIEW !== 'parc' || ST.drag) return;
     var t = maintenant();
     document.querySelectorAll('.pp-tok [data-tot]').forEach(function(e){ var tok = e.closest('.pp-tok'), p = ST.pts[tok.dataset.pid]; if(p && !p.fin) e.textContent = duree(t - p.cree); });
@@ -882,7 +882,7 @@
     if(ST.histCache[j]) return ST.histCache[j];
     var out = {}, loc = (lsGet(histLocalCle()) || {})[j] || {};
     Object.assign(out, loc);
-    if(!estDemo()){
+    if(!estLocal()){
       try{ var fb = await firebasePP(), s = await fb.fs.getDoc(refDoc(histId(j))); if(s.exists()) Object.assign(out, (s.data() || {}).recs || {}); }catch(e){}
     }
     /* patients du jour encore dans l'hôpital ou sortis depuis moins de 24 h */
@@ -1271,7 +1271,7 @@
     return r;
   };
   /* Outils partagés avec le module Paie et congés */
-  PP.fb = firebasePP; PP.hop = hopId; PP.cle = function(){ return cfg().cle; }; PP.local = estDemo;
+  PP.fb = firebasePP; PP.hop = hopId; PP.cle = function(){ return cfg().cle; }; PP.local = estLocal;
   /* Version affichée */
   try{ var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION; }catch(e){}
   /* Session rouverte après actualisation sur la page Parcours patient (ou pour un poste du parcours) */

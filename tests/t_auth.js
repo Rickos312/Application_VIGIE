@@ -52,7 +52,7 @@ async function post(chemin, corps){
   const t0 = Date.now();
   await A.evaluate(() => { wTerminer(); choisirFormule('an1'); payer(); });
   await A.waitForSelector('.paywait.ok', {timeout:20000}).catch(() => {}); await A.waitForTimeout(300);
-  await A.evaluate(() => entrerDG()); await A.waitForTimeout(1500); await A.evaluate(() => { MDP_PROVISOIRES = []; closeM(); });
+  await A.evaluate(() => entrerDG()); await A.waitForTimeout(1500); const PROV = await A.evaluate(() => { const p = MDP_PROVISOIRES.slice(); MDP_PROVISOIRES = []; closeM(); return p; });   // MODIFIE 0.9.5 : mots de passe provisoires gardés pour le test « en attente »
   for(let i = 0; i < 30 && !H.STORE.has('hopitaux/clinique-verrou-test'); i++) await A.waitForTimeout(500);
   await A.waitForTimeout(3000);
   const id = 'clinique-verrou-test';
@@ -102,6 +102,14 @@ async function post(chemin, corps){
   const rd2 = await connecter(D, HOP, 'admin', MDP).catch(() => ({}));
   ok('Hôpital suspendu : connexion refusée et écran de blocage', !rd2.user && rd2.bloc);
   H.STORE.set('ergi_hopitaux/' + id, {v:10, data:{statut:'actif', commandes:[]}});
+  // AJOUTE 0.9.5 (SÉCURITÉ) : hôpital en attente de validation ERGI : jeton pour l'administrateur seulement
+  H.STORE.set('ergi_hopitaux/' + id, {v:11, data:{statut:'en_attente', commandes:[]}});
+  const mdpRH = (PROV.find(x => x.login === 'rh') || {}).mdp;   // AJOUTE : mot de passe provisoire de la RH
+  const att1 = await post('/connexion', {hop:id, login:'rh', mdp:mdpRH}), att2 = await post('/connexion', {hop:id, login:'admin', mdp:MDP});
+  ok('En attente : RH refusée par le serveur (403)', !!mdpRH && att1.status === 403 && att1.j.attente === true && !att1.j.jeton);
+  ok('En attente : administrateur accepté (jeton)', att2.status === 200 && !!att2.j.jeton);
+  H.STORE.set('ergi_hopitaux/' + id, {v:12, data:{statut:'actif', commandes:[]}});
+  ok('Validé par ERGI : RH acceptée', (await post('/connexion', {hop:id, login:'rh', mdp:mdpRH})).status === 200);
 
   // 6. scripts : inscriptions forcées
   const r1 = await post('/inscription', {hop:'pirate', login:'dg', mdp:'x', donnees:'{}'});

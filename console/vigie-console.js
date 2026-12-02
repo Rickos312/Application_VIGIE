@@ -267,8 +267,9 @@ async function api(req, res, s, url){
     const r = await modifierHopital(B, id, S => {
       const c = (S.comptes || []).find(x => x.login === login); if(!c) throw new Error('Compte introuvable.');
       if(act === 'activer'){ c.actif = true; }
-      else if(act === 'desactiver'){ if(c.role === 'admin') throw new Error("Le compte administrateur ne peut pas être désactivé d'ici."); c.actif = false; }
-      else if(act === 'reinit-mdp'){ const mp = mdpProvisoire(); Object.assign(c, hacherVigie(mp)); S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:'Nouveau mot de passe provisoire généré par ERGI pour ' + c.nom}); return {mdp:mp}; }
+      else if(act === 'desactiver'){ if(c.role === 'admin') throw new Error("Le compte administrateur ne peut pas être désactivé d'ici."); c.actif = false; c.desactivation = {motif:String(b.motif || 'Autre').slice(0, 120), par:'ERGI SYSTEMS NUMERIC', le:new Date().toISOString()}; }   // MODIFIE 0.9.5 : motif enregistré
+      // MODIFIE 0.9.5 (SÉCURITÉ) : mot de passe provisoire, à changer obligatoirement à la prochaine connexion ; le journal ne contient jamais le mot de passe
+      else if(act === 'reinit-mdp'){ const mp = mdpProvisoire(); Object.assign(c, hacherVigie(mp), {provisoire:true}); S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:'Nouveau mot de passe provisoire créé par ERGI SYSTEMS NUMERIC pour ' + c.nom}); return {mdp:mp}; }
       else throw new Error('Action inconnue.');
       S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:'Compte ' + c.nom + (c.actif ? ' activé' : ' désactivé') + ' par ERGI'});
       return {};

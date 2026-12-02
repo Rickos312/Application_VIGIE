@@ -14,7 +14,7 @@
         patient complet » pour créer aussi les comptes du parcours patient.
      Méthode : ajout par-dessus (chargé en dernier), le code d'origine n'est pas modifié.
      ========================================================= */
-  var VERSION = '0.9.4';
+  var VERSION = '0.9.5';   // MODIFIE 0.9.5
 
   /* ---------------------------------------------------------------- utilitaires */
   function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }

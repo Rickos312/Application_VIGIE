@@ -1,6 +1,6 @@
 # Déployer VIGIE sur le VPS ERGI (Hostinger, Docker)
 
-ERGI SYSTEMS NUMERIC · VIGIE 0.9.4
+ERGI SYSTEMS NUMERIC · VIGIE 0.9.5
 
 Ce guide met VIGIE en ligne sur **`https://vigie.ergisystems.com`**, sur le même VPS que MbIA, avec **deux applications totalement indépendantes** et des comptes qui appartiennent tous à ERGI. Chaque étape dit **où** la faire et **comment vérifier** qu'elle a réussi.
 
@@ -277,7 +277,7 @@ Puis supprimez la clé privée du VPS : `rm /root/github-deploy`.
 | Certificats HTTPS de VIGIE | `cd /opt/vigie && docker compose logs caddy --tail 50` |
 | État du frontal | `docker logs frontal-haproxy --tail 50` |
 | Tout remettre comme avant le frontal | `sudo bash /opt/vigie/frontal/installer-frontal.sh --retour` |
-| Mettre VIGIE à jour à la main (par exemple vers la 0.9.4) | `cd /opt/vigie && git pull && sudo bash deploiement/deployer.sh` |
+| Mettre VIGIE à jour à la main (par exemple vers la 0.9.5) | `cd /opt/vigie && git pull && sudo bash deploiement/deployer.sh` |
 
 **Mise à jour du code** : travaillez sur une branche, ouvrez une *pull request*, puis fusionnez dans `main` : le déploiement se fait seul (étape 7). Après une modification de `src/`, régénérez l'application et ses empreintes avant de pousser :
 ```bash

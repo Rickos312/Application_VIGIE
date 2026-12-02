@@ -5,6 +5,7 @@ const X = n => `<img src=x onerror="window.__xss=(window.__xss||[]).concat('${n}
   const srv = await H.serveur(process.argv[2], 8151), url = 'http://localhost:8151/';
   const browser = await H.chromium.launch();
   const A = await H.ordinateur(browser, 'xss', url);
+  await H.donneesTest(A);   // AJOUTE 0.9.5 : plus d'hôpital de démonstration
   const roles = await A.evaluate((X) => {
     const x = n => X.replace('NAME', n);
     S.settings.hopital = x('hopital');

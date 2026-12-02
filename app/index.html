@@ -2989,8 +2989,8 @@ const ST = {
   absent: {nom:'Absent non justifié',        c:'var(--absent)', h:'#9aa5b1', txt:"Aucun pointage aujourd'hui."},
   attente:{nom:'Pas encore en poste', c:'#c9d2db', h:'#c9d2db', txt:"Son poste n'a pas encore commencé."},
   retard: {nom:'En retard',       c:'var(--retard)', h:'#f08c1a', txt:"Arrivé après l'heure prévue : reste orange tant que ses heures ne sont pas faites."},
-  ok:     {nom:'Présent',         c:'var(--ok)',     h:'#1f9d55', txt:'Présent, dans ses heures de travail.'},
-  sup:    {nom:'Heures sup',      c:'var(--sup)',    h:'#e5b800', txt:'Heures normales terminées : en heures supplémentaires autorisées.'},
+  ok:     {nom:'Présent',         c:'var(--ok)',     h:'#1f9d55', txt:'Présent, dans ses heures de travail ; reste vert pendant le délai avant heures sup une fois ses heures faites.'},
+  sup:    {nom:'Heures sup',      c:'var(--sup)',    h:'#e5b800', txt:'Heures faites et délai avant heures sup passé : en heures supplémentaires autorisées.'},
   alerte: {nom:'À relever',       c:'var(--alerte)', h:'#d63b3b', txt:'Heures sup autorisées dépassées : la personne doit être relevée.'},
   parti:  {nom:'Sorti',           c:'var(--parti)',  h:'#5b7a99', txt:'A badgé sa sortie du service.'},
   expire: {nom:'Accès expiré',    c:'#b8c0c8',       h:'#b8c0c8', txt:'Période de validité terminée : badge et accès désactivés.'},
@@ -3155,61 +3155,19 @@ function toast(t){ const d = document.createElement('div'); d.className = 'toast
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) { /* stockage indisponible : on continue en mémoire */ } }
 function load(){ try { const v = localStorage.getItem(KEY); return v ? JSON.parse(v) : null; } catch(e) { return null; } }
 
-/* ---------- données de démonstration ---------- */
-function demo(){
-  const r = rnd(42);
-  const pick = a => a[Math.floor(r()*a.length)];
-  const services = [];
-  SERVICES.forEach(([pole, list]) => list.forEach(nom => services.push({id:'s'+(services.length+1), nom, pole})));
-  const equipes = [
+/* ---------- établissement vide (MODIFIE 0.9.5 : les données de démonstration sont supprimées) ---------- */
+function etatVide(){
+  const services = [];   // AJOUTE : liste des services (lieux de travail) sans personne
+  SERVICES.forEach(([pole, list]) => list.forEach(nom => services.push({id:'s'+(services.length+1), nom, pole, min:2, chef:null, major:null})));   // AJOUTE
+  const equipes = [   // AJOUTE : equipes par defaut (modifiables dans Paramètres)
     {id:'eqA', nom:'Équipe Jour A', debut:'07:30', duree:8},
     {id:'eqB', nom:'Équipe Jour B', debut:'10:00', duree:8},
     {id:'eqN', nom:'Équipe Nuit',   debut:'19:00', duree:12}
   ];
-  const settings = {hopital:'Centre Hospitalier Général (démonstration)', tolerance:15, supAutorisees:4, seuilRouge:18};
-  const personnel = [];
-  const plan = [['medical',16],['paramedical',30],['interne',10],['admin',8]];
-  let n = 1;
-  plan.forEach(([cat, nb]) => { for(let i = 0; i < nb; i++){
-    const p = {id:'p'+n, matricule:'CHG-'+String(1000+n), nom:pick(NOMS).toUpperCase(), prenom:pick(PRENOMS), categorie:cat,
-      fonction:pick(FONCTIONS[cat].length ? FONCTIONS[cat] : FONCTIONS.paramedical), statutPro:cat === 'interne' ? 'Interne' : cat === 'temporaire' ? 'Vacataire' : 'Titulaire', poste:'Agent', equipe:(r() < .2 ? 'eqN' : (r() < .5 ? 'eqB' : 'eqA')), serviceId:null, photo:null,
-      debutValidite:'', finValidite:'', badge:null};
-    if(cat === 'interne'){ p.debutValidite = '2026-09-01'; p.finValidite = i < 2 ? '2026-11-15' : '2027-02-28'; }
-    personnel.push(p); n++;
-  }});
-  // Affectation : les 8 services les plus visibles, les autres personnes restent à affecter (démonstration)
-  const cibles = ['Urgences','Réanimation / Soins intensifs','Chirurgie générale','Pédiatrie','Gynécologie-Obstétrique / Maternité','Consultations externes','Médecine interne','Laboratoire'];
-  const ids = cibles.map(c => services.find(s => s.nom === c).id);
-  personnel.forEach((p, i) => { if(i % 7 !== 6){ p.serviceId = ids[i % ids.length]; p.badge = {numero:'B-'+p.matricule.slice(4), cree:today()}; } });
-  // Pointages du jour (minutes depuis minuit ; négatif = la veille)
-  const pointages = [];
-  personnel.forEach((p, i) => {
-    if(!p.serviceId || !actif(p)) return;
-    const eq = equipes.find(e => e.id === p.equipe); const deb = toMin(eq.debut);
-    const k = i % 10;
-    if(p.equipe === 'eqN'){
-      if(k < 4) pointages.push({pid:p.id, sid:p.serviceId, type:'entree', t:deb-1440-5});          // nuit pas relevée → rouge
-      else { pointages.push({pid:p.id, sid:p.serviceId, type:'entree', t:deb-1440}); pointages.push({pid:p.id, sid:p.serviceId, type:'sortie', t:deb-1440+12*60+5}); }
-      return;
-    }
-    if(k === 0) return;                                                                            // absent
-    if(k === 1 || k === 2) pointages.push({pid:p.id, sid:p.serviceId, type:'entree', t:deb+35+k*20});  // en retard
-    else if(k === 3) pointages.push({pid:p.id, sid:p.serviceId, type:'entree', t:deb-150});        // arrivé très tôt → heures sup
-    else if(k === 4){ pointages.push({pid:p.id, sid:p.serviceId, type:'entree', t:deb-5}); pointages.push({pid:p.id, sid:p.serviceId, type:'sortie', t:deb+5*60}); }
-    else pointages.push({pid:p.id, sid:p.serviceId, type:'entree', t:deb-10+(k%3)*5});             // à l'heure
-  });
-  // Effectif minimum en poste par service (alerte de sous-effectif), chef de service et major
-  services.forEach(s => { s.min = /Urgences|Réanimation|Maternité/.test(s.nom) ? 3 : 2;
-    const m = personnel.filter(p => p.serviceId === s.id);
-    s.chef = m.find(p => p.categorie === 'medical')?.id || null; m.forEach(p => { if(p.id === s.chef) p.poste = 'Chef de service'; });
-    s.major = m.find(p => /Infirmier/.test(p.fonction) && p.categorie === 'paramedical')?.id || null; m.forEach(p => { if(p.id === s.major) p.poste = 'Major (surveillant de service)'; }); });
-  // Absences déjà déclarées (démonstration)
-  const absences = [];
-  const abs = personnel.filter(p => p.serviceId && !pointages.some(x => x.pid === p.id) && p.equipe !== 'eqN');
-  const motifs = ['Congé annuel','Maladie (certificat médical)','Formation','Mission'];
-  abs.forEach((p, i) => { if(i % 3 !== 2) absences.push({id:'a'+i, pid:p.id, motif:motifs[i % 4], du:today(), au:today(), statut: i % 3 === 1 ? 'attente' : 'validee', par: i % 3 === 1 ? '' : 'Chef de service', declarePar:'Chef de service', declareLe:today()+'T07:5'+(i%10)+':00', valideLe: i % 3 === 1 ? '' : today()+'T09:1'+(i%10)+':00'}); });
-  return {v:3, settings, services, equipes, personnel, pointages, absences, journal:[]};
+  const settings = {hopital:'', tolerance:15, supAutorisees:4, seuilRouge:18, delaiSup:30};   // AJOUTE : reglages (delai avant heures sup 30 min)
+  return {v:3, settings, services, equipes, personnel:[], pointages:[], absences:[], retards:[], histo:{}, bio:{}, comptes:[], journal:[]};   // AJOUTE : aucune personne, aucun compte
 }
+function demo(){ return etatVide(); }   // MODIFIE 0.9.5 : ancien nom gardé pour les modules, renvoie un établissement vide
 
 /* ---------- règles de présence ---------- */
 function actif(p){ // un interne n'a plus d'accès après sa date de fin
@@ -3246,7 +3204,9 @@ function statut(p){
   if(!dedans) return {k:'parti', ...info};
   const sup = S.settings.supAutorisees*60, rouge = S.settings.seuilRouge*60;
   if(travail >= quota + sup || travail >= rouge) return {k:'alerte', ...info};
-  if(travail >= quota) return {k:'sup', ...info};
+  const delai = (S.settings.delaiSup === undefined ? 30 : +S.settings.delaiSup);   // AJOUTE 0.9.5 : délai avant heures sup (Paramètres)
+  if(travail >= quota + delai) return {k:'sup', ...info, hs:travail - quota};   // MODIFIE 0.9.5 : heures sup comptées depuis la fin des heures
+  if(travail >= quota) return {k:'ok', ...info, fini:true};   // AJOUTE 0.9.5 : heures faites : vert « Présent » pendant le délai
   if(retard > 0) return {k:'retard', ...info};
   return {k:'ok', ...info};
 }
@@ -3267,7 +3227,7 @@ const ICON = {
 // Logo de l'application VIGIE (Veille Intelligente de la Gestion des Intervenants et des Équipes)
 const VIGIE = getComputedStyle(document.documentElement).getPropertyValue('--vigie').trim().slice(5, -2);
 function logoVigie(px){ return `<span style="width:${px}px;height:${px}px;border-radius:${Math.round(px/4)}px;background:#fff var(--vigie) center/86% no-repeat;display:inline-block;flex:none;box-shadow:0 4px 14px rgba(18,48,74,.18)"></span>`; }
-/* Comptes de démonstration (fictifs) et droits par rôle */
+/* Droits par rôle (MODIFIE 0.9.5 : plus de comptes fictifs) */
 const ROLES = {
   dg:   {nom:'Direction générale', menu:['dash','rap','svc','borne','param']},
   drh:  {nom:'Ressources humaines', menu:['dash','pers','badge','rap','svc']},
@@ -3286,15 +3246,14 @@ function vLogin(){
       <p>Présence, affectations, badges et contrôle d'accès des équipes soignantes, en temps réel.</p>
       <p style="font-size:12px;opacity:.85;margin-top:18px">V<b>eille</b> · I<b>ntelligente</b> · G<b>estion</b> · I<b>ntervenants</b> · É<b>quipes</b></p></div>
     <div class="r"><form onsubmit="connexion(event)">
-      <div class="row" style="gap:10px;margin-bottom:16px">${logoHop(52)}<div><h2 style="font-size:20px;margin:0">Connexion</h2><div class="mute">${esc(S.settings.hopital)}</div></div></div>
+      <div class="row" style="gap:10px;margin-bottom:16px">${logoHop(52)}<div><h2 style="font-size:20px;margin:0">Connexion</h2><div class="mute">${esc(S.settings.hopital || 'Votre établissement')}</div></div></div>
       <label>Identifiant<input id="lg_u" autocomplete="username" required></label>
       <label>Mot de passe<input id="lg_p" type="password" autocomplete="current-password" required></label>
       <div id="lg_err" style="color:#b42318;font-size:12px;margin-bottom:8px"></div>
       <button class="btn pri" style="width:100%;padding:11px">Se connecter</button>
       <div style="margin-top:10px;display:flex;justify-content:space-between;font-size:12px"><a href="#" onclick="vLanding();return false">← Présentation</a><a href="#" onclick="vCreer();return false">Créer mon hôpital</a></div>
       <div class="mute" style="font-size:11px;margin-top:10px">Accès réservé au personnel autorisé. Chaque connexion est enregistrée.</div>
-      ${comptes().some(c => !c.mdp && c.actif !== false) ? `<div class="acc"><div class="mute" style="font-size:11px">Démonstration : cliquez sur un compte pour entrer directement (ou identifiant + mot de passe <b>demo</b>).</div>
-        ${comptes().filter(c => c.actif !== false && !c.mdp).map(c => `<button type="button" onclick="$('#lg_u').value='${c.login}';$('#lg_p').value='demo';connexion(event)"><b>${c.login}</b> – ${esc(c.nom)} · ${esc(descCompte(c))}<span style="float:right;color:var(--blue)">Entrer →</span></button>`).join('')}</div>` : ''}
+      
     </form><div class="copy" style="position:absolute;bottom:0;left:0;right:0;border:0">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés</div></div></div>
     `;
 }
@@ -3387,7 +3346,7 @@ function render(){
   $('#who').innerHTML = `<div style="flex:1;min-width:0"><b style="color:#fff">${esc(USER.nom)}</b><br>${ROLES[USER.role].nom}</div><button class="btn sm" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)" onclick="aide()">Aide</button><button class="btn sm" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)" onclick="deconnexion()">Quitter</button>`;
   $('#hlogo').innerHTML = logoVigie(56);
   $('#back').style.display = HIST.length ? '' : 'none';
-  $('#sidehop').textContent = S.settings.hopital.replace(' (démonstration)', '');
+  $('#sidehop').textContent = S.settings.hopital || '';   // MODIFIE 0.9.5
   $('#clk').textContent = hm(T);
   const titles = {dash:DASHV === 'plan' && ['dg','drh'].includes(USER.role) ? "Tableau de bord · Plan de l'hôpital" : 'Tableau de bord', svc:'Services', pers:'Personnel', badge:'Badges du personnel', borne:'Pointage du service', param:'Paramètres', svcd:'Service', plan:"Plan de l'hôpital", rap:'Rapports RH', equipe:"Comptes de l'équipe"};
   $('#title').firstChild.textContent = titles[VIEW];
@@ -3786,13 +3745,13 @@ function vBorne(){
         <div class="scan" id="scan"><svg viewBox="0 0 24 24" width="64" fill="#cfe0f0"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg></div>
         <div class="msg" id="msg">Présentez votre badge</div>
         <div class="sub" id="sub">Puis regardez la caméra pour la reconnaissance faciale</div>
-        <div class="steps" id="steps"><span>1. Badge</span><span>2. Visage / empreinte</span><span>3. Porte</span></div>
+        <div class="steps" id="steps"><span>1. Badge</span><span>2. Visage</span><span>3. Porte</span></div>
       </div>
-      <div class="card"><h2>Simuler un passage</h2>
-        <div class="mute" style="font-size:12px;margin-bottom:8px">Choisissez la personne qui se présente à la porte (heure réelle : <b>${hm(T)}</b>).</div>
+      <div class="card"><h2>Pointage par le responsable</h2>
+        <div class="mute" style="font-size:12px;margin-bottom:8px">Le responsable choisit la personne présente et la pointe (heure réelle : <b>${hm(T)}</b>). Le pointage est marqué « pointé par » son nom.</div>
         <input class="search" style="width:100%;margin-bottom:8px" placeholder="Rechercher…" oninput="document.querySelectorAll('#blist .pick').forEach(e=>e.style.display=e.textContent.toLowerCase().includes(this.value.toLowerCase())?'':'none')">
         <div id="blist" style="max-height:330px;overflow:auto">${tous.map(p => { const st = statut(p); return `<div class="pick ${BORNE.pid===p.id?'sel':''}" onclick="BORNE.pid='${p.id}';vBorne()">${avatar(p,'sm',st)}<div style="flex:1"><b>${esc(p.prenom+' '+p.nom)}</b><div class="mute" style="font-size:11px">${esc(svcNom(p.serviceId))}</div></div>${pill(st.k)}</div>`; }).join('')}</div>
-        <div style="display:grid;gap:8px;margin-top:12px"><button class="btn pri" onclick="passage('Badge + reconnaissance faciale')">Passer : badge + visage</button><button class="btn" onclick="passage('Badge + empreinte')">Passer : badge + empreinte</button></div>
+        <div style="display:grid;gap:8px;margin-top:12px"><button class="btn pri" onclick="OF.pointerResponsable()">Pointer cette personne</button></div>
       </div>
     </div>
     <div class="card" style="margin-top:16px"><h2>Derniers passages</h2>
@@ -3803,7 +3762,7 @@ function passage(mode){
   const p = S.personnel.find(x => x.id === BORNE.pid); if(!p) return toast('Choisissez une personne dans la liste.');
   const door = $('#door'), scan = $('#scan'), steps = $('#steps').children;
   scan.classList.add('run'); $('#msg').textContent = 'Lecture du badge…'; $('#sub').textContent = p.badge.numero; steps[0].classList.add('done');
-  setTimeout(() => { $('#msg').textContent = mode.includes('empreinte') ? "Lecture de l'empreinte…" : 'Reconnaissance du visage…'; $('#sub').textContent = p.prenom + ' ' + p.nom; steps[1].classList.add('done');
+  setTimeout(() => { $('#msg').textContent = 'Reconnaissance du visage…'; $('#sub').textContent = p.prenom + ' ' + p.nom; steps[1].classList.add('done');
     scan.innerHTML = `<div class="av lg" style="--c:transparent;width:130px;height:130px;${p.photo ? `background-image:url('${p.photo}')` : ''}">${p.photo ? '' : avatarSVG(p)}</div>`; }, 900);
   setTimeout(() => {
     scan.classList.remove('run'); steps[2].classList.add('done');
@@ -3840,6 +3799,7 @@ function vParam(){
           <label class="full">Logo de l'établissement (affiché sur les badges et la borne)<input type="file" accept="image/*" onchange="logoUp(this.files[0])"></label>
           <label>Tolérance de retard (minutes)<input type="number" min="0" value="${s.tolerance}" onchange="S.settings.tolerance=+this.value;save();render()"></label>
           <label>Heures sup autorisées<input type="number" min="0" max="12" value="${s.supAutorisees}" onchange="S.settings.supAutorisees=+this.value;save();render()"></label>
+          <label>Délai avant passage en heures sup (minutes)<input type="number" min="0" max="120" value="${s.delaiSup === undefined ? 30 : s.delaiSup}" onchange="S.settings.delaiSup=+this.value;save();render()"></label>
           <label class="full">Seuil d'alerte rouge (heures de travail continues)<input type="number" min="1" max="36" value="${s.seuilRouge}" onchange="S.settings.seuilRouge=+this.value;save();render()"></label>
         </div>
         <table style="margin-top:12px">${['absent','retard','ok','sup','alerte','parti','expire'].map(k => `<tr><td>${pill(k)}</td><td style="font-size:12px">${ST[k].txt}</td></tr>`).join('')}</table>
@@ -3852,7 +3812,6 @@ function vParam(){
         <button class="btn" style="margin-top:10px" onclick="S.equipes.push({id:'eq'+uid(),nom:'Nouvelle équipe',debut:'08:00',duree:8});save();render()">Ajouter une équipe</button>
         <h2 style="margin-top:22px">Journal des actions</h2>
         ${S.journal.slice(0, 8).map(j => `<div style="font-size:12px;padding:4px 0;border-bottom:1px solid #f0f3f6">${esc(j.txt)}</div>`).join('') || '<div class="mute">Aucune action pour l\'instant.</div>'}
-        <button class="btn dan" style="margin-top:16px" onclick="if(confirmReset()){S=demo();save();render();toast('Données de démonstration rechargées.')}">Recharger les données de démonstration</button>
       </div>
     </div>`;
 }
@@ -3887,26 +3846,12 @@ FORMULES.an2.eco = FORMULES.an2.brut - FORMULES.an2.net;                        
 const fcfa = n => Math.round(n).toLocaleString('fr-FR').replace(/ | /g, ' ') + ' FCFA';
 
 /* ---------- Comptes de l'établissement ---------- */
-const COMPTES_DEMO = [
-  {login:'dg', nom:'Dr Hervé MOUSSAVOU', role:'dg'},
-  {login:'drh', nom:'Mme Solange NZÉ', role:'drh'},
-  {login:'chef.sau', nom:'Dr Christelle ENGONE', role:'chef', svc:'Urgences'},
-  {login:'major.sau', nom:'M. Rodrigue OYONO', role:'major', svc:'Urgences'},
-  {login:'chef.pediatrie', nom:'Dr Nadège MOUSSAVOU', role:'chef', svc:'Pédiatrie'},
-  {login:'admin', nom:'Administrateur VIGIE', role:'admin'}
-];
-function comptes(){ return (S && S.comptes && S.comptes.length) ? S.comptes : COMPTES_DEMO; }
+const COMPTES_DEMO = [];   // MODIFIE 0.9.5 : plus aucun compte fictif
+function comptes(){ return (S && S.comptes) ? S.comptes : []; }   // MODIFIE 0.9.5 (SÉCURITÉ) : plus de comptes de démonstration
 function descCompte(c){ return {admin:'Administrateur : paramètres et comptes', dg:"Directeur général : plan de tout l'hôpital", drh:'RH : personnel, badges, absences et rapports', chef:'Chef de service : ' + (c.svc || 'son service'), major:'Major : ' + (c.svc || 'son service')}[c.role] || ''; }
 
-/* ---------- Historique du mois (démonstration) pour les rapports RH ---------- */
-function genHisto(){
-  const h = {};
-  S.personnel.forEach(p => { const x = hash(p.id + 'h'), r = (x % 100) / 100;
-    const abs = r > .82 ? 3 + x % 4 : r > .55 ? 1 + x % 2 : 0;
-    const nj = abs ? (r > .9 ? abs - 1 : Math.floor(abs / 2)) : 0;
-    h[p.id] = {abs, nj, ret: (x >> 3) % 7, hsup: ((x >> 5) % 14)}; });
-  return h;
-}
+/* ---------- Historique du mois pour les rapports RH (MODIFIE 0.9.5 : plus de données inventées) ---------- */
+function genHisto(){ return {}; }
 function histo(p){ S.histo = S.histo || {}; if(!S.histo[p.id]) S.histo[p.id] = {abs:0, nj:0, ret:0, hsup:0}; return S.histo[p.id]; }
 
 /* ---------- Présentation avant la connexion ---------- */
@@ -3999,7 +3944,7 @@ function vCreer(){
   if(st === 3) corps = `<table class="wtab recap"><tr><th>Hôpital</th><td>${esc(e.nom)} (${esc(e.type)})</td></tr><tr><th>Situation</th><td>${esc(e.ville)}${e.adresse ? ' – ' + esc(e.adresse) : ''}${e.lat ? `<div class="mute" style="font-size:12px">GPS : ${e.lat.toFixed(5)}, ${e.lon.toFixed(5)}</div>` : ''}</td></tr>
       <tr><th>Directeur général</th><td>${esc(e.dg)}${e.email ? ' · ' + esc(e.email) : ''}</td></tr>
       <tr><th>Comptes</th><td>${W.comptes.filter(c => c.nom.trim()).map(c => `${esc(c.nom)} – ${ {drh:'RH', chef:'Chef de service', major:'Major'}[c.role]}${c.role !== 'drh' ? ' (' + esc(c.svc) + ')' : ''}`).join('<br>') || '<span class="mute">Aucun</span>'}</td></tr></table>
-      <div class="note" style="margin-top:12px">Après la création, vous choisirez votre formule d'abonnement. Démonstration : les mots de passe provisoires sont « demo ».</div>`;
+      <div class="note" style="margin-top:12px">Après la création, vous choisirez votre formule d'abonnement. Chaque compte reçoit un mot de passe provisoire, à changer à la première connexion.</div>`;
   $('#login').innerHTML = `<div class="wizard" style="--ph:url('${IMG(6)}')">
     <div class="wside"><div>${logoVigie(72)}<h2>Créez votre hôpital en 3 minutes</h2><p>Votre établissement, vos équipes de direction, puis votre formule. Vous entrez ensuite directement sur le plan de votre hôpital.</p></div></div>
     <div class="wbox">
@@ -4144,14 +4089,14 @@ function vPaiement(){
   let detail = '';
   if(md === 'cheque') detail = `<label>Banque émettrice du chèque<input id="py_banque" value="${esc(PAY.banque)}" placeholder="Ex. : BGFIBank, UGB, Ecobank…"></label>
       <label>Numéro du chèque<input id="py_cheque" value="${esc(PAY.cheque)}" placeholder="Numéro inscrit sur le chèque" inputmode="numeric"></label>
-      <div class="mute" style="font-size:12px">Chèque à l'ordre de ERGI SYSTEMS NUMERIC. Votre accès est activé le temps de réceptionner et d'encaisser le chèque.</div>`;
+      <div class="mute" style="font-size:12px">Chèque à l'ordre de ERGI SYSTEMS NUMERIC. Votre hôpital sera activé après réception du chèque et validation par ERGI SYSTEMS NUMERIC.</div>`;
   if(md === 'carte') detail = `<div class="mute" style="font-size:13px">Vous serez redirigé vers la page sécurisée de notre partenaire de paiement pour saisir votre carte. VIGIE n'enregistre jamais vos numéros de carte.</div>`;
   if(md === 'virement') detail = `<label>E-mail pour recevoir la facture pro forma<input id="py_mail" value="${esc(S.etab.email || '')}" placeholder="direction@hopital.ga"></label>
-      <div class="mute" style="font-size:12px">La facture contient nos coordonnées bancaires. Votre accès est activé pendant 15 jours, le temps de recevoir le virement.</div>`;
+      <div class="mute" style="font-size:12px">La facture contient nos coordonnées bancaires. Votre hôpital sera activé après réception du virement et validation par ERGI SYSTEMS NUMERIC.</div>`;
   $('#login').innerHTML = `<div class="pformule" style="--ph:url('${IMG(2)}')">
     <div class="pfhead">${logoVigie(76)}<span class="pfok">✓ ${f === 'an1' ? 'Formule 1 an' : 'Formule 2 ans · −15 %'}</span></div>
     <h1>Paiement de votre abonnement</h1>
-    <p class="pfsub">Choisissez comment vous souhaitez payer. Votre hôpital est activé dès la confirmation.</p>
+    <p class="pfsub">Choisissez comment vous souhaitez payer. Votre hôpital sera activé après validation par ERGI SYSTEMS NUMERIC.</p>
     <div class="paygrid">
       <div class="paybox">
         <h3>1. Rythme de paiement</h3>
@@ -4168,9 +4113,9 @@ function vPaiement(){
         ${f === 'an2' ? `<div class="prl"><span>Prix sans remise</span><s>${fcfa(FORMULES.an2.brut)}</s></div><div class="prl"><span>Remise</span><b class="prem">−15 %</b></div>` : ''}
         <div class="prl"><span>${mt.l}</span></div>
         <div class="prtot"><span>À payer aujourd'hui</span><b>${fcfa(mt.m)}</b></div>
-        <button class="btn pri big" style="width:100%;margin-top:14px" onclick="payer()">${md === 'virement' ? 'Recevoir la facture et activer' : md === 'cheque' ? 'Enregistrer le chèque et activer' : 'Payer ' + fcfa(mt.m)}</button>
+        <button class="btn pri big" style="width:100%;margin-top:14px" onclick="payer()">${md === 'virement' ? 'Recevoir la facture' : md === 'cheque' ? 'Enregistrer le chèque' : 'Payer ' + fcfa(mt.m)}</button>
         <button class="btn" style="width:100%;margin-top:8px;background:transparent;color:#fff;border-color:rgba(255,255,255,.35)" onclick="vFormule()">Changer de formule</button>
-        <div class="mute" style="font-size:11.5px;margin-top:10px;color:#cfe6e2">🔒 Paiement sécurisé · Démonstration : aucun montant n'est réellement débité.</div>
+        <div class="mute" style="font-size:11.5px;margin-top:10px;color:#cfe6e2">🔒 Paiement sécurisé</div>
       </div>
     </div>
     <div class="copy" style="border:0;background:transparent;color:#cfe6e2">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés</div>
@@ -4185,13 +4130,13 @@ function payer(){
   $('.paygrid').innerHTML = `<div class="paywait"><div class="spin"></div><b>${msg}</b><span>${fcfa(mt.m)}</span></div>`;
   setTimeout(() => {
     const ref = 'VIG-' + new Date().getFullYear() + '-' + String(1000 + Math.floor(Math.random() * 9000));
-    S.etab.paiement = {ref, mode:MODES_PAY[PAY.mode].nom, montant:mt.m, libelle:mt.l, date:new Date().toISOString(), statut:PAY.mode === 'virement' ? 'En attente du virement' : PAY.mode === 'cheque' ? 'En attente du chèque' : 'Payé', ...(PAY.mode === 'cheque' ? {cheque:{banque:PAY.banque, numero:PAY.cheque}} : {})};
+    S.etab.paiement = {ref, mode:MODES_PAY[PAY.mode].nom, montant:mt.m, libelle:mt.l, date:new Date().toISOString(), statut:PAY.mode === 'virement' ? 'En attente du virement' : PAY.mode === 'cheque' ? 'En attente du chèque' : 'Paiement reçu', validation:'en_attente', ...(PAY.mode === 'cheque' ? {cheque:{banque:PAY.banque, numero:PAY.cheque}} : {})};
     S.journal.unshift({t:S.etab.paiement.date, txt:`Paiement ${S.etab.paiement.statut.toLowerCase()} : ${fcfa(mt.m)} par ${S.etab.paiement.mode} (réf. ${ref})`}); save();
     const p = S.etab.paiement;
     $('.paygrid').innerHTML = `<div class="paywait ok"><div style="margin-bottom:6px">${logoVigie(120)}</div><div class="gok" style="width:64px;height:64px;font-size:34px">✓</div>
-      <b>${p.statut === 'Payé' ? 'Paiement confirmé' : (p.mode === 'Chèque' ? 'Chèque enregistré' : 'Facture envoyée')}</b><span>${fcfa(p.montant)} · ${esc(p.mode)}</span>
+      <b>${p.statut === 'Paiement reçu' ? 'Paiement enregistré' : (p.mode === 'Chèque' ? 'Chèque enregistré' : 'Facture envoyée')}</b><span>${fcfa(p.montant)} · ${esc(p.mode)}</span>
       <div class="recu"><div><span>Référence</span><b>${p.ref}</b></div><div><span>Date</span><b>${fr(p.date.slice(0, 10))}</b></div><div><span>Objet</span><b>${esc(p.libelle)}</b></div><div><span>Statut</span><b>${p.statut}</b></div></div>
-      <button class="btn pri big" onclick="entrerDG()">Entrer dans mon hôpital</button></div>`;
+      <div class="of-attente">Votre hôpital sera activé après validation par ERGI SYSTEMS NUMERIC. En attendant, seul l'administrateur peut se connecter.</div><button class="btn pri big" onclick="entrerDG()">Entrer dans mon hôpital</button></div>`;
   }, 2200);
 }
 function entrerDG(){
@@ -4285,7 +4230,7 @@ function vRegistre(){
         <td><a href="#" onclick="fiche('${x.p.id}');return false"><b>${esc(x.p.prenom + ' ' + x.p.nom)}</b></a><div class="mute" style="font-size:11px">${esc(x.p.matricule)}</div></td><td>${esc(svcNom(x.p.serviceId))}</td><td>${esc(x.motif)}</td>
         <td><span class="pill" style="--c:${coul[x.statut]}"><i></i>${x.statut}</span></td><td style="font-size:12px">${esc(x.declarePar)}${x.declareLe ? `<div class="mute">${hhmm(x.declareLe)}</div>` : ''}</td>
         <td style="font-size:12px">${esc(x.validePar)}${x.valideLe ? `<div class="mute">${fr(x.valideLe.slice(0, 10))} · ${hhmm(x.valideLe)}</div>` : ''}</td><td><b style="color:${x.paie === 'Payée' ? ST.ok.h : x.paie === 'Retenue sur salaire' ? '#b42318' : ST.retard.h}">${x.paie}</b></td></tr>`).join('')}</table></div>
-      <div class="mute" style="font-size:12px;margin-top:8px">Les jours passés du mois sont des données de démonstration ; les absences déclarées dans l'application s'ajoutent automatiquement. Le calcul du salaire reste fait par le logiciel de paie à partir de cet export.</div>
+      <div class="mute" style="font-size:12px;margin-top:8px">Les absences déclarées dans l'application s'ajoutent automatiquement. Le calcul du salaire reste fait par le logiciel de paie à partir de cet export.</div>
     </div>`;
 }
 function exportRegistre(){
@@ -4324,7 +4269,7 @@ function vRapports(){
         <button class="btn pri" onclick="exportRapport()">Exporter le rapport (CSV)</button></div>
       ${rows.length ? `<div style="overflow-x:auto"><table><tr><th></th><th>Nom</th><th>Service</th>${v.cols.map(c => `<th>${c}</th>`).join('')}</tr>
       ${rows.map(x => `<tr><td>${avatar(x.p, 'sm')}</td><td><a href="#" onclick="fiche('${x.p.id}');return false"><b>${esc(x.p.prenom + ' ' + x.p.nom)}</b></a><div class="mute" style="font-size:11px">${esc(x.p.matricule)}</div></td><td>${esc(svcNom(x.p.serviceId))}</td>${v.v(x).map(c => `<td>${String(c).startsWith('À conv') ? `<span class="pill" style="--c:${ST.alerte.h}"><i></i>${c}</span>` : String(c).startsWith('À surv') ? `<span class="pill" style="--c:${ST.retard.h}"><i></i>${c}</span>` : c}</td>`).join('')}</tr>`).join('')}</table></div>` : '<div class="empty">Rien à signaler pour ce rapport.</div>'}
-      <div class="mute" style="font-size:12px;margin-top:8px">Données du mois en cours (démonstration). Les absences sont signalées par les chefs de service et les majors.</div>
+      <div class="mute" style="font-size:12px;margin-top:8px">Données du mois en cours. Les absences sont signalées par les chefs de service et les majors.</div>
     </div>`;
 }
 function exportRapport(){
@@ -4372,7 +4317,7 @@ function aide(){
    ========================================================= */
 // Logo par défaut de l'établissement de démonstration (remplaçable dans Paramètres)
 const LOGO_DEFAUT = 'data:image/png;base64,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';
-S = load() || demo(); if(!S.absences) S.absences = []; if(!S.settings.logo) S.settings.logo = LOGO_DEFAUT; if(!S.histo) S.histo = genHisto(); save();
+S = load() || etatVide(); if(!S.absences) S.absences = []; if(!S.settings.logo) S.settings.logo = LOGO_DEFAUT; if(!S.histo) S.histo = {}; save();   // MODIFIE 0.9.5 : plus de démonstration
 // 0.9.4 : curseur d'heure simulée supprimé ; l'horloge suit l'heure de l'ordinateur (organisation.js)
 vLanding();
 // Écran d'ouverture : logo et nom de l'application
@@ -4540,7 +4485,7 @@ function enroler(pid){
   modal(`Étape 2 · Enregistrer le visage · ${esc(p.prenom + ' ' + p.nom)}`, `
     <div class="etapes7"><span class="on">1. Fiche</span><span class="on">2. Visage</span><span class="${p.badge ? 'on' : ''}">3. Badge</span></div>
     <div id="en_ok" class="consent"><b>Consentement de la personne</b>
-      <p>La caméra enregistre le visage pendant environ 5 secondes. VIGIE conserve <b>une photo</b> (affichée sur la fiche et le badge) et une <b>empreinte numérique chiffrée</b> du visage, utilisée uniquement pour le pointage du service. L'empreinte est effacée au plus tard le <b>${fr(finConservation(p))}</b>. La personne peut demander son effacement à tout moment et pointer avec le QR code de son badge.</p>
+      <p>La caméra enregistre le visage pendant environ 5 secondes. VIGIE conserve <b>une photo</b> (affichée sur la fiche et le badge) et un <b>modèle numérique chiffré</b> du visage, utilisée uniquement pour le pointage du service. L'empreinte est effacée au plus tard le <b>${fr(finConservation(p))}</b>. La personne peut demander son effacement à tout moment et pointer avec le QR code de son badge.</p>
       <label class="row" style="gap:8px;font-size:13px"><input type="checkbox" id="en_c"> ${esc(p.prenom)} ${esc(p.nom)} a lu ces informations et accepte.</label></div>
     <div class="cam" id="en_cam" style="display:none"><video id="en_v" playsinline muted></video><div class="ovale"></div><div class="camlbl" id="en_l">Démarrage de la caméra…</div><div class="prog"><i id="en_p"></i></div></div>
     <div id="en_res" style="display:none"></div>
@@ -4706,7 +4651,7 @@ function secours(raison){
 function validerSecours(){
   const p = S.personnel.find(x => x.id === $('#sc_p').value); if(!p) return toast('Choisissez la personne.');
   if(!['chef', 'major', 'drh'].includes(USER.role)) return toast('Seul le chef de service, le major ou la RH peut valider.');
-  enregistrerPassage(p, `Validation manuelle (${ROLES[USER.role].nom})`);
+  enregistrerPassage(p, `Pointé par ${USER.nom}`);
 }
 /* Bouton dans la borne existante */
 const _vBorne = vBorne; vBorne = function(){
@@ -4717,7 +4662,7 @@ const _vBorne = vBorne; vBorne = function(){
   const msg = $('#msg'), sub = $('#sub'), st = $('#steps');
   if(msg) msg.textContent = 'Présentez-vous devant la caméra'; if(sub) sub.textContent = 'Visage, puis QR code du badge si besoin';
   if(st){ ['1. Visage', '2. QR code', '3. Porte'].forEach((t, i) => { if(st.children[i]) st.children[i].textContent = t; }); st.insertAdjacentHTML('afterend', '<button class="btn" style="background:#fff;color:#0f766e;font-weight:700;padding:11px 22px" onclick="verifCamera()">Vérifier avec la caméra</button>'); }
-  const h = card.querySelector('h2'); if(h) h.textContent = 'Simuler un passage (démonstration)';
+  const h = card.querySelector('h2'); if(h) h.textContent = 'Pointage par le responsable';
   document.querySelectorAll('#blist .pick').forEach(el => { const m = /BORNE\.pid='([^']+)'/.exec(el.getAttribute('onclick') || ''); const p = m && S.personnel.find(x => x.id === m[1]); if(p && aModele(p)) el.querySelector('b')?.insertAdjacentHTML('afterend', ' <span class="bioic" title="Visage enregistré">◉</span>'); });
 };
 /* Section dans la fiche de la personne */
@@ -4766,7 +4711,7 @@ function emettreExpress(id){
 }
 
 /* ---------- Page « Comptes de l'équipe » (Paramètres, DG et RH) ---------- */
-function compteMod(){ if(!S.comptes || !S.comptes.length) S.comptes = COMPTES_DEMO.map(c => ({...c})); return S.comptes; }
+function compteMod(){ if(!S.comptes) S.comptes = []; return S.comptes; }   // MODIFIE 0.9.5 : plus de comptes de démonstration
 function persDeCompte(c){ if(c.pid) return S.personnel.find(p => p.id === c.pid); const d = decoupeNom(c.nom); return S.personnel.find(p => p.nom === d.nom && p.prenom === d.prenom); }
 function hier(){ return new Date(Date.now() - 864e5).toISOString().slice(0, 10); }
 function vEquipe(){
@@ -4859,7 +4804,7 @@ function majBadge(p){
 /* Mots de passe : jamais stockés en clair (SHA-256 salé) */
 function hacherMdp(mdp){ const b = new Uint8Array(16); crypto.getRandomValues(b); const sel = [...b].map(x => x.toString(16).padStart(2, '0')).join(''); return {sel, mdp:hexSha(sel + '|' + mdp)}; }
 function hexSha(t){ return [...sha256Bytes(new TextEncoder().encode(t))].map(b => b.toString(16).padStart(2, '0')).join(''); }
-function verifMdp(c, mdp){ mdp = String(mdp || ''); if(c.mdp) return hexSha(c.sel + '|' + mdp) === c.mdp; return mdp.trim().toLowerCase() === 'demo'; }
+function verifMdp(c, mdp){ mdp = String(mdp || ''); if(c.mdp) return hexSha(c.sel + '|' + mdp) === c.mdp; return false; }   // MODIFIE 0.9.5 (SÉCURITÉ) : « demo » supprimé
 function mdpProvisoire(){ const a = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789', b = new Uint8Array(8); crypto.getRandomValues(b); return [...b].map(x => a[x % a.length]).join(''); }
 /* Aperçu de l'icône selon la fonction choisie */
 majApercu = function(){
@@ -4913,12 +4858,6 @@ function retardsTous(){
   S.personnel.filter(p => p.serviceId && voit({id:p.serviceId})).forEach(p => {
     const rp = reels.filter(r => r.pid === p.id);
     rp.filter(r => r.date < auj).forEach(r => out.push({p, date:r.date, heure:r.heure, min:r.min}));
-    // jours passés du mois : données de démonstration (comme le registre des absences), complétées par les retards réellement enregistrés
-    const h = histo(p);
-    const nb = Math.min(h.ret, Math.max(0, jour - 1)), x = hash(p.id + 'rt'), jours = [], pris = new Set(rp.map(r => r.date));
-    for(let k = 0; jours.length < nb && k < 90; k++){ const d = 1 + (x + k * 7) % (jour - 1), ds = moisC + '-' + pad2(d); if(!jours.includes(ds) && !pris.has(ds)) jours.push(ds); }
-    const deb = toMin(equipeDe(p).debut);
-    jours.forEach((ds, i) => { const min = S.settings.tolerance + 5 + ((x >> (i + 1)) % 40); out.push({p, date:ds, heure:hm(deb + min), min}); });
     // aujourd'hui : calculé en direct d'après les pointages
     const st = statut(p); if(st.retard > 0 && st.entree !== null && st.entree !== undefined) out.push({p, date:auj, heure:hm(((st.entree % 1440) + 1440) % 1440), min:st.retard});
   });
@@ -4963,7 +4902,7 @@ function vRetards(){
       <h2 style="margin:18px 0 8px">Nombre de retards par employé</h2>
       ${synth.length ? `<div style="overflow-x:auto"><table><tr><th></th><th>Nom</th><th>Service</th><th>Retards</th><th>Retard cumulé</th><th>Dernier retard</th><th>Situation</th></tr>
       ${synth.map(r => { const [t, c] = niveauRetard(r.n); return `<tr><td>${avatar(r.p, 'sm')}</td><td><a href="#" onclick="fiche('${r.p.id}');return false"><b>${esc(r.p.prenom + ' ' + r.p.nom)}</b></a></td><td>${esc(svcNom(r.p.serviceId))}</td><td><b>${r.n}</b></td><td>${dur(r.cumul)}</td><td>${fr(r.dernier)}</td><td><span class="pill" style="--c:${c}"><i></i>${t}</span></td></tr>`; }).join('')}</table></div>` : '<div class="empty">Aucune personne en retard sur cette période.</div>'}
-      <div class="mute" style="font-size:12px;margin-top:8px">Les retards sont enregistrés automatiquement au pointage. Les jours passés du mois sont des données de démonstration ; ceux enregistrés dans l'application s'y ajoutent.</div>
+      <div class="mute" style="font-size:12px;margin-top:8px">Les retards sont enregistrés automatiquement au pointage.</div>
     </div>`;
 }
 function exportRetards(){
@@ -5269,7 +5208,7 @@ function exportRetards(){
     var id = S && S.etab && S.etab.nom ? normaliser(S.etab.nom) : '';
     if(id){ CLOUD.supprime = id; try{ localStorage.removeItem('vigie.photos.' + id); }catch(e){} }
     clearTimeout(CLOUD.timer); CLOUD.timer = null; CLOUD.attente = false;
-    S = demo(); initS(); save0();
+    S = etatVide(); initS(); save0();   // MODIFIE 0.9.5
   }
   VG.supprimerHopital = function(){
     if(!USER || USER.role !== 'admin') return toast("Seul l'administrateur peut supprimer l'hôpital.");
@@ -5600,7 +5539,7 @@ function exportRetards(){
       finally{ USER.role = r0; USER._real = v0; }
     };
   }
-  ['fiche','vSvcDetail','editer','enreg','vBadge','peutEnroler','validerSecours','badgeExpress'].forEach(function(n){
+  ['peutEnroler','validerSecours'].forEach(function(n){   // MODIFIE 0.9.5 (SÉCURITÉ) : fiche, vSvcDetail, editer, enreg, vBadge, badgeExpress retirés
     if(typeof window[n] === 'function') window[n] = elever(window[n]);
   });
 
@@ -6228,7 +6167,19 @@ function exportRetards(){
   }
   var nav0 = window.nav;
   window.nav = function(){ nav0(); badgeMsg(); };
-  function heureMsg(t){ var d = new Date(t), j = new Date(); return (d.toDateString() === j.toDateString() ? '' : d.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'}) + ' ') + d.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}); }
+  /* MODIFIE 0.9.5 : dates de la messagerie */
+  var JOURS_MSG = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];   // AJOUTE : noms des jours
+  function ecartJours(t){ var d = new Date(t), j = new Date(); d.setHours(0, 0, 0, 0); j.setHours(0, 0, 0, 0); return Math.round((j - d) / 864e5); }   // AJOUTE : jours entre la date et aujourd'hui
+  function heureSeule(t){ return new Date(t).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}); }   // AJOUTE : 14:52
+  function dateLongue(t){ var s = new Date(t).toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'}); return s.charAt(0).toUpperCase() + s.slice(1); }   // AJOUTE : Lundi 30 novembre 2026
+  function jourMsg(t){ var e = ecartJours(t); return e <= 0 ? "Aujourd'hui" : e === 1 ? 'Hier' : e < 7 ? JOURS_MSG[new Date(t).getDay()] : dateLongue(t); }   // AJOUTE : separateur de jour du fil
+  function heureMsg(t){ var e = ecartJours(t); return e <= 0 ? heureSeule(t) : e === 1 ? 'Hier' : e < 7 ? JOURS_MSG[new Date(t).getDay()] : new Date(t).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', year:'numeric'}); }   // MODIFIE : boite de reception
+  function detailMsg(m, cid, moi){   // AJOUTE : infobulle : date et heure completes ; pour l'expediteur, qui a lu et quand
+    var t = 'Envoyé le ' + dateLongue(m.t) + ' à ' + heureSeule(m.t);
+    if(!moi) return t;
+    var lu = (MSG.docs[cid] || {}).lu || {}, L = participants(cid).filter(function(x){ return x !== USER.login && lu[x] && lu[x] >= m.t; });
+    return t + (L.length ? ' · Lu par ' + L.map(function(x){ return nomDe(x) + ' (' + (ecartJours(lu[x]) <= 0 ? '' : jourMsg(lu[x]).toLowerCase() + ' ') + heureSeule(lu[x]) + ')'; }).join(', ') : ' · Pas encore lu');
+  }
   function etatLu(m, cid){
     var lu = (MSG.docs[cid] || {}).lu || {}, autres = participants(cid).filter(function(x){ return x !== USER.login; });
     var n = autres.filter(function(x){ return lu[x] && lu[x] >= m.t; }).length;
@@ -6309,10 +6260,12 @@ function exportRetards(){
     var autres = participants(cid).filter(function(l){ return l !== USER.login; });
     tete.innerHTML = '<b>' + esc(titreConv(cid)) + '</b><small>' + (cid === 'tous' ? 'Message à tous les comptes de l\'hôpital (' + actifs().length + ')' : esc(autres.map(function(l){ return nomDe(l) + (roleDe(l) ? ' (' + roleDe(l) + ')' : ''); }).join(', '))) + '</small>';
     var ms = messagesDe(cid), basAvant = fil.scrollHeight - fil.scrollTop - fil.clientHeight < 60;
+    var jPrec = '';   // AJOUTE 0.9.5 : jour du message precedent
     fil.innerHTML = ms.length ? ms.map(function(m){
       var moi = m.de === USER.login, n = niveau(m);
-      return '<div class="msgm ' + (moi ? 'moi' : '') + '" style="--c:' + NIV[n].c + '">' + '<div class="msgqui">' + (moi ? 'Vous' : esc(m.nom) + ' · ' + esc(ROLE_MSG[m.role] || '')) + puce(n) + '</div>' +
-        '<div class="msgtxt">' + esc(m.txt).replace(/\n/g, '<br>') + '</div><div class="msgt">' + heureMsg(m.t) + (moi ? ' · ' + etatLu(m, cid) : '') + '</div></div>';
+      var jour = new Date(m.t).toDateString(), sep = jour !== jPrec ? '<div class="msgjour"><span>' + esc(jourMsg(m.t)) + '</span></div>' : ''; jPrec = jour;   // AJOUTE 0.9.5
+      return sep + '<div class="msgm ' + (moi ? 'moi' : '') + '" title="' + esc(detailMsg(m, cid, moi)) + '" data-info="' + esc(detailMsg(m, cid, moi)) + '" style="--c:' + NIV[n].c + '">' + '<div class="msgqui">' + (moi ? 'Vous' : esc(m.nom) + ' · ' + esc(ROLE_MSG[m.role] || '')) + puce(n) + '</div>' +
+        '<div class="msgtxt">' + esc(m.txt).replace(/\n/g, '<br>') + '</div><div class="msgt">' + heureSeule(m.t) + (moi ? ' · ' + etatLu(m, cid) : '') + '</div></div>';   // MODIFIE 0.9.5 : heure d'envoi seule
     }).join('') : '<div class="mute" style="text-align:center;padding:30px 10px">Aucun message pour le moment.</div>';
     if(basAvant || fil.dataset.vu !== cid){ fil.scrollTop = fil.scrollHeight; fil.dataset.vu = cid; }
   }
@@ -6422,7 +6375,7 @@ function exportRetards(){
      Méthode : ajout par-dessus, le code d'origine n'est pas modifié.
      ========================================================= */
   var PP = window.PP = {};
-  var VERSION = '0.9.4';
+  var VERSION = '0.9.5';   // MODIFIE 0.9.5
   var FB_VER = '10.14.1';
   // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
   var FB_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;
@@ -6457,7 +6410,7 @@ function exportRetards(){
   function superviseur(){ return USER && ['dg', 'admin', 'major', 'chef'].indexOf(USER.role) > -1; }
 
   /* Tant qu'aucun établissement n'est créé dans ce navigateur, le parcours reste sur cet ordinateur (pas d'envoi en ligne) */
-  function estDemo(){ return !(S && S.etab && S.etab.nom); }
+  function estLocal(){ return !(S && S.etab && S.etab.nom); }   // MODIFIE 0.9.5 : estLocal -> estLocal (établissement pas encore créé)
   var descCompte0 = window.descCompte;
   window.descCompte = function(c){
     if(c && RPP[c.role]){
@@ -6501,7 +6454,7 @@ function exportRetards(){
     if(!S) return null;
     var c = S.parcours;
     if(!c){
-      var hk = estDemo() ? 'demo' : norm(S.etab.nom);
+      var hk = estLocal() ? 'local' : norm(S.etab.nom);   // MODIFIE 0.9.5 : 'demo' -> 'local'
       if(DEFAUT.k === hk && DEFAUT.c) c = DEFAUT.c;
       else c = (DEFAUT = {k:hk, c:{configure:false, combine:false,
         specs:['Médecine générale', 'Gynécologie', 'Pédiatrie', 'Cardiologie'],
@@ -6517,7 +6470,7 @@ function exportRetards(){
     Object.keys(SEUILS_DEF).forEach(function(k){ if(!c.seuils[k]) c.seuils[k] = SEUILS_DEF[k].slice(); });
     if(!c.cle){
       var adm = (S.comptes || []).find(function(x){ return x.role === 'admin' && x.sel; });
-      c.cle = adm ? adm.sel.slice(0, 10) : 'demo';
+      c.cle = adm ? adm.sel.slice(0, 10) : 'local';   // MODIFIE 0.9.5 : 'demo' -> 'local'
     }
     return c;
   }
@@ -6605,7 +6558,7 @@ function exportRetards(){
      ========================================================= */
   var ST = {ctx:'', pts:{}, cpt:{}, pending:{}, pret:false, prem:true, mode:'local', unsub:null, fb:null, histCache:{}, drag:null, saisie:'', vue:'salles', tout:false, histMode:'jour', histJour:'', histMois:'', hist:null, timer:null, lastSal:{}};
   PP.ST = ST;
-  function hopId(){ return estDemo() ? 'demo' : norm(S.etab.nom); }
+  function hopId(){ return estLocal() ? 'local' : norm(S.etab.nom); }   // MODIFIE 0.9.5 : 'demo' -> 'local'
   function ctxCle(){ return hopId() + '--' + cfg().cle; }
   function lsCle(){ return 'vigie.parcours.' + ctxCle(); }
   function liveId(){ return hopId() + '--parcours--' + cfg().cle; }
@@ -6614,7 +6567,7 @@ function exportRetards(){
 
   async function firebasePP(){
     if(ST.fb) return ST.fb;
-    if(estDemo()) throw new Error('demo');
+    if(estLocal()) throw new Error('local');   // MODIFIE 0.9.5
     var base = new URL('vendor/firebase/' + FB_VER + '/', location.href).href;
     var m = await Promise.race([Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js')]),
       new Promise(function(ok, ko){ setTimeout(function(){ ko(new Error('delai')); }, 15000); })]);
@@ -6636,11 +6589,11 @@ function exportRetards(){
     ST.ctx = cle; ST.prem = true; ST.recu = false; ST.lastSal = {}; ST.histCache = {}; ST.hist = null;
     var l = lsGet(lsCle()) || {};
     ST.pts = l.pts || {}; ST.cpt = l.cpt || {}; ST.pending = l.pending || {};
-    ST.mode = estDemo() ? 'local' : 'cloud';
+    ST.mode = estLocal() ? 'local' : 'cloud';
     nettoyer();
     ST.pret = true;
     noterSalles(true);
-    if(!estDemo()) abonner(cle);
+    if(!estLocal()) abonner(cle);
   }
   async function abonner(cle){
     try{
@@ -6665,7 +6618,7 @@ function exportRetards(){
   /* Écrit un patient (création, déplacement, correction) */
   function ecrire(p){
     p.maj = maintenant(); ST.pts[p.id] = p; ST.pending[p.id] = 1; sauverLocal();
-    if(estDemo()){ delete ST.pending[p.id]; sauverLocal(); diffuserLocal(); return; }
+    if(estLocal()){ delete ST.pending[p.id]; sauverLocal(); diffuserLocal(); return; }
     envoyer(p.id);
   }
   async function envoyer(id){
@@ -6679,13 +6632,13 @@ function exportRetards(){
   function envoyerAttente(){ Object.keys(ST.pending).forEach(function(id){ envoyer(id); }); }
   function effacer(id){
     delete ST.pts[id]; ST.pending[id] = 1; sauverLocal();
-    if(estDemo()){ delete ST.pending[id]; sauverLocal(); diffuserLocal(); return; }
+    if(estLocal()){ delete ST.pending[id]; sauverLocal(); diffuserLocal(); return; }
     envoyer(id);
   }
   /* Numéro du jour : un compteur partagé par tous les postes (transaction en ligne) */
   async function numeroter(p){
     var j = p.jour;
-    if(!estDemo()){
+    if(!estLocal()){
       try{
         var fb = await firebasePP(), ref = refDoc(liveId());
         var n = await Promise.race([fb.fs.runTransaction(fb.db, async function(tx){
@@ -6710,7 +6663,7 @@ function exportRetards(){
   window.addEventListener('storage', function(e){
     if(!ST.pret || !e.key) return;
     if(e.key === 'vigie.parcours.signal' || e.key === lsCle()){
-      if(!estDemo()) return;
+      if(!estLocal()) return;
       var l = lsGet(lsCle()) || {}; ST.pts = l.pts || {}; ST.cpt = l.cpt || {};
       arrivees(); redessiner();
     }
@@ -6732,7 +6685,7 @@ function exportRetards(){
     var jours = Object.keys(loc).sort(); while(jours.length > 62){ delete loc[jours.shift()]; }
     lsSet(histLocalCle(), loc);
     delete ST.histCache[p.jour];
-    if(estDemo()) return;
+    if(estLocal()) return;
     firebasePP().then(function(fb){ var o = {hopital:hopId(), jour:p.jour, recs:{}}; o.recs[p.id] = r; return fb.fs.setDoc(refDoc(histId(p.jour)), o, {merge:true}); }).catch(function(){});
   }
   /* Le nom s'efface 24 h après la sortie ; le numéro et les temps restent dans l'historique */
@@ -6997,7 +6950,7 @@ function exportRetards(){
       '<span><i class="sq" style="--c:#f0a24a"></i>Attente longue (seuil orange)</span><span><i class="sq" style="--c:#d63b3b"></i>Attente trop longue (seuil rouge)</span><span><i style="--c:#1f9d55"></i>Pris en charge</span></div>';
   }
   function etatLigne(){
-    if(estDemo()) return '<span class="mute" style="font-size:12px">Les patients sont enregistrés sur cet ordinateur.</span>';
+    if(estLocal()) return '<span class="mute" style="font-size:12px">Les patients sont enregistrés sur cet ordinateur.</span>';
     return '<span class="mute" style="font-size:12px" id="pp_etat">' + (ST.mode === 'cloud' ? 'En direct avec tous les postes de l\'hôpital.' : 'Hors ligne : les changements partiront dès que la connexion revient.') + '</span>';
   }
   function majEtat(){ var e = document.getElementById('pp_etat'); if(e) e.outerHTML = etatLigne(); }
@@ -7086,7 +7039,7 @@ function exportRetards(){
   }
   function vSalles(c){
     var mes = mesSalles();
-    if(!cfg().configure && gestion() && !estDemo()){
+    if(!cfg().configure && gestion() && !estLocal()){
       c.insertAdjacentHTML('beforeend', '<div class="pp-warn"><b>Mettez en place le parcours de votre établissement.</b> Indiquez les services présents (accueil et admission séparés ou combinés, consultations, laboratoire, imagerie, lits), puis créez les comptes des postes. <button class="btn sm pri" style="margin-left:8px" onclick="PP.vue(\'org\')">Organiser le parcours</button></div>');
     }
     c.insertAdjacentHTML('beforeend', '<div class="pp-bar" id="pp_barre"></div><div id="pp_kpi"></div>' + legende() + '<div id="pp_plateau"></div>');
@@ -7125,7 +7078,7 @@ function exportRetards(){
   setInterval(function(){
     if(!USER) return;
     if(!aLaPage()) return;
-    try{ preparer(); nettoyer(); if(Object.keys(ST.pending).length && !estDemo()) envoyerAttente(); }catch(e){}
+    try{ preparer(); nettoyer(); if(Object.keys(ST.pending).length && !estLocal()) envoyerAttente(); }catch(e){}
     if(VIEW !== 'parc' || ST.drag) return;
     var t = maintenant();
     document.querySelectorAll('.pp-tok [data-tot]').forEach(function(e){ var tok = e.closest('.pp-tok'), p = ST.pts[tok.dataset.pid]; if(p && !p.fin) e.textContent = duree(t - p.cree); });
@@ -7292,7 +7245,7 @@ function exportRetards(){
     if(ST.histCache[j]) return ST.histCache[j];
     var out = {}, loc = (lsGet(histLocalCle()) || {})[j] || {};
     Object.assign(out, loc);
-    if(!estDemo()){
+    if(!estLocal()){
       try{ var fb = await firebasePP(), s = await fb.fs.getDoc(refDoc(histId(j))); if(s.exists()) Object.assign(out, (s.data() || {}).recs || {}); }catch(e){}
     }
     /* patients du jour encore dans l'hôpital ou sortis depuis moins de 24 h */
@@ -7681,7 +7634,7 @@ function exportRetards(){
     return r;
   };
   /* Outils partagés avec le module Paie et congés */
-  PP.fb = firebasePP; PP.hop = hopId; PP.cle = function(){ return cfg().cle; }; PP.local = estDemo;
+  PP.fb = firebasePP; PP.hop = hopId; PP.cle = function(){ return cfg().cle; }; PP.local = estLocal;
   /* Version affichée */
   try{ var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION; }catch(e){}
   /* Session rouverte après actualisation sur la page Parcours patient (ou pour un poste du parcours) */
@@ -7817,7 +7770,8 @@ function exportRetards(){
     var p = pers(sortie.pid), eq = p && typeof equipeDe === 'function' ? equipeDe(p) : null, normal = eq ? eq.duree * 60 : 480;
     var m = jourDe(e.ts).slice(0, 7), H = heures(); H[m] = H[m] || {};
     var h = H[m][sortie.pid] = H[m][sortie.pid] || {trav:0, hs:0, postes:0};
-    h.trav += min; h.hs += Math.max(0, min - normal); h.postes++;
+    var delai = S.settings && S.settings.delaiSup !== undefined ? +S.settings.delaiSup : 30;   // AJOUTE 0.9.5 : délai avant heures sup (Paramètres)
+    h.trav += min; h.hs += (min - normal >= delai ? min - normal : 0); h.postes++;   // MODIFIE 0.9.5 : heures sup comptées depuis la fin des heures, une fois le délai passé (avant : dès la fin des heures)
     var mois = Object.keys(H).sort(); while(mois.length > 14) delete H[mois.shift()];
   }
   var saveRH0 = window.save;
@@ -8397,7 +8351,8 @@ function exportRetards(){
    - 0.9.2 : accès à la base par jeton du service d'authentification ERGI
    - Mots de passe : PBKDF2-HMAC-SHA256 (310 000 tours, sel de 16 octets),
      conversion automatique des anciens hachages à la connexion réussie.
-   - « demo » n'ouvre plus aucun compte dans un véritable établissement.
+   - « demo » n'ouvre plus aucun compte (MODIFIE 0.9.5 : supprimé partout, plus de démonstration).
+   - 0.9.5 : hôpital en attente de validation ERGI : seul l'administrateur entre (SÉCURITÉ).
    - Mots de passe provisoires de 12 caractères ; 12 caractères minimum à l'inscription.
    - Blocage progressif après 5 échecs de connexion.
    - Logo : PNG / JPEG / WebP seulement, contenu vérifié, 2 Mo maximum, image recréée.
@@ -8471,7 +8426,8 @@ function exportRetards(){
   /* ---------- blocage progressif des essais (5 échecs, puis 30 s, 1 min, 2 min… jusqu'à 15 min) ---------- */
   function lireEchecs(){ try{ return JSON.parse(localStorage.getItem(CLE_ECHECS) || '{}') || {}; }catch(e){ return {}; } }
   function ecrireEchecs(o){ try{ localStorage.setItem(CLE_ECHECS, JSON.stringify(o)); }catch(e){} }
-  function cleEchec(login){ var h = 'demo'; try{ if(reel()) h = String(S.etab.nom).toLowerCase(); }catch(e){} return h + '|' + String(login || '').toLowerCase(); }
+  function cleEchec(login){ var h = 'local';   // MODIFIE 0.9.5 : 'demo' -> 'local'
+  try{ if(reel()) h = String(S.etab.nom).toLowerCase(); }catch(e){} return h + '|' + String(login || '').toLowerCase(); }
   function attenteTexte(ms){ var s = Math.ceil(ms / 1000); return s < 60 ? s + ' secondes' : Math.ceil(s / 60) + ' minute(s)'; }
   function direPlusTard(t){ setTimeout(function(){ var e = document.getElementById('lg_err') || document.getElementById('sh_err'); if(e) e.textContent = t; }, 0); }
   function bloque(login){ var r = lireEchecs()[cleEchec(login)]; return r && r.jusqu > Date.now() ? r.jusqu - Date.now() : 0; }
@@ -8491,7 +8447,7 @@ function exportRetards(){
   var verifAncien = window.verifMdp;
   function verifier(c, mdp){
     if(c.kdf === 'p2') return egal(P2(mdp, c.sel || '', c.it || ITER), c.mdp);
-    if(!c.mdp) return !reel() && verifAncien(c, mdp);          // « demo » : démonstration seulement
+    if(!c.mdp) return false;                                    // MODIFIE 0.9.5 (SÉCURITÉ) : un compte sans mot de passe ne se connecte jamais (SUPPRIME : « demo »)
     var ok = verifAncien(c, mdp);
     if(ok){                                                     // conversion vers PBKDF2
       var n = window.hacherMdp(mdp);
@@ -8686,7 +8642,10 @@ function exportRetards(){
     if(e.statut === 'suspendu'){
       bandeau('ergi_bloc', '<div><div style="font-size:26px;font-weight:800;margin-bottom:10px">Accès suspendu</div><div>L\'accès de votre établissement à VIGIE est suspendu' + (e.motif ? ' : ' + esc(e.motif) : '.') + '</div><div style="margin-top:14px;color:#bfe3f0">Contactez ERGI SYSTEMS NUMERIC : +241 062 49 77 16 · service-client@ergisystems.com</div></div>', true);
     } else bandeau('ergi_bloc');
-    if(e.statut === 'en_attente') bandeau('ergi_info', 'Votre établissement est en attente de validation par ERGI SYSTEMS NUMERIC.');
+    // MODIFIE 0.9.5 (SÉCURITÉ) : en attente de validation : seul l'administrateur entre (bandeau) ; les autres comptes sont bloqués
+    var admin = typeof USER !== 'undefined' && USER && USER.role === 'admin';   // AJOUTE : compte connecté = administrateur ?
+    if(e.statut === 'en_attente' && typeof USER !== 'undefined' && USER && !admin) bandeau('ergi_bloc', '<div><div style="font-size:26px;font-weight:800;margin-bottom:10px">Hôpital en attente de validation</div><div>Votre hôpital sera activé après validation par ERGI SYSTEMS NUMERIC. En attendant, seul l\'administrateur peut se connecter.</div><div style="margin-top:14px"><button onclick="deconnexion()" style="padding:8px 16px;border-radius:8px;border:0;cursor:pointer">Se déconnecter</button></div></div>', true);   // AJOUTE : autres comptes bloqués
+    if(e.statut === 'en_attente') bandeau('ergi_info', 'Votre hôpital sera activé après validation par ERGI SYSTEMS NUMERIC. En attendant, seul l\'administrateur peut se connecter.');   // MODIFIE : bandeau de l'administrateur
     else if(e.statut === 'actif' && fin && fin < auj) bandeau('ergi_info', 'Votre abonnement VIGIE est arrivé à échéance le ' + esc(fin) + '. Contactez ERGI SYSTEMS NUMERIC pour le renouveler.');
     else bandeau('ergi_info');
     var F = faits(), nouveaux = (e.commandes || []).filter(function(c){ return c && c.id && F.indexOf(c.id) < 0; });
@@ -8711,7 +8670,7 @@ function exportRetards(){
     try{
       var id = idHop(); if(!id || ERGI.envoyees >= 20) return;
       msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg] || /permission-denied|insufficient permissions/i.test(msg)) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
-      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.4', nav:String(navigator.userAgent).slice(0, 160)};
+      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.5', nav:String(navigator.userAgent).slice(0, 160)};
       PP.fb().then(function(f){ return f.fs.setDoc(f.fs.doc(f.db, 'ergi_erreurs', id + '--' + Date.now() + '--' + Math.random().toString(36).slice(2, 8)), o); }).catch(function(){});
     }catch(e){}
   }
@@ -8781,7 +8740,7 @@ function exportRetards(){
   }
   /* à la connexion : mot de passe vérifié par le serveur ERGI */
   async function connecter(hop, login, mdp){
-    if(!hop || hop === 'demo') return {};
+    if(!hop) return {};   // MODIFIE 0.9.5 : plus d'hôpital « demo »
     A.dernier = {hop:hop, login:String(login || '').toLowerCase(), mdp:String(mdp || '')};
     var r;
     try{ r = await appel('/connexion', {hop:hop, login:A.dernier.login, mdp:A.dernier.mdp}); }
@@ -8789,6 +8748,7 @@ function exportRetards(){
     if(r.status === 200 && r.jeton){ try{ await ouvrir(r.jeton); }catch(e){} return {}; }
     if(r.status === 401 || r.status === 429) return {stop:true, message:r.erreur || 'Identifiant ou mot de passe incorrect.'};
     if(r.status === 403 && r.suspendu){ appliquerErgi({statut:'suspendu', motif:r.motif || ''}); return {stop:true, message:r.erreur}; }
+    if(r.status === 403 && r.attente) return {stop:true, message:r.erreur};   // AJOUTE 0.9.5 (SÉCURITÉ) : hôpital en attente : seul l'administrateur entre
     return {};                                              // hôpital pas encore en ligne, ou erreur du service
   }
   /* avant chaque échange avec la base : jeton valable pour l'hôpital ouvert */
@@ -8827,7 +8787,9 @@ function exportRetards(){
   };
   var deco0 = window.deconnexion;
   if(typeof deco0 === 'function') window.deconnexion = function(){ A.dernier = null; A.creation = null; return deco0.apply(this, arguments); };
-  window.VIGIE_auth = {connecter:connecter, pret:pret, etat:function(){ return {hop:A.hopJeton, url:AUTH_URL, creation:!!A.creation, essai:A.essai, hopCourant:hopCourant(), err:A.errCreation}; }};
+  /* AJOUTE 0.9.5 (SÉCURITÉ) : après un changement de mot de passe, le service en ligne utilise le nouveau (gardé en mémoire seulement) */
+  function nouveauMdp(login, mdp){ if(A.dernier && A.dernier.login === String(login).toLowerCase()) A.dernier.mdp = String(mdp); if(A.creation && A.creation.login === login) A.creation.mdp = String(mdp); }   // AJOUTE
+  window.VIGIE_auth = {connecter:connecter, pret:pret, nouveauMdp:nouveauMdp, etat:function(){ return {hop:A.hopJeton, url:AUTH_URL, creation:!!A.creation, essai:A.essai, hopCourant:hopCourant(), err:A.errCreation}; }};
 })();
 
 </script>
@@ -8967,7 +8929,7 @@ function exportRetards(){
         patient complet » pour créer aussi les comptes du parcours patient.
      Méthode : ajout par-dessus (chargé en dernier), le code d'origine n'est pas modifié.
      ========================================================= */
-  var VERSION = '0.9.4';
+  var VERSION = '0.9.5';   // MODIFIE 0.9.5
 
   /* ---------------------------------------------------------------- utilitaires */
   function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
@@ -9330,6 +9292,462 @@ function exportRetards(){
 
   try{ var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION; }catch(e){}
 })();
+
+</script>
+<script>
+/* =========================================================
+   VIGIE 0.9.5 – VERSION OFFICIELLE (module ajouté, ERGI SYSTEMS NUMERIC)
+   Chargé en dernier. Chaque ligne est commentée ; les parties de sécurité
+   sont marquées « SÉCURITÉ » (affichées en rouge dans docs/code-vigie.html).
+   1. Hôpital en attente de validation ERGI : seul l'administrateur entre
+   2. Mots de passe : changement obligatoire, « Mot de passe oublié ? »,
+      « Changer mon mot de passe », mot de passe provisoire
+   3. Droits par rôle : menus, refus d'accès, pages en consultation seule
+   4. Plus de démonstration (ancien hôpital de démonstration effacé)
+   6. Borne : pointage par le responsable, borne multi-services,
+      RH limitée aux services administratifs, DG dispensé de pointage
+   7. Départs : date de sortie, désactivation avec motif, suppression limitée
+   8. Messagerie : appui long = date et heure complètes
+   ========================================================= */
+(function(){   // AJOUTE : module isolé (aucune variable globale sauf window.OF)
+  'use strict';   // AJOUTE : mode strict
+  var VERSION = '0.9.5';   // AJOUTE : numéro de version affiché
+  var OF = window.OF = {};   // AJOUTE : fonctions appelées depuis les boutons
+  function journal(txt){ S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:txt}); }   // AJOUTE : ajout au journal (jamais de mot de passe)
+  function compteDe(login){ return (S.comptes || []).find(function(c){ return c.login === login; }); }   // AJOUTE : compte par identifiant
+  function role(){ return USER ? USER.role : ''; }   // AJOUTE : rôle du compte connecté
+  function auj(){ return today(); }   // AJOUTE : date du jour (AAAA-MM-JJ)
+
+  /* ---------- styles du module ---------- */
+  var css = document.createElement('style');   // AJOUTE : feuille de style du module
+  css.textContent =   // AJOUTE : règles d'affichage
+    '.of-ls{background:#eef3f8;border:1px solid #c9d6e3;color:#1f3b57;border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:13px;font-weight:600}' +   // AJOUTE : bandeau « Consultation seule »
+    '.of-ro{opacity:.55;cursor:not-allowed}' +   // AJOUTE : champ grisé
+    '.of-attente{background:#fff1d0;color:#6b4500;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px;max-width:420px}' +   // AJOUTE : message « en attente de validation »
+    '#of_mdp{position:fixed;inset:0;z-index:99990;background:rgba(7,26,61,.92);display:flex;align-items:center;justify-content:center;padding:16px}' +   // AJOUTE : écran de changement obligatoire
+    '#of_mdp .box{background:#fff;color:#14212e;border-radius:14px;max-width:420px;width:100%;padding:22px;font:14px/1.5 system-ui,sans-serif}' +   // AJOUTE : boîte du formulaire
+    '#of_mdp label{display:block;margin:10px 0 4px;font-weight:600}#of_mdp input{width:100%;box-sizing:border-box;padding:9px;border:1px solid #c9d2db;border-radius:8px}' +   // AJOUTE : champs
+    '.msgjour{text-align:center;margin:12px 0 6px}.msgjour span{background:#e9eef3;color:#4a5a6a;border-radius:20px;padding:2px 12px;font-size:12px}' +   // AJOUTE : séparateur de jour de la messagerie
+    '.of-sorti{color:#8a5a00;font-size:12px;margin-left:4px}';   // AJOUTE : mention « (sorti le …) »
+  document.head.appendChild(css);   // AJOUTE : application des styles
+
+  /* =========================================================
+     4. PLUS DE DÉMONSTRATION
+     ========================================================= */
+  try{   // AJOUTE : un navigateur qui contenait l'hôpital de démonstration repart d'un établissement vide
+    var ancienDemo = !(S && S.etab && S.etab.nom) && ((S.personnel || []).length || /démonstration/.test((S.settings || {}).hopital || ''));   // AJOUTE : données fictives sans établissement réel
+    if(ancienDemo){ S = etatVide(); if(!S.settings.logo) S.settings.logo = LOGO_DEFAUT; save(); }   // AJOUTE : effacement des données fictives
+  }catch(e){}   // AJOUTE : sans effet en cas d'erreur
+  try{ if(S && S.settings && S.settings.delaiSup === undefined) S.settings.delaiSup = 30; }catch(e){}   // AJOUTE : délai avant heures sup par défaut (30 min)
+
+  /* =========================================================
+     2. MOTS DE PASSE (SÉCURITÉ : DÉBUT)
+     ========================================================= */
+  var PROV = [];   // SÉCURITÉ : mots de passe provisoires générés, gardés en mémoire jusqu'à leur hachage seulement
+  var mdpProv0 = window.mdpProvisoire;   // SÉCURITÉ : générateur d'origine (12 caractères, secu.js)
+  window.mdpProvisoire = function(){ var m = mdpProv0(); PROV.push(m); if(PROV.length > 50) PROV.shift(); return m; };   // SÉCURITÉ : on retient qu'il est provisoire
+  var hacher0 = window.hacherMdp;   // SÉCURITÉ : hachage PBKDF2 d'origine (secu.js)
+  window.hacherMdp = function(m){   // SÉCURITÉ : hachage + marque « provisoire » si le mot de passe vient du générateur
+    var r = hacher0(m), i = PROV.indexOf(String(m));   // SÉCURITÉ : hachage, puis recherche dans les provisoires
+    if(i > -1){ PROV.splice(i, 1); r.provisoire = true; }   // SÉCURITÉ : provisoire : à changer à la prochaine connexion ; oublié aussitôt
+    else r.provisoire = false;   // SÉCURITÉ : mot de passe choisi par la personne elle-même
+    return r;   // SÉCURITÉ : {sel, mdp (haché), kdf, it, provisoire}
+  };
+  function controler(n1, n2, ancien){   // SÉCURITÉ : règles du nouveau mot de passe
+    if(n1 !== n2) return 'Les deux mots de passe ne sont pas identiques.';   // SÉCURITÉ : saisi deux fois
+    var pb = window.VIGIE_mdpFaible ? VIGIE_mdpFaible(n1) : (n1.length < 12 ? 'Choisissez un mot de passe de 12 caractères au moins.' : '');   // SÉCURITÉ : 12 caractères, lettres et chiffres
+    if(pb) return pb;   // SÉCURITÉ : mot de passe refusé
+    if(ancien && n1 === ancien) return "Choisissez un mot de passe différent de l'ancien.";   // SÉCURITÉ : pas le même
+    return '';   // SÉCURITÉ : accepté
+  }
+  function enregistrerMdp(c, n1){   // SÉCURITÉ : remplace le mot de passe (haché) du compte
+    var h = hacher0(n1);   // SÉCURITÉ : hachage PBKDF2 avec un nouveau sel
+    ['sel', 'mdp', 'kdf', 'it'].forEach(function(k){ c[k] = h[k]; });   // SÉCURITÉ : seul le hachage est enregistré
+    delete c.provisoire; c.mdpChangeLe = new Date().toISOString();   // SÉCURITÉ : plus provisoire ; date du changement
+    if(USER && USER.login === c.login){ delete USER.provisoire; }   // SÉCURITÉ : session à jour
+    journal('Mot de passe changé : ' + c.nom);   // SÉCURITÉ : journal sans le mot de passe
+    save();   // AJOUTE : enregistrement (puis synchronisation en ligne)
+    try{ if(window.VIGIE_auth && VIGIE_auth.nouveauMdp) VIGIE_auth.nouveauMdp(c.login, n1); }catch(e){}   // SÉCURITÉ : le service en ligne utilisera le nouveau mot de passe
+  }
+  function ecranMdp(oblige){   // SÉCURITÉ : formulaire de changement (obligatoire ou volontaire)
+    var c = USER && compteDe(USER.login); if(!c) return;   // SÉCURITÉ : compte connecté
+    var b = document.getElementById('of_mdp'); if(b) b.remove();   // AJOUTE : un seul formulaire à la fois
+    b = document.createElement('div'); b.id = 'of_mdp';   // AJOUTE : écran par-dessus l'application
+    b.innerHTML = '<div class="box"><h2 style="margin:0 0 6px">' + (oblige ? 'Choisissez votre mot de passe' : 'Changer mon mot de passe') + '</h2>' +   // AJOUTE : titre
+      '<p style="margin:0;color:#4a5a6a;font-size:13px">' + (oblige ? 'Vous vous êtes connecté avec un mot de passe provisoire. Choisissez maintenant votre mot de passe personnel : personne d\'autre ne le connaîtra, pas même l\'administrateur.' : 'Saisissez votre mot de passe actuel, puis deux fois le nouveau.') + '</p>' +   // AJOUTE : explication
+      (oblige ? '' : '<label>Mot de passe actuel</label><input id="of_m0" type="password" autocomplete="current-password">') +   // SÉCURITÉ : mot de passe actuel demandé pour un changement volontaire
+      '<label>Nouveau mot de passe</label><input id="of_m1" type="password" autocomplete="new-password">' +   // AJOUTE : nouveau mot de passe
+      '<label>Nouveau mot de passe (encore une fois)</label><input id="of_m2" type="password" autocomplete="new-password">' +   // AJOUTE : confirmation
+      '<div style="font-size:12px;color:#4a5a6a;margin-top:6px">12 caractères au moins, avec des lettres et des chiffres.</div>' +   // AJOUTE : règle affichée
+      '<div id="of_merr" style="color:#b42318;font-size:12px;min-height:18px;margin-top:6px"></div>' +   // AJOUTE : message d'erreur
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">' + (oblige ? '<button class="btn" onclick="deconnexion()">Se déconnecter</button>' : '<button class="btn" onclick="document.getElementById(\'of_mdp\').remove()">Annuler</button>') +   // AJOUTE : sortie possible (déconnexion si obligatoire)
+      '<button class="btn pri" onclick="OF.validerMdp(' + (oblige ? 'true' : 'false') + ')">Enregistrer</button></div></div>';   // AJOUTE : validation
+    document.body.appendChild(b);   // AJOUTE : affichage
+    setTimeout(function(){ var f = document.getElementById(oblige ? 'of_m1' : 'of_m0'); if(f) f.focus(); }, 50);   // AJOUTE : curseur dans le premier champ
+  }
+  OF.validerMdp = function(oblige){   // SÉCURITÉ : vérification et enregistrement du nouveau mot de passe
+    var c = USER && compteDe(USER.login), err = document.getElementById('of_merr'); if(!c) return;   // SÉCURITÉ : compte connecté
+    var v = function(k){ var e = document.getElementById(k); return e ? e.value : ''; };   // AJOUTE : lecture d'un champ
+    var m0 = v('of_m0'), m1 = v('of_m1'), m2 = v('of_m2');   // SÉCURITÉ : saisies (jamais enregistrées en clair)
+    if(!oblige && !verifMdp(c, m0)){ err.textContent = 'Mot de passe actuel incorrect.'; return; }   // SÉCURITÉ : vérification (avec blocage après 5 échecs)
+    var pb = controler(m1, m2, oblige ? '' : m0); if(pb){ err.textContent = pb; return; }   // SÉCURITÉ : règles du mot de passe
+    if(oblige && verifMdp(c, m1)){ err.textContent = 'Choisissez un mot de passe différent du mot de passe provisoire.'; return; }   // SÉCURITÉ : pas le provisoire
+    enregistrerMdp(c, m1);   // SÉCURITÉ : enregistrement haché
+    var b = document.getElementById('of_mdp'); if(b) b.remove();   // AJOUTE : fermeture
+    toast('Votre mot de passe est enregistré.');   // AJOUTE : confirmation
+  };
+  OF.changerMdp = function(){ ecranMdp(false); };   // AJOUTE : bouton « Changer mon mot de passe » (tous les comptes)
+  function verifierProvisoire(){   // SÉCURITÉ : un compte au mot de passe provisoire doit le changer avant tout
+    if(!USER) return;   // AJOUTE : personne de connecté
+    var c = compteDe(USER.login);   // SÉCURITÉ : compte enregistré
+    if(c && c.provisoire && !document.getElementById('of_mdp')) ecranMdp(true);   // SÉCURITÉ : écran obligatoire
+  }
+  OF.oublie = function(){   // AJOUTE : lien « Mot de passe oublié ? » de l'écran de connexion
+    modal('Mot de passe oublié', '<p>Adressez-vous à l\'administrateur VIGIE de votre établissement : il vous remettra un nouveau mot de passe provisoire.</p>' +   // AJOUTE : message demandé
+      '<p class="mute" style="font-size:13px">Vous êtes l\'administrateur VIGIE ? Contactez le service client ERGI SYSTEMS NUMERIC : +241 062 49 77 16 · service-client@ergisystems.com. Il vous remettra un mot de passe provisoire, à changer à la connexion.</p>',   // AJOUTE : contact du service client
+      '<button class="btn pri" onclick="closeM()">Compris</button>');   // AJOUTE : fermeture
+  };
+  /* (SÉCURITÉ : FIN) */
+
+  /* ---------- écran de connexion : lien « Mot de passe oublié ? » ---------- */
+  var vLogin0 = window.vLogin;   // AJOUTE : écran de connexion d'origine
+  window.vLogin = function(){   // AJOUTE : + lien « Mot de passe oublié ? »
+    vLogin0.apply(this, arguments);   // AJOUTE : écran d'origine (hôpital, identifiant, mot de passe, Se connecter)
+    try{ var b = document.querySelector('.login form .btn.pri'); if(b && !document.getElementById('of_oubli')) b.insertAdjacentHTML('afterend', '<div style="margin-top:8px;font-size:12px;text-align:right"><a href="#" id="of_oubli" onclick="OF.oublie();return false">Mot de passe oublié ?</a></div>'); }catch(e){}   // AJOUTE : lien sous le bouton
+  };
+
+  /* =========================================================
+     1. HÔPITAL EN ATTENTE DE VALIDATION
+     ========================================================= */
+  var connexion0 = window.connexion;   // AJOUTE : connexion d'origine
+  window.connexion = function(){   // AJOUTE : après la connexion : état ERGI relu tout de suite
+    var r = connexion0.apply(this, arguments);   // AJOUTE : connexion normale
+    setTimeout(function(){ try{ if(USER && window.VIGIE_ergi) VIGIE_ergi.lire(); }catch(e){} }, 1500);   // SÉCURITÉ : en attente : seul l'administrateur reste
+    return r;   // AJOUTE : résultat d'origine
+  };
+  var entrerDG0 = window.entrerDG;   // AJOUTE : entrée après le paiement
+  window.entrerDG = function(){   // AJOUTE : c'est l'administrateur (créateur de l'hôpital) qui entre
+    var a = (S.comptes || []).find(function(c){ return c.role === 'admin'; });   // AJOUTE : compte administrateur
+    if(a && S.comptes[0] !== a){ S.comptes.splice(S.comptes.indexOf(a), 1); S.comptes.unshift(a); }   // AJOUTE : l'administrateur en premier
+    return entrerDG0.apply(this, arguments);   // AJOUTE : entrée d'origine
+  };
+
+  /* =========================================================
+     3. DROITS PAR RÔLE (SÉCURITÉ : DÉBUT)
+     ========================================================= */
+  ROLES.admin.menu = ['dash', 'msg', 'parc', 'pers', 'svc', 'badge', 'borne', 'param', 'adm'];   // SÉCURITÉ : administrateur : pas de Rapports, Paie, Congés
+  ROLES.dg.menu = ['dash', 'msg', 'parc', 'rap', 'paie', 'conges', 'svc', 'pers', 'badge', 'borne', 'param'];   // SÉCURITÉ : directeur : tout en lecture, pas d'Administration
+  ROLES.drh.menu = ['dash', 'msg', 'pers', 'svc', 'badge', 'paie', 'conges', 'borne', 'rap'];   // SÉCURITÉ : RH : pas de Paramètres, Parcours, Administration
+  ROLES.drh.nom = 'Ressources humaines';   // AJOUTE : nom affiché inchangé
+  var LECTURE = {   // SÉCURITÉ : pages en consultation seule, par rôle
+    admin:{pers:1, svc:1, svcd:1, badge:1},   // SÉCURITÉ : administrateur : personnel et services en lecture, badges à imprimer
+    dg:{parc:1, rap:1, paie:1, conges:1, svc:1, svcd:1, pers:1, badge:1, param:1, plan:1},   // SÉCURITÉ : directeur : tout en lecture
+    drh:{rap:1}   // SÉCURITÉ : RH : rapports en lecture et export
+  };
+  function lectureSeule(v){ return !!(USER && LECTURE[USER.role] && LECTURE[USER.role][v === undefined ? VIEW : v]); }   // SÉCURITÉ : la page est-elle en consultation seule ?
+  OF.lectureSeule = lectureSeule;   // AJOUTE : utilisé par les tests
+  var autorisee0 = window.vueAutorisee;   // SÉCURITÉ : règle d'origine (une page absente du menu est refusée)
+  window.vueAutorisee = function(v){   // SÉCURITÉ : + Administration et comptes de l'équipe réservés à l'administrateur
+    if(!USER) return true;   // AJOUTE : avant la connexion
+    if(!ROLES[USER.role]) return false;   // SÉCURITÉ : rôle inconnu : aucune page
+    if((v === 'adm' || v === 'equipe') && USER.role !== 'admin') return false;   // SÉCURITÉ : administrateur seulement
+    if(v === 'msg') return true;   // AJOUTE : messagerie pour tous les comptes
+    return autorisee0(v);   // SÉCURITÉ : règle du menu
+  };
+  var EDITION = /^\s*(\+|Ajouter|Modifier|Enregistrer|Supprimer|Importer|Nouveau|Nouvelle|Affecter|Retirer|Valider|Refuser|Créer|Désactiver|Activer|Réactiver|Clôturer|Rouvrir|Remplacer|Générer|Envoyer la demande|Annuler l|Déclarer|Justifier|Enrôler|Choisir un fichier|Télécharger le modèle|Renouveler|Badge express|Libérer|Confirmer|Suivant|Gérer|Changer de formule|Pointer|Vérifier avec la caméra|Utiliser le QR)/i;   // SÉCURITÉ : boutons qui modifient
+  function appliquerLecture(){   // SÉCURITÉ : page en consultation seule : bandeau, champs grisés, boutons de modification masqués
+    if(!lectureSeule()) return;   // AJOUTE : page modifiable
+    var v = document.getElementById('view'); if(!v) return;   // AJOUTE : zone de la page
+    var dz = document.getElementById('drop'); if(dz && dz.closest('.card')) dz.closest('.card').style.display = 'none';   // SÉCURITÉ : zone d'import du personnel masquée
+    if(!document.getElementById('of_ls')) v.insertAdjacentHTML('afterbegin', '<div class="of-ls" id="of_ls">Consultation seule : vous pouvez consulter' + (VIEW === 'rap' || VIEW === 'paie' ? ', imprimer et exporter' : VIEW === 'badge' ? ' et imprimer' : '') + ' cette page, pas la modifier.</div>');   // SÉCURITÉ : bandeau « Consultation seule »
+    [v, document.getElementById('modal')].forEach(function(z){   // SÉCURITÉ : la page et sa fenêtre ouverte
+      if(!z) return;   // AJOUTE : pas de fenêtre ouverte
+      z.querySelectorAll('input,select,textarea').forEach(function(e){   // SÉCURITÉ : chaque champ
+        var h = (e.getAttribute('onchange') || '') + (e.getAttribute('oninput') || '');   // AJOUTE : action du champ
+        var modif = e.type === 'file' || /save\(|S\.[a-zA-Z]|RH\.enreg|PP\.(enreg|sauver|maj)/.test(h) || (!h && (e.closest('.form') || /^(f_|rh_|rc_|ad_|eq_|cg_)/.test(e.id || '')));   // SÉCURITÉ : champ qui modifie les données (les filtres de recherche restent utilisables)
+        if(modif && !e.disabled){ e.disabled = true; e.classList.add('of-ro'); }   // SÉCURITÉ : champ grisé
+      });
+      z.querySelectorAll('button,label.btn,a.btn').forEach(function(b){   // SÉCURITÉ : chaque bouton
+        if(/Imprimer|Exporter|Télécharger (la|le bulletin|les)|Voir|Fermer|Retour|←/.test(b.textContent)) return;   // AJOUTE : consulter, imprimer, exporter restent possibles
+        if(EDITION.test(b.textContent) || (b.tagName === 'LABEL' && b.querySelector('input[type=file]'))) b.style.display = 'none';   // SÉCURITÉ : bouton de modification masqué
+      });
+    });
+  }
+  OF.appliquerLecture = appliquerLecture;   // AJOUTE : utilisé par les tests
+  var obs = new MutationObserver(function(){ if(USER && lectureSeule()) appliquerLecture(); });   // SÉCURITÉ : les parties redessinées (onglets, fenêtres) restent en consultation seule
+  obs.observe(document.body, {childList:true, subtree:true});   // AJOUTE : surveillance de la page
+  function garder(nom, permis, objet){   // SÉCURITÉ : une fonction de modification refuse les rôles non autorisés, quel que soit le chemin d'accès
+    var o = objet || window, f = o[nom]; if(typeof f !== 'function') return;   // AJOUTE : fonction présente ?
+    o[nom] = function(){   // SÉCURITÉ : fonction gardée
+      if(USER && permis.indexOf(USER.role) < 0){ toast('Consultation seule : votre compte ne peut pas faire cette modification.'); return; }   // SÉCURITÉ : refus
+      return f.apply(this, arguments);   // AJOUTE : rôle autorisé
+    };
+  }
+  ['editer', 'enreg', 'suppr', 'ajouter', 'retirer', 'editerBadge', 'enregBadge', 'badgeExpress', 'importer', 'integrer'].forEach(function(n){ garder(n, ['drh']); });   // SÉCURITÉ : personnel, services, badges : RH seulement
+  ['logoUp'].forEach(function(n){ garder(n, ['admin']); });   // SÉCURITÉ : Paramètres : administrateur seulement
+  ['ajouterCompte', 'basculerCompte', 'supprCompte', 'confirmerSupprCompte'].forEach(function(n){ garder(n, ['admin']); });   // SÉCURITÉ : comptes : administrateur seulement
+  if(window.VG) ['ajouter', 'basculer', 'regenConfirmer', 'regenerer', 'supprimerHopital'].forEach(function(n){ garder(n, ['admin'], VG); });   // SÉCURITÉ : Administration : administrateur seulement
+  if(window.RH) ['enregElements', 'cloturer', 'cloturerOk', 'rouvrir', 'rouvrirOk', 'editerFiche', 'enregFiche', 'ajAvance', 'annulerAvance', 'enregConfig', 'reliquat', 'reliquatOk', 'validerConge', 'refuserConge', 'refuserOk', 'retirerConge'].forEach(function(n){ garder(n, ['drh'], RH); });   // SÉCURITÉ : paie et validation des congés : RH seulement
+  if(window.RH) garder('demander', ['drh', 'chef', 'major'], RH);   // SÉCURITÉ : demande de congé : RH, chef, major (pas le directeur)
+  /* (SÉCURITÉ : FIN) */
+
+  /* ---------- rendu : refus d'accès, consultation seule, mot de passe provisoire ---------- */
+  var render0 = window.render;   // AJOUTE : rendu d'origine
+  var ANCIENS = false;   // AJOUTE : liste des comptes : actifs (faux) ou anciens comptes (vrai)
+  window.render = function(){   // AJOUTE : rendu 0.9.5
+    if(USER && VIEW && ROLES[USER.role] && !window.vueAutorisee(VIEW)){ VIEW = ROLES[USER.role].menu[0]; try{ toast("Cette page n'est pas accessible avec votre compte."); }catch(e){} }   // SÉCURITÉ : page refusée même sans passer par le menu
+    var tous = null;   // AJOUTE : liste complète des comptes (Administration)
+    if(USER && VIEW === 'adm' && S.comptes){ tous = S.comptes; S.comptes = tous.filter(function(c){ return ANCIENS ? c.actif === false : c.actif !== false; }); }   // AJOUTE : actifs ou anciens comptes seulement
+    try{ render0.apply(this, arguments); }   // AJOUTE : rendu d'origine
+    finally{ if(tous) S.comptes = tous; }   // AJOUTE : liste complète rétablie
+    try{ if(USER && VIEW === 'adm') decorerAdmin(); }catch(e){}   // AJOUTE : boutons « Anciens comptes » et « Supprimer »
+    try{ appliquerLecture(); }catch(e){}   // SÉCURITÉ : consultation seule
+    try{ verifierProvisoire(); }catch(e){}   // SÉCURITÉ : mot de passe provisoire à changer
+    try{ boutonMdp(); }catch(e){}   // AJOUTE : icône « Changer mon mot de passe »
+    try{ appliquerSorties(); }catch(e){}   // AJOUTE : départs arrivés à leur date
+  };
+  function boutonMdp(){   // AJOUTE : « Changer mon mot de passe » : icône clé dans l'en-tête, à côté des messages (ordinateur et téléphone)
+    if(!USER || document.getElementById('of_cle')) return;   // AJOUTE : déjà présent, ou personne de connecté
+    var m = document.getElementById('ms_env_top'); if(!m) return;   // AJOUTE : enveloppe des messages (en-tête)
+    m.insertAdjacentHTML('beforebegin', '<button class="btn sm ibbtn" style="margin-right:6px" id="of_cle" title="Changer mon mot de passe" aria-label="Changer mon mot de passe" onclick="OF.changerMdp()"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M7 14a3 3 0 1 1 3-3 3 3 0 0 1-3 3zm5.6-4A6 6 0 1 0 12.6 14H16v3h3v-3h2v-4z"/></svg></button>');   // AJOUTE : bouton pour tous les comptes
+  }
+  setInterval(function(){ try{ boutonMdp(); }catch(e){} }, 1000);   // AJOUTE : remis si l'en-tête est redessiné
+
+  /* =========================================================
+     7. DÉPARTS
+     ========================================================= */
+  var MOTIFS_SORTIE = ['Départ volontaire', 'Fin de contrat', 'Retraite', 'Décès', 'Mutation', 'Licenciement', 'Autre'];   // AJOUTE : motifs de sortie (RH)
+  var MOTIFS_COMPTE = ['Suspension temporaire', 'Départ', 'Autre'];   // AJOUTE : motifs de désactivation (administrateur)
+  function sorti(p){ return !!(p && p.sortie && p.sortie.date && p.sortie.date <= auj()); }   // AJOUTE : la personne a quitté l'établissement
+  OF.sorti = sorti;   // AJOUTE : utilisé par les tests
+  var actif0 = window.actif;   // AJOUTE : validité d'origine (dates de validité)
+  window.actif = function(p){ return sorti(p) ? false : actif0(p); };   // SÉCURITÉ : badge d'une personne sortie : plus valable
+  function appliquerSorties(){   // AJOUTE : à la date de sortie : service libéré, comptes désactivés
+    if(!S || !S.personnel || !USER) return;   // AJOUTE : rien à faire hors connexion
+    var fait = false;   // AJOUTE : modification à enregistrer ?
+    S.personnel.forEach(function(p){   // AJOUTE : chaque personne
+      if(!sorti(p) || p.sortie.fait) return;   // AJOUTE : pas encore sortie, ou déjà traitée
+      p.sortie.fait = new Date().toISOString(); p.sortie.sid = p.serviceId || p.sortie.sid || null; p.serviceId = null;   // AJOUTE : service gardé dans l'historique, retiré des listes actives
+      (S.services || []).forEach(function(s){ if(s.chef === p.id) s.chef = null; if(s.major === p.id) s.major = null; });   // AJOUTE : n'est plus chef ni major
+      (S.comptes || []).forEach(function(c){   // SÉCURITÉ : comptes de la personne désactivés automatiquement
+        if(c.pid !== p.id || c.actif === false || c.role === 'admin') return;   // AJOUTE : autre personne, ou déjà désactivé
+        c.actif = false; c.desactivation = {motif:'Départ (' + p.sortie.motif + ')', par:'VIGIE (date de sortie)', le:new Date().toISOString()};   // SÉCURITÉ : connexion impossible
+        journal('Compte désactivé automatiquement : ' + c.nom + ' (sorti le ' + fr(p.sortie.date) + ')');   // AJOUTE : journal
+      });
+      journal('Sortie effective : ' + p.prenom + ' ' + p.nom + ' le ' + fr(p.sortie.date) + ' (' + p.sortie.motif + ')');   // AJOUTE : journal
+      fait = true;   // AJOUTE : à enregistrer
+    });
+    if(fait) save();   // AJOUTE : enregistrement
+  }
+  OF.appliquerSorties = appliquerSorties;   // AJOUTE : utilisé par les tests
+  setInterval(function(){ try{ appliquerSorties(); }catch(e){} }, 60000);   // AJOUTE : vérification chaque minute
+  function aHistorique(p){   // AJOUTE : la fiche a-t-elle un historique ?
+    var id = p.id;   // AJOUTE : identifiant de la fiche
+    return (S.pointages || []).some(function(x){ return x.pid === id; }) || (S.absences || []).some(function(x){ return x.pid === id; }) ||   // AJOUTE : pointages, absences
+      (S.retards || []).some(function(x){ return x.pid === id; }) || (S.conges || []).some(function(x){ return x.pid === id; }) ||   // AJOUTE : retards, congés
+      (S.comptes || []).some(function(c){ return c.pid === id; }) || !!p.badge;   // AJOUTE : compte ou badge
+  }
+  var suppr0 = window.suppr;   // AJOUTE : suppression d'origine d'une fiche
+  window.suppr = function(id){   // AJOUTE : jamais de suppression d'une fiche avec un historique
+    var p = S.personnel.find(function(x){ return x.id === id; }); if(!p) return;   // AJOUTE : fiche
+    if(aHistorique(p)) return toast('Cette fiche a un historique : elle ne peut pas être supprimée. Enregistrez plutôt une date de sortie.');   // AJOUTE : refus
+    if(!confirmReset()) return;   // AJOUTE : second clic pour confirmer
+    journal('Fiche supprimée (jamais utilisée) : ' + p.prenom + ' ' + p.nom + ', par ' + USER.nom);   // AJOUTE : journal
+    return suppr0(id);   // AJOUTE : suppression
+  };
+  garder('suppr', ['drh']);   // SÉCURITÉ : RH seulement
+  var editer0 = window.editer;   // AJOUTE : formulaire de fiche (déjà gardé : RH seulement)
+  window.editer = function(id){   // AJOUTE : + dispense de pointage (DG) et date de sortie
+    var r = editer0.apply(this, arguments);   // AJOUTE : formulaire d'origine
+    try{
+      var p = id && S.personnel.find(function(x){ return x.id === id; }), f = document.querySelector('#modal .form');   // AJOUTE : fiche et formulaire
+      if(!p || !f || role() !== 'drh') return r;   // AJOUTE : RH seulement, fiche existante
+      if(p.poste === 'Directeur général') f.insertAdjacentHTML('beforeend', '<label class="full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="of_disp" style="width:auto" ' + (p.dispense ? 'checked' : '') + '> Dispensé de pointage (jamais affiché absent ni en retard ; peut toujours badger)</label>');   // AJOUTE : case réservée à la fiche du directeur général
+      var so = p.sortie || {};   // AJOUTE : sortie déjà enregistrée
+      f.insertAdjacentHTML('beforeend', '<label>Date de sortie<input type="date" id="of_sdate" value="' + esc(so.date || '') + '"></label>' +   // AJOUTE : date de sortie
+        '<label>Motif de sortie<select id="of_smotif"><option value="">Choisir…</option>' + MOTIFS_SORTIE.map(function(m){ return '<option ' + (so.motif === m ? 'selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label>');   // AJOUTE : motif de sortie
+      var del = document.querySelector('#modal .ft .btn.dan'); if(del && aHistorique(p)) del.style.display = 'none';   // AJOUTE : « Supprimer » masqué si la fiche a un historique
+    }catch(e){}
+    return r;   // AJOUTE : résultat d'origine
+  };
+  garder('editer', ['drh']);   // SÉCURITÉ : RH seulement
+  var enreg0 = window.enreg;   // AJOUTE : enregistrement d'origine de la fiche
+  window.enreg = function(id){   // AJOUTE : + dispense et sortie (après un enregistrement réussi)
+    var g = function(k){ var e = document.getElementById(k); return e ? (e.type === 'checkbox' ? e.checked : e.value) : undefined; };   // AJOUTE : lecture d'un champ
+    var disp = g('of_disp'), sd = g('of_sdate'), sm = g('of_smotif'), avant = S.journal[0];   // AJOUTE : valeurs saisies
+    if(sd && !sm) return toast('Choisissez le motif de sortie.');   // AJOUTE : motif obligatoire
+    var r = enreg0.apply(this, arguments);   // AJOUTE : enregistrement d'origine
+    var p = id && S.personnel.find(function(x){ return x.id === id; });   // AJOUTE : fiche enregistrée
+    if(!p || S.journal[0] === avant) return r;   // AJOUTE : fiche non enregistrée (champ manquant) : rien de plus
+    var modif = false;   // AJOUTE : à enregistrer ?
+    if(disp !== undefined && !!disp !== !!p.dispense){   // AJOUTE : case « Dispensé de pointage » changée
+      p.dispense = !!disp; (p.dispenseHist = p.dispenseHist || []).push({etat:!!disp, par:USER.nom, le:new Date().toISOString()});   // AJOUTE : historique de la case
+      journal('Dispense de pointage ' + (disp ? 'cochée' : 'décochée') + ' pour ' + p.prenom + ' ' + p.nom + ', par ' + USER.nom); modif = true;   // AJOUTE : journal (qui, quand)
+    }
+    if(sd !== undefined && (sd || '') !== ((p.sortie && p.sortie.date) || '')){   // AJOUTE : date de sortie changée
+      if(sd){ p.sortie = {date:sd, motif:sm, par:USER.nom, le:new Date().toISOString()}; journal('Date de sortie enregistrée pour ' + p.prenom + ' ' + p.nom + ' : ' + fr(sd) + ' (' + sm + '), par ' + USER.nom); }   // AJOUTE : sortie enregistrée
+      else if(p.sortie && !p.sortie.fait){ delete p.sortie; journal('Date de sortie retirée pour ' + p.prenom + ' ' + p.nom + ', par ' + USER.nom); }   // AJOUTE : sortie annulée avant sa date
+      modif = true;   // AJOUTE : à enregistrer
+    }
+    if(modif){ save(); appliquerSorties(); render(); }   // AJOUTE : enregistrement
+    return r;   // AJOUTE : résultat d'origine
+  };
+  garder('enreg', ['drh']);   // SÉCURITÉ : RH seulement
+  var fiche0 = window.fiche;   // AJOUTE : fiche d'origine (fenêtre)
+  window.fiche = function(id){   // AJOUTE : + « Sorti(e) le … »
+    var r = fiche0.apply(this, arguments);   // AJOUTE : fiche d'origine
+    try{ var p = S.personnel.find(function(x){ return x.id === id; }), bd = document.querySelector('#modal .bd'); if(p && p.sortie && bd) bd.insertAdjacentHTML('afterbegin', '<div class="of-attente">Sorti(e) le ' + esc(fr(p.sortie.date)) + ' · ' + esc(p.sortie.motif || '') + (p.sortie.sid ? ' · dernier service : ' + esc(svcNom(p.sortie.sid)) : '') + '</div>'); }catch(e){}   // AJOUTE : mention de sortie
+    return r;   // AJOUTE : résultat d'origine
+  };
+  var PF = 'actifs';   // AJOUTE : filtre de la liste du personnel : actifs ou sortis
+  OF.filtrePers = function(v){ PF = v; tabPers(); };   // AJOUTE : changement de filtre
+  var tabPers0 = window.tabPers;   // AJOUTE : liste d'origine du personnel
+  window.tabPers = function(){   // AJOUTE : personnel sorti caché des listes actives
+    var pa = document.getElementById('pa');   // AJOUTE : filtre « affectés » existant
+    if(pa && !document.getElementById('of_pf')) pa.insertAdjacentHTML('afterend', '<select class="search" id="of_pf" onchange="OF.filtrePers(this.value)"><option value="actifs">Personnel actif</option><option value="sortis">Anciens comptes / personnel sorti</option></select>');   // AJOUTE : filtre « Anciens comptes / personnel sorti »
+    var tous = S.personnel;   // AJOUTE : liste complète
+    S.personnel = tous.filter(function(p){ return PF === 'sortis' ? !!p.sortie : !sorti(p); });   // AJOUTE : liste filtrée le temps de l'affichage
+    try{ tabPers0.apply(this, arguments); } finally { S.personnel = tous; }   // AJOUTE : liste complète rétablie
+    if(PF === 'sortis') document.querySelectorAll('#ptab a[onclick^="fiche("]').forEach(function(a){ var m = /fiche\('([^']+)'/.exec(a.getAttribute('onclick')), p = m && S.personnel.find(function(x){ return x.id === m[1]; }); if(p && p.sortie) a.insertAdjacentHTML('afterend', '<span class="of-sorti">(sorti le ' + esc(fr(p.sortie.date)) + ')</span>'); });   // AJOUTE : « (sorti le …) »
+  };
+
+  /* ---------- comptes : désactivation avec motif, anciens comptes, suppression limitée ---------- */
+  function basculerAvecMotif(nom, objet){   // AJOUTE : désactiver demande un motif ; réactiver est possible
+    var o = objet || window, f = o[nom]; if(typeof f !== 'function') return;   // AJOUTE : fonction d'origine
+    o[nom] = function(login){   // AJOUTE : bascule actif / désactivé
+      var c = compteDe(login); if(!c) return;   // AJOUTE : compte
+      if(OF._passe) return f.apply(this, arguments);   // AJOUTE : motif déjà choisi : désactivation directe
+      if(c.actif === false){ var r = f.apply(this, arguments); if(c.actif !== false){ delete c.desactivation; journal('Compte réactivé : ' + c.nom + ', par ' + USER.nom); save(); } return r; }   // AJOUTE : réactivation (journal)
+      OF._bascule = function(){ OF._passe = true; try{ return f.call(o, login); } finally { OF._passe = false; } };   // AJOUTE : désactivation après le choix du motif (sans redemander)
+      modal('Désactiver le compte de ' + esc(c.nom), '<div class="form"><label class="full">Motif<select id="of_dmotif">' + MOTIFS_COMPTE.map(function(m){ return '<option>' + m + '</option>'; }).join('') + '</select></label><label class="full">Précision (facultatif)<input id="of_dprec" maxlength="120"></label></div><p class="mute" style="font-size:13px">Le compte ne pourra plus se connecter. Il reste dans l\'historique et peut être réactivé.</p>',   // AJOUTE : choix du motif
+        '<button class="btn" onclick="closeM()">Annuler</button><button class="btn dan" onclick="OF.desactiverOk(\'' + esc(login) + '\')">Désactiver</button>');   // AJOUTE : confirmation
+    };
+  }
+  OF.desactiverOk = function(login){   // AJOUTE : désactivation confirmée
+    var c = compteDe(login); if(!c || USER.role !== 'admin') return closeM();   // SÉCURITÉ : administrateur seulement
+    var m = document.getElementById('of_dmotif').value, pr = document.getElementById('of_dprec').value.trim();   // AJOUTE : motif et précision
+    closeM(); OF._bascule();   // AJOUTE : désactivation d'origine
+    if(c.actif === false){ c.desactivation = {motif:m + (pr ? ' : ' + pr : ''), par:USER.nom, le:new Date().toISOString()}; journal('Motif de la désactivation de ' + c.nom + ' : ' + c.desactivation.motif + ', par ' + USER.nom); save(); render(); }   // AJOUTE : motif enregistré (qui, quand, pourquoi)
+  };
+  basculerAvecMotif('basculer', window.VG); basculerAvecMotif('basculerCompte');   // AJOUTE : Administration et comptes de l'équipe
+  garder('basculer', ['admin'], window.VG); garder('basculerCompte', ['admin']);   // SÉCURITÉ : administrateur seulement
+  function jamaisUtilise(c){   // AJOUTE : compte jamais utilisé (aucune connexion, aucun historique)
+    if(c.role === 'admin' || c.mdpChangeLe || c.derniereConnexion) return false;   // AJOUTE : compte principal, ou déjà utilisé
+    var j = S.journal || [];   // AJOUTE : journal
+    if(j.some(function(e){ return e.txt && (e.txt.indexOf('Connexion : ' + c.nom + ' (') === 0 || e.txt.indexOf(', par ' + c.nom) > -1); })) return false;   // AJOUTE : connexion ou action enregistrée
+    return true;   // AJOUTE : jamais connecté (un message suppose une connexion) : jamais utilisé
+  }
+  OF.jamaisUtilise = jamaisUtilise;   // AJOUTE : utilisé par les tests
+  OF.supprimerCompte = function(login){   // AJOUTE : suppression réelle d'un compte jamais utilisé
+    var c = compteDe(login); if(!c || USER.role !== 'admin') return;   // SÉCURITÉ : administrateur seulement
+    if(!jamaisUtilise(c)) return toast('Ce compte a déjà servi : il ne peut pas être supprimé. Désactivez-le.');   // AJOUTE : refus
+    modal('Supprimer ce compte ?', '<p>Le compte de <b>' + esc(c.nom) + '</b> n\'a jamais été utilisé. Il sera supprimé définitivement. Sa fiche reste dans le personnel.</p>',   // AJOUTE : confirmation
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn dan" onclick="OF.supprimerCompteOk(\'' + esc(login) + '\')">Supprimer</button>');   // AJOUTE : boutons
+  };
+  OF.supprimerCompteOk = function(login){   // AJOUTE : suppression confirmée
+    var c = compteDe(login); if(!c || USER.role !== 'admin' || !jamaisUtilise(c)) return closeM();   // SÉCURITÉ : nouvelle vérification
+    S.comptes.splice(S.comptes.indexOf(c), 1);   // AJOUTE : suppression
+    journal('Compte supprimé (jamais utilisé) : ' + c.nom + ', par ' + USER.nom);   // AJOUTE : journal (qui, quand)
+    save(); closeM(); render(); toast('Compte supprimé.');   // AJOUTE : enregistrement
+  };
+  var supprC0 = window.supprCompte;   // AJOUTE : ancienne suppression (comptes de l'équipe)
+  window.supprCompte = function(login){ return OF.supprimerCompte(login); };   // AJOUTE : même règle partout
+  window.confirmerSupprCompte = function(login){ return OF.supprimerCompteOk(login); };   // AJOUTE : même règle partout
+  OF.anciens = function(v){ ANCIENS = !!v; render(); };   // AJOUTE : filtre « Anciens comptes »
+  function decorerAdmin(){   // AJOUTE : page Administration : filtre et boutons
+    var h = Array.prototype.find.call(document.querySelectorAll('#view .card h2'), function(x){ return x.textContent === 'Tous les comptes'; });   // AJOUTE : carte des comptes
+    if(h && !document.getElementById('of_anc')) h.insertAdjacentHTML('afterend', '<div id="of_anc" style="margin:-4px 0 8px"><button class="btn sm' + (ANCIENS ? '' : ' pri') + '" onclick="OF.anciens(false)">Comptes actifs</button> <button class="btn sm' + (ANCIENS ? ' pri' : '') + '" onclick="OF.anciens(true)">Anciens comptes / personnel sorti</button></div>');   // AJOUTE : filtre
+    document.querySelectorAll('#view button[onclick^="VG.regenConfirmer("]').forEach(function(b){   // AJOUTE : ligne de chaque compte
+      var m = /VG\.regenConfirmer\('([^']+)'/.exec(b.getAttribute('onclick')), c = m && compteDe(m[1]); if(!c) return;   // AJOUTE : compte de la ligne
+      if(jamaisUtilise(c) && !b.parentNode.querySelector('.of-sup')) b.parentNode.insertAdjacentHTML('beforeend', '<button class="btn sm dan of-sup" onclick="OF.supprimerCompte(\'' + esc(c.login) + '\')">Supprimer</button>');   // AJOUTE : « Supprimer » (jamais utilisé)
+      if(c.actif === false && c.desactivation){ var td = b.closest('tr') && b.closest('tr').children[4]; if(td && !td.querySelector('.of-mot')) td.insertAdjacentHTML('beforeend', '<div class="mute of-mot" style="font-size:11px">' + esc(c.desactivation.motif) + ' · ' + esc(fr(c.desactivation.le.slice(0, 10))) + '</div>'); }   // AJOUTE : motif affiché
+    });
+  }
+  var regen0 = window.VG && VG.regenerer;   // AJOUTE : « Nouveau mot de passe » d'origine
+  if(regen0) VG.regenerer = function(login){   // SÉCURITÉ : le nouveau mot de passe est provisoire (à changer à la connexion)
+    var avant = S.journal[0], r = regen0.apply(this, arguments), c = compteDe(login);   // AJOUTE : génération d'origine
+    if(c && S.journal[0] !== avant){ S.journal[0].txt = 'Nouveau mot de passe provisoire créé par ' + USER.nom + ' pour ' + c.nom; save(); }   // SÉCURITÉ : journal sans le mot de passe
+    return r;   // AJOUTE : résultat d'origine
+  };
+  if(window.VG) garder('regenerer', ['admin'], VG);   // SÉCURITÉ : administrateur seulement
+
+  /* =========================================================
+     6. BORNE
+     ========================================================= */
+  var POLE_ADMIN = 'Pôle Administration et support';   // AJOUTE : services administratifs (pointage RH)
+  function svcAdmin(sid){ var s = (S.services || []).find(function(x){ return x.id === sid; }); return !!(s && s.pole === POLE_ADMIN); }   // AJOUTE : service administratif ?
+  function idsPole(pole){ return (S.services || []).filter(function(s){ return s.pole === pole; }).map(function(s){ return s.id; }); }   // AJOUTE : services d'un pôle
+  OF.choisirBorne = function(v){   // AJOUTE : choix de la borne au lancement (un service ou plusieurs)
+    BORNE.pid = null;   // AJOUTE : aucune personne choisie
+    if(v.indexOf('*') === 0){ BORNE.groupe = v; BORNE.sids = idsPole(v.slice(1)); BORNE.sid = BORNE.sids[0]; }   // AJOUTE : borne multi-services (ex. « Borne de l'administration »)
+    else { BORNE.groupe = null; BORNE.sids = null; BORNE.sid = v; }   // AJOUTE : borne d'un seul service
+    vBorne();   // AJOUTE : réaffichage
+  };
+  var vBorne0 = window.vBorne;   // AJOUTE : borne d'origine
+  window.vBorne = function(){   // AJOUTE : borne multi-services, RH limitée aux services administratifs
+    var rh = role() === 'drh';   // AJOUTE : compte RH ?
+    if(rh && !svcAdmin(BORNE.sid)){ BORNE.sid = idsPole(POLE_ADMIN)[0]; BORNE.sids = null; BORNE.groupe = null; }   // SÉCURITÉ : la RH ne pointe que les services administratifs
+    var r = vBorne0.apply(this, arguments);   // AJOUTE : borne d'origine
+    try{
+      if(!estService()){   // AJOUTE : administrateur, directeur ou RH : choix de la borne
+        var sel = document.querySelector('#door select.search');   // AJOUTE : choix du service d'origine
+        var svcs = (S.services || []).filter(function(s){ return !rh || s.pole === POLE_ADMIN; });   // SÉCURITÉ : RH : services administratifs seulement
+        var poles = rh ? [POLE_ADMIN] : SERVICES.map(function(x){ return x[0]; });   // AJOUTE : pôles proposés
+        var opts = poles.map(function(p){ var v = '*' + p; return '<option value="' + esc(v) + '" ' + (BORNE.groupe === v ? 'selected' : '') + '>' + esc(p === POLE_ADMIN ? "Borne de l'administration (tous les services administratifs)" : 'Borne du ' + p.replace(/^Pôle /, 'pôle ') + ' (tous ses services)') + '</option>'; }).join('') +   // AJOUTE : bornes multi-services
+          svcs.map(function(s){ return '<option value="' + s.id + '" ' + (!BORNE.groupe && s.id === BORNE.sid ? 'selected' : '') + '>' + esc(s.nom) + '</option>'; }).join('');   // AJOUTE : un service
+        if(sel) sel.outerHTML = '<select class="search" style="max-width:340px" onchange="OF.choisirBorne(this.value)">' + opts + '</select>';   // AJOUTE : nouveau choix
+      }
+      var ok = function(p){ return p && (!rh || svcAdmin(p.serviceId)) && !sorti(p); };   // SÉCURITÉ : personnes que ce compte peut pointer
+      document.querySelectorAll('#blist .pick').forEach(function(el){ var m = /BORNE\.pid='([^']+)'/.exec(el.getAttribute('onclick') || ''); var p = m && S.personnel.find(function(x){ return x.id === m[1]; }); if(!ok(p)) el.remove(); });   // SÉCURITÉ : autres personnes retirées de la liste
+    }catch(e){}
+    return r;   // AJOUTE : résultat d'origine
+  };
+  var passage0 = window.enregistrerPassage;   // AJOUTE : enregistrement d'origine d'un passage
+  function refuser(p, motif, mode){   // SÉCURITÉ : passage refusé (même affichage que la borne d'origine)
+    var door = document.getElementById('door'); if(door) door.classList.add('ko');   // AJOUTE : porte en rouge
+    try{ resultat(false, 'Accès refusé', motif, p); }catch(e){}   // AJOUTE : message à l'écran
+    journal('Refus à ' + hm(T) + ' : ' + p.prenom + ' ' + p.nom + ' – ' + motif + ' (' + mode + ')'); save();   // AJOUTE : journal
+    return false;   // AJOUTE : refusé
+  }
+  window.enregistrerPassage = function(p, mode){   // AJOUTE : contrôles 0.9.5 avant l'enregistrement
+    if(sorti(p)) return refuser(p, 'Badge invalide : a quitté l\'établissement le ' + fr(p.sortie.date), mode);   // SÉCURITÉ : badge d'une personne sortie refusé
+    if(role() === 'drh' && !svcAdmin(p.serviceId)) return refuser(p, 'La RH pointe seulement les services administratifs', mode);   // SÉCURITÉ : RH limitée
+    if(BORNE.sids && BORNE.sids.indexOf(p.serviceId) > -1) BORNE.sid = p.serviceId;   // AJOUTE : borne multi-services : le service de la personne est accepté
+    var ok = passage0.call(this, p, mode);   // AJOUTE : enregistrement d'origine
+    if(ok && /^Pointé par /.test(mode || '')){ var x = S.pointages[S.pointages.length - 1]; journal((x && x.type === 'sortie' ? 'Sortie' : 'Entrée') + ' de ' + p.prenom + ' ' + p.nom + ' à ' + hm(T) + ', pointé par ' + USER.nom); save(); }   // AJOUTE : « pointé par » dans le journal et les rapports
+    return ok;   // AJOUTE : résultat
+  };
+  OF.pointerResponsable = function(){   // AJOUTE : « Pointage par le responsable » (remplace la simulation)
+    var p = S.personnel.find(function(x){ return x.id === BORNE.pid; }); if(!p) return toast('Choisissez une personne dans la liste.');   // AJOUTE : personne choisie
+    zoneVerif(etapes(2));   // AJOUTE : zone de résultat de la borne
+    enregistrerPassage(p, 'Pointé par ' + USER.nom);   // AJOUTE : passage marqué « pointé par »
+  };
+  var statut0 = window.statut;   // AJOUTE : statut de présence d'origine
+  ST.dispense = {nom:'Dispensé de pointage', c:'#c9d2db', h:'#c9d2db', txt:"Dispensé de pointage : jamais affiché absent ni en retard."};   // AJOUTE : statut du directeur dispensé
+  window.statut = function(p){   // AJOUTE : directeur dispensé : jamais absent, en retard ni à relever
+    var r = statut0(p);   // AJOUTE : statut d'origine
+    if(!p || !p.dispense) return r;   // AJOUTE : personne non dispensée
+    if(r.k === 'absent' || r.k === 'attente') return {k:'dispense'};   // AJOUTE : pas de pointage : ni absent ni en attente
+    if(r.retard) r = Object.assign({}, r, {retard:0});   // AJOUTE : jamais en retard
+    if(r.k === 'retard') r.k = 'ok';   // AJOUTE : présent
+    if(r.k === 'alerte') r.k = 'sup';   // AJOUTE : jamais d'alerte rouge
+    return r;   // AJOUTE : statut corrigé
+  };
+  var logRetard0 = window.logRetard;   // AJOUTE : enregistrement d'origine des retards
+  window.logRetard = function(p){ if(p && p.dispense) return; return logRetard0(p); };   // AJOUTE : aucun retard pour le directeur dispensé
+
+  /* =========================================================
+     8. MESSAGERIE : appui long sur un message (téléphone)
+     ========================================================= */
+  var appui = null;   // AJOUTE : minuterie de l'appui long
+  document.addEventListener('touchstart', function(e){ var m = e.target.closest && e.target.closest('.msgm[data-info]'); if(!m) return; appui = setTimeout(function(){ toast(m.getAttribute('data-info')); }, 550); }, {passive:true});   // AJOUTE : appui long : date et heure complètes (et lecture)
+  ['touchend', 'touchmove', 'touchcancel'].forEach(function(t){ document.addEventListener(t, function(){ clearTimeout(appui); }, {passive:true}); });   // AJOUTE : appui relâché
+
+  /* ---------- version ---------- */
+  try{ var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION; }catch(e){}   // AJOUTE : version affichée
+  OF.version = VERSION;   // AJOUTE : version (tests)
+  try{ if(USER) render(); }catch(e){}   // AJOUTE : session déjà ouverte : règles 0.9.5 appliquées tout de suite
+})();   // AJOUTE : fin du module
 
 </script>
 </body>

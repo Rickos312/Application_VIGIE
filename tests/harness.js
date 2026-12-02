@@ -91,4 +91,28 @@ async function ordinateur(browser, nom, url, opts){
   page.nom = nom; page.ctx = ctx;
   return page;
 }
-module.exports = { chromium, serveur, ordinateur, STORE, OPS, REGLES };
+// AJOUTE 0.9.5 : changement obligatoire du mot de passe provisoire à la première connexion
+const CHANGES = {};   // AJOUTE : mot de passe provisoire -> mot de passe choisi
+function mdpActuel(m){ return CHANGES[m] || m; }   // AJOUTE : mot de passe à utiliser pour se reconnecter
+async function mdpPerso(page){   // AJOUTE : remplit l'écran « Choisissez votre mot de passe » s'il est affiché
+  const r = await page.evaluate(() => {
+    if(!document.getElementById('of_mdp') || !document.getElementById('of_m1')) return null;   // AJOUTE : pas d'écran
+    const c = (S.comptes || []).find(x => USER && x.login === USER.login); if(!c) return null;   // AJOUTE : compte connecté
+    const n = 'Personnel' + USER.login.replace(/[^a-z0-9]/gi, '') + '2026';   // AJOUTE : 12 caractères au moins, lettres et chiffres
+    document.getElementById('of_m1').value = n; document.getElementById('of_m2').value = n; OF.validerMdp(true);   // AJOUTE : validation
+    return n;   // AJOUTE : nouveau mot de passe
+  });
+  return r;   // AJOUTE
+}
+// AJOUTE 0.9.5 : données de test sur ce navigateur (remplacent l'ancien hôpital de démonstration, supprimé)
+async function donneesTest(page){
+  await page.evaluate(() => {
+    S = etatVide(); S.settings.hopital = 'Hôpital de test';   // AJOUTE : établissement vide
+    const sv = S.services, roles = [['admin', 'Administrateur'], ['dg', 'Dr Paul MBA'], ['drh', 'Mme Rose ELLA'], ['chef', 'Dr Anne OBIANG'], ['major', 'M. Jean NDONG']];   // AJOUTE : comptes de chaque rôle
+    S.comptes = roles.map(([r, n]) => Object.assign({login:r, nom:n, role:r, actif:true, svc:(r === 'chef' || r === 'major') ? sv[0].nom : null}, hacherMdp('MotDePasseTest2026')));   // AJOUTE : mot de passe choisi (pas provisoire)
+    for(let i = 0; i < 12; i++) S.personnel.push({id:'p' + i, matricule:'T-' + (100 + i), nom:'NOM' + i, prenom:'Prenom' + i, fonction:'Infirmier diplômé d\'État', poste:'Agent', statutPro:'Titulaire', categorie:'paramedical', equipe:'eqA', serviceId:sv[i % 3].id, sexe:i % 2 ? 'F' : 'H', badge:{numero:'B-' + i, cree:today()}, debutValidite:'', finValidite:''});   // AJOUTE : 12 personnes
+    S.absences = [0, 1, 2].map(i => ({id:'a' + i, pid:'p' + i, motif:'Maladie', du:today(), au:today(), statut:'attente', declarePar:'Chef', declareLe:today()}));   // AJOUTE : 3 absences
+    save();   // AJOUTE : enregistrement
+  });
+}
+module.exports = { chromium, serveur, ordinateur, STORE, OPS, REGLES, CHANGES, mdpActuel, mdpPerso, donneesTest };   // MODIFIE 0.9.5 : + CHANGES, mdpActuel, mdpPerso, donneesTest   // MODIFIE 0.9.5 : + CHANGES, mdpActuel, mdpPerso

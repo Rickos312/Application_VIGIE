@@ -14,8 +14,9 @@ async function glisser(page, depuis, vers){
 async function connecter(page, hop, login, mdp){
   await page.evaluate(() => vLogin());
   await page.waitForTimeout(200);
-  await page.evaluate(a => { document.getElementById('lg_h').value = a[0]; document.getElementById('lg_u').value = a[1]; document.getElementById('lg_p').value = a[2]; connexion(); }, [hop, login, mdp]);
+  await page.evaluate(a => { document.getElementById('lg_h').value = a[0]; document.getElementById('lg_u').value = a[1]; document.getElementById('lg_p').value = a[2]; connexion(); }, [hop, login, H.mdpActuel(mdp)]);   // MODIFIE 0.9.5 : mot de passe choisi si déjà changé
   await page.waitForTimeout(2500);
+  const n = await H.mdpPerso(page); if(n) H.CHANGES[mdp] = n;   // AJOUTE 0.9.5 : changement obligatoire du mot de passe provisoire
   await calme(page);
 }
 async function calme(page){
