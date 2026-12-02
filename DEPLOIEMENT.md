@@ -286,6 +286,12 @@ cd src && python3 build.py base-v0.5.html ../app/index.html && cd ../app && find
 
 **Le VPS** : l'offre KVM 2 (2 processeurs, 8 Go de mémoire, 100 Go de disque) est largement suffisante : VIGIE est limitée à 768 Mo de mémoire au total pour ses 4 conteneurs, le frontal à 128 Mo. Pensez au **renouvellement de l'offre avant le 16/12/2026** (renouvellement automatique actif dans hPanel) et passez les **sauvegardes Hostinger en quotidien** si l'offre le permet (en plus de la sauvegarde de nuit de la console VIGIE).
 
+## À savoir après la mise en ligne (0.9.5)
+
+<!-- AJOUTE 0.9.5 -->
+- **Hôpitaux en attente de validation** : seul leur administrateur pourra se connecter tant que vous ne les aurez pas validés. Pour un hôpital qui doit continuer à fonctionner normalement, cliquez sur « Valider / réactiver » dans la console ERGI.
+- **Nouveaux mots de passe** : les comptes recevront à leur prochaine connexion l'écran « Choisissez votre mot de passe » s'ils ont un mot de passe provisoire.
+
 ---
 
 ## Annexe A · Ce qui a changé par rapport à l'ancienne installation
