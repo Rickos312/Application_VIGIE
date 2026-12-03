@@ -9,6 +9,7 @@ js4 = open('secu.js', encoding='utf-8').read()
 js5 = open('sync.js', encoding='utf-8').read()
 js6 = open('organisation.js', encoding='utf-8').read()   # AJOUTE 0.9.4 : heure reelle, comptes rattaches au personnel, parcours patient complet
 js7 = open('officiel.js', encoding='utf-8').read()   # AJOUTE 0.9.5 : version officielle (droits, mots de passe, departs, borne)
+js8 = open('charge.js', encoding='utf-8').read()   # AJOUTE 0.9.6 : montee en charge (morceaux en ligne, archives, IndexedDB)
 import os
 # Le service d'authentification est servi a la meme adresse que VIGIE (chemin /auth) : rien a ajouter.
 # S'il est sur une autre adresse, la declarer ici pour la CSP : VIGIE_AUTH_ORIGINE=https://auth.exemple.com
@@ -69,10 +70,10 @@ assert h.count(old) == 1
 new = """      var majConnue = S.cloudMaj, sy = window.VIGIE_sync;
       S.cloudMaj = new Date().toISOString();
       var json = await preparerCloud();
-      if(json.length > 1000000) throw new Error('trop volumineux');
+      // MODIFIE 0.9.6 : plus de limite de 1 Mo pour tout l'hopital (envoi en morceaux, charge.js) ; SUPPRIME : if(json.length > 1000000) throw new Error('trop volumineux');
       var ref = c.fs.doc(c.db, 'hopitaux', id), majEnvoi = S.cloudMaj;
       // transaction : si un autre poste a ecrit depuis notre derniere lecture, on fusionne au lieu d'ecraser
-      var res = await avecDelai(c.fs.runTransaction(c.db, async function(tx){
+      var res = window.VIGIE_charge ? await avecDelai(VIGIE_charge.envoyer(c, id, {json:json, majConnue:majConnue, majEnvoi:majEnvoi, nom:S.etab.nom}), 120000) : await avecDelai(c.fs.runTransaction(c.db, async function(tx){   // MODIFIE 0.9.6 : envoi en morceaux (seuls les morceaux modifies sont ecrits)
         var snap = await tx.get(ref), d = snap.exists() ? snap.data() : null, envoi = json, fus = null;
         if(sy && d && !d.supprime && d.donnees && d.maj && majConnue && d.maj !== majConnue){
           var b = sy.base(id);
@@ -126,8 +127,10 @@ import patches_094
 h = patches_094.appliquer(h)
 import patches_095   # AJOUTE 0.9.5 : passage en version officielle : voir patches_095.py
 h = patches_095.appliquer(h)   # AJOUTE 0.9.5
+import patches_096   # AJOUTE 0.9.6 : montee en charge : voir patches_096.py
+h = patches_096.appliquer(h)   # AJOUTE 0.9.6
 h = h.replace('</head>', '<style>\n' + css + '</style>\n</head>', 1)
-# MODIFIE 0.9.5 : + js7 (officiel.js), charge en dernier (avant : js6 en dernier)
-h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5, js6, js7)) + '</body>', 1)
+# MODIFIE 0.9.6 : + js8 (charge.js), charge en dernier (avant : js7 en dernier)
+h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5, js6, js7, js8)) + '</body>', 1)
 open(out, 'w', encoding='utf-8').write(h)
 print(out, len(h))

@@ -30,6 +30,7 @@ Audit du 1er décembre 2026, versions 0.9.1 et 0.9.2.
 | Comptes (0.9.3) | Firebase, hébergement, dépôt et serveur appartiennent à ERGI ; aucune configuration ni compte personnel dans le code. |
 | Comptes (0.9.4) | Chaque compte de connexion est rattaché à une fiche du personnel connue de la RH : l'administrateur ne peut pas créer de compte pour une personne absente du fichier du personnel. |
 | Version officielle (0.9.5) | Plus de démonstration : un compte sans mot de passe ne se connecte jamais. Hôpital en attente de validation ERGI : jeton du serveur pour l'administrateur seulement. Mot de passe provisoire à changer dès la connexion (12 caractères, lettres et chiffres, saisi deux fois), jamais écrit dans le journal ; l'administrateur ne connaît jamais le mot de passe final. Droits par rôle : page hors menu refusée, consultation seule (champs grisés, modifications refusées). Badge d'une personne sortie refusé. Limite : les droits sont appliqués par l'application ; le document de l'hôpital reste modifiable par tout compte de l'hôpital. Le contrôle côté serveur est à prévoir. |
+| Montée en charge (0.9.6) | Plus de limite de 1 Mo par hôpital (morceaux) ni de pointages coupés à 200 ; anciens pointages archivés en ligne ; plus d'échec silencieux de l'enregistrement local (IndexedDB) ; vérification des mots de passe asynchrone (le service d'authentification n'est plus bloqué pendant un calcul). Essai à 5 000 agents (`tests/t_charge.js`). |
 | Secrets dans Git | `.gitignore` (.env, clés, sauvegardes, documents internes) et contrôle automatique Gitleaks à chaque envoi. |
 
 ## Reste à faire
@@ -40,7 +41,7 @@ Audit du 1er décembre 2026, versions 0.9.1 et 0.9.2.
 | Droits vérifiés dans le navigateur à l'intérieur d'un hôpital | Un utilisateur averti peut contourner son rôle sur son poste | Règles par rôle, document par document |
 | Clé de signature des QR codes rangée avec les données de l'hôpital | Un compte de l'hôpital pourrait fabriquer de faux badges | Document à accès restreint ; renouvelable depuis la console |
 | Clé API web Firebase | Non secrète par conception, utilisable depuis un autre site | Restriction aux adresses de VIGIE (console Google Cloud → Identifiants) ; App Check (reCAPTCHA) |
-| Taille d'un hôpital limitée à 1 Mo dans Firestore | Au-delà de ~900 Ko, seuls les 200 derniers pointages sont gardés en ligne (environ 5 mois pour 55 soignants) | Archivage mensuel des pointages dans des documents séparés |
+<!-- SUPPRIME 0.9.6 : ligne « Taille d'un hôpital limitée à 1 Mo dans Firestore » (corrigé, voir « En place ») -->
 
 ## Règles
 

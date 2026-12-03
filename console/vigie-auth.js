@@ -60,10 +60,14 @@ function egal(a, b){ const x = Buffer.from(String(a)), y = Buffer.from(String(b)
 function normaliser(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 
 /* ---------- mots de passe VIGIE (identiques à l'application) ---------- */
-function verifier(c, mdp){
+// MODIFIE 0.9.6 (SÉCURITÉ / montée en charge) : vérification asynchrone. Avant : pbkdf2Sync bloquait tout le service
+// pendant ~50 à 100 ms par connexion (au plus 10 à 20 connexions par seconde, les autres demandes en attente).
+// Maintenant le calcul se fait dans les fils de calcul de Node (UV_THREADPOOL_SIZE) sur tous les processeurs.
+const pbkdf2 = require('util').promisify(crypto.pbkdf2);   // AJOUTE 0.9.6 : version asynchrone
+async function verifier(c, mdp){   // MODIFIE 0.9.6 : async
   if(!c || !c.mdp || !c.sel) return false;                       // compte sans mot de passe : refusé
   mdp = String(mdp == null ? '' : mdp);
-  if(c.kdf === 'p2') return egal(crypto.pbkdf2Sync(mdp, Buffer.from(c.sel, 'hex'), +c.it || 310000, 32, 'sha256').toString('hex'), c.mdp);
+  if(c.kdf === 'p2') return egal((await pbkdf2(mdp, Buffer.from(c.sel, 'hex'), +c.it || 310000, 32, 'sha256')).toString('hex'), c.mdp);   // MODIFIE 0.9.6 : avant pbkdf2Sync
   return egal(crypto.createHash('sha256').update(c.sel + '|' + mdp, 'utf8').digest('hex'), c.mdp);  // ancien format (0.9)
 }
 
@@ -181,9 +185,9 @@ async function connexion(req, res, h, ip){
   if(!doc || doc.supprime || typeof doc.donnees !== 'string') return envoyer(res, 404, {erreur:'Hôpital inconnu en ligne.', inconnu:true}, h);
   let S; try{ S = JSON.parse(doc.donnees); }catch(e){ return envoyer(res, 500, {erreur:'Données illisibles.'}, h); }
   const c = (S.comptes || []).find(x => x && x.login === login);
-  const ok = c && c.actif !== false && verifier(c, b.mdp);
+  const ok = c && c.actif !== false && await verifier(c, b.mdp);   // MODIFIE 0.9.6 : await
   if(!ok){
-    if(!c) verifier({mdp:'0'.repeat(64), sel:'0'.repeat(32), kdf:'p2', it:310000}, b.mdp);   // même durée de réponse
+    if(!c) await verifier({mdp:'0'.repeat(64), sel:'0'.repeat(32), kdf:'p2', it:310000}, b.mdp);   // même durée de réponse   // MODIFIE 0.9.6 : await
     echec(k, ip); journal({ev:'échec', hop, login, ip});
     await PAUSE(300 + Math.floor(Math.random() * 300));
     return envoyer(res, 401, {erreur:'Identifiant ou mot de passe incorrect.'}, h);
@@ -208,7 +212,7 @@ async function inscription(req, res, h, ip){
   const S = verifierDonnees(hop, b.donnees);
   if(typeof S === 'string') return envoyer(res, 400, {erreur:S}, h);
   const c = S.comptes.find(x => x.login === login);
-  if(!c || !verifier(c, b.mdp)) return envoyer(res, 401, {erreur:'Identifiant ou mot de passe incorrect.'}, h);
+  if(!c || !(await verifier(c, b.mdp))) return envoyer(res, 401, {erreur:'Identifiant ou mot de passe incorrect.'}, h);
   const maj = new Date().toISOString();
   const cree = await base().creeSiAbsent('hopitaux', hop, {nom:S.etab.nom, maj, taille:b.donnees.length, donnees:b.donnees}, true);
   if(!cree) return envoyer(res, 409, {erreur:'Un hôpital porte déjà ce nom en ligne. Connectez-vous avec un compte de cet hôpital.', existe:true}, h);

@@ -14,6 +14,7 @@
    ========================================================================= */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), http = require('http'), zlib = require('zlib'), readline = require('readline');
+const MORCEAUX = require('./morceaux');   // AJOUTE 0.9.6 : hôpitaux enregistrés en morceaux (noyau + morceaux)
 
 const RACINE = __dirname;
 const DATA = process.env.VIGIE_CONSOLE_DATA || path.join(RACINE, 'data');
@@ -95,8 +96,9 @@ function base(){
 async function hopitaux(B){
   const docs = await B.liste('hopitaux');
   const ergi = {}; (await B.liste('ergi_hopitaux')).forEach(d => { ergi[d.id] = d.data; });
+  const parId = {}; docs.forEach(d => { parId[d.id] = d.data; });   // AJOUTE 0.9.6 : documents par identifiant (morceaux)
   return docs.filter(d => d.data && typeof d.data.donnees === 'string' && d.id.indexOf('--') < 0).map(d => {
-    let S = {}; try{ S = JSON.parse(d.data.donnees); }catch(e){}
+    let S = {}; try{ S = MORCEAUX.assembler(JSON.parse(d.data.donnees), parId, d.id); }catch(e){}   // MODIFIE 0.9.6 : hôpital complet rebâti (avant : JSON.parse du seul document)
     return {id:d.id, doc:d.data, S, ergi: ergi[d.id] || null, annexes: docs.filter(x => x.id.indexOf(d.id + '--') === 0).length};
   });
 }
@@ -124,7 +126,9 @@ async function modifierHopital(B, id, f){
   const d = await B.lit('hopitaux', id); if(!d || typeof d.donnees !== 'string') throw new Error('Hôpital introuvable.');
   const S = JSON.parse(d.donnees), r = f(S);
   const maj = new Date().toISOString(), json = JSON.stringify(S);
-  await B.ecrit('hopitaux', id, {nom:d.nom, maj, taille:json.length, donnees:json});
+  // MODIFIE 0.9.6 : les autres champs du document (stockage, morceaux, taille totale) sont conservés ; avant : {nom, maj, taille, donnees} seulement
+  await B.ecrit('hopitaux', id, Object.assign({}, d, {maj, taille:d.stockage === 2 ? d.taille : json.length, donnees:json}));
+  await B.ecrit('hopitaux', id + '--signal', {hopital:id, maj});   // AJOUTE 0.9.6 : prévient les ordinateurs connectés (sinon vu au plus tard sous 2 minutes)
   return r;
 }
 async function ergiMaj(B, id, f){
@@ -287,7 +291,8 @@ async function api(req, res, s, url){
       audit('ERGI', 'renouvellement clé QR', id); return envoyer(res, 200, {ok:true});
     }
     if(t === 'visage'){
-      const pid = String(b.pid || ''); const r = await modifierHopital(B, id, S => { const p = (S.personnel || []).find(x => x.id === pid); if(!p) throw new Error('Personne introuvable.'); if(S.bio) delete S.bio[pid]; S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:'Visage de ' + p.prenom + ' ' + p.nom + ' à réenregistrer (demande ERGI)'}); return p.prenom + ' ' + p.nom; });
+      const pid = String(b.pid || ''), Hv = await hopitaux(B), hv = Hv.find(x => x.id === id);   // MODIFIE 0.9.6 : la personne est cherchée dans l'hôpital complet (le personnel peut être en morceaux)
+      const r = await modifierHopital(B, id, S => { const p = ((hv && hv.S.personnel) || []).find(x => x.id === pid); if(!p) throw new Error('Personne introuvable.'); if(S.bio) delete S.bio[pid]; S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:'Visage de ' + p.prenom + ' ' + p.nom + ' à réenregistrer (demande ERGI)'}); return p.prenom + ' ' + p.nom; });
       audit('ERGI', 'réenregistrement visage', id + ' / ' + r); return envoyer(res, 200, {ok:true});
     }
     return envoyer(res, 400, {erreur:'Service inconnu.'});

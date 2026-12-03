@@ -14,7 +14,7 @@
    ========================================================= */
 (function(){   // AJOUTE : module isolé (aucune variable globale sauf window.OF)
   'use strict';   // AJOUTE : mode strict
-  var VERSION = '0.9.5';   // AJOUTE : numéro de version affiché
+  var VERSION = '0.9.6';   // MODIFIE 0.9.6 : numéro de version affiché (avant : 0.9.5)
   var OF = window.OF = {};   // AJOUTE : fonctions appelées depuis les boutons
   function journal(txt){ S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:txt}); }   // AJOUTE : ajout au journal (jamais de mot de passe)
   function compteDe(login){ return (S.comptes || []).find(function(c){ return c.login === login; }); }   // AJOUTE : compte par identifiant
@@ -248,7 +248,8 @@
     var id = p.id;   // AJOUTE : identifiant de la fiche
     return (S.pointages || []).some(function(x){ return x.pid === id; }) || (S.absences || []).some(function(x){ return x.pid === id; }) ||   // AJOUTE : pointages, absences
       (S.retards || []).some(function(x){ return x.pid === id; }) || (S.conges || []).some(function(x){ return x.pid === id; }) ||   // AJOUTE : retards, congés
-      (S.comptes || []).some(function(c){ return c.pid === id; }) || !!p.badge;   // AJOUTE : compte ou badge
+      (S.comptes || []).some(function(c){ return c.pid === id; }) || !!p.badge ||   // AJOUTE : compte ou badge
+      !!(S.dejaPointe && S.dejaPointe[id]);   // AJOUTE 0.9.6 : pointages archivés (plus de 14 jours)
   }
   var suppr0 = window.suppr;   // AJOUTE : suppression d'origine d'une fiche
   window.suppr = function(id){   // AJOUTE : jamais de suppression d'une fiche avec un historique

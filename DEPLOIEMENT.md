@@ -286,6 +286,27 @@ cd src && python3 build.py base-v0.5.html ../app/index.html && cd ../app && find
 
 **Le VPS** : l'offre KVM 2 (2 processeurs, 8 Go de mémoire, 100 Go de disque) est largement suffisante : VIGIE est limitée à 768 Mo de mémoire au total pour ses 4 conteneurs, le frontal à 128 Mo. Pensez au **renouvellement de l'offre avant le 16/12/2026** (renouvellement automatique actif dans hPanel) et passez les **sauvegardes Hostinger en quotidien** si l'offre le permet (en plus de la sauvegarde de nuit de la console VIGIE).
 
+## Passage à la 0.9.6 (montée en charge)
+
+<!-- AJOUTE 0.9.6 -->
+1. Sur le VPS, mettez la version à jour dans `.env`, puis déployez :
+   ```bash
+   cd /opt/vigie && git pull && sed -i 's/^VIGIE_VERSION=.*/VIGIE_VERSION=0.9.6/' .env && sudo bash deploiement/deployer.sh
+   ```
+2. Demandez aux utilisateurs de **recharger la page** (touche F5) ou utilisez « Recharger » dans la console ERGI pour chaque hôpital : un onglet resté ouvert sur l'ancienne version ne sait pas lire le nouveau format.
+3. Rien d'autre à faire : chaque hôpital passe au nouveau format (noyau + morceaux) au premier enregistrement. Les règles Firestore ne changent pas (les morceaux `hopitaux/<id>--…` sont déjà couverts).
+
+**Dimensionnement (essais du 3 décembre 2026)** :
+
+| | Avant (0.9.5) | 0.9.6 |
+|---|---|---|
+| Agents par hôpital | ~300 à 500 en confort, refus au-delà d'environ 2 000 (1 Mo) | 5 000 essayés (22 contrôles réussis), sans limite fixe |
+| Tableau de bord, 5 000 agents | 3,6 s (11 s avec une semaine de pointages) | 0,45 s |
+| Téléchargement par ordinateur connecté | Tout l'hôpital toutes les 15 s | Rien tant que rien ne change ; seulement les morceaux modifiés |
+| Utilisateurs de la plateforme (tous hôpitaux) | Chaque hôpital est indépendant | 5 000 utilisateurs et plus : Firestore s'adapte seul ; le VPS ne sert que les pages et les connexions |
+
+Au-delà d'environ **10 000 agents dans un même hôpital**, ou sur des téléphones très anciens, il faudra une étape suivante : que chaque poste ne charge que son service (lecture par service côté serveur).
+
 ## À savoir après la mise en ligne (0.9.5)
 
 <!-- AJOUTE 0.9.5 -->

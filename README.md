@@ -4,7 +4,23 @@
 
 VIGIE montre en temps réel ce qui se passe dans un établissement de santé : qui travaille, où sont les patients, quels lits sont libres. Il calcule aussi la paie. Il s'utilise dans un navigateur, sur ordinateur, tablette ou téléphone.
 
-> Version **0.9.5** (2 décembre 2026), version officielle. Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
+> Version **0.9.6** (3 décembre 2026), montée en charge. Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
+
+## Nouveautés de la 0.9.6 : montée en charge (3 décembre 2026)
+
+<!-- AJOUTE 0.9.6 -->
+Objectif : des hôpitaux de plusieurs milliers d'agents (essai automatique à 5 000 agents : `VIGIE_N=5000 node t_charge.js ../app`).
+
+| Problème (jusqu'à la 0.9.5) | Correction (0.9.6) |
+|---|---|
+| Tout l'hôpital dans **un seul document Firestore limité à 1 Mo** : envoi refusé au-delà d'environ 2 000 agents ; dès 900 Ko, seuls les 200 derniers pointages partaient en ligne | Hôpital découpé en **morceaux** d'environ 60 Ko (`src/charge.js`) : un noyau (comptes, établissement, réglages, journal, index) et des documents `hopitaux/<id>--m--…`. Seuls les morceaux modifiés sont envoyés |
+| Chaque ordinateur **retéléchargeait tout l'hôpital toutes les 15 s** | Un petit document « signal » annonce les changements : rien n'est téléchargé tant que rien ne change, puis seulement les morceaux modifiés |
+| Pointages conservés sans fin (10 000 par jour pour 5 000 agents) | Pointages de plus de 14 jours (retards : 400 jours) **archivés en ligne** (`hopitaux/<id>--arch--…`) ; la paie n'en a pas besoin |
+| localStorage limité à 5 Mo : **au-delà de 150 à 200 photos, l'enregistrement local échouait sans message** | Les gros hôpitaux sont enregistrés dans **IndexedDB** (plusieurs centaines de Mo) |
+| Statut de chaque agent calculé en parcourant tous les pointages : 3,6 s par affichage pour 5 000 agents | **Index des pointages par agent** : 6 ms pour 5 000 agents, tableau de bord en 0,45 s |
+| Service d'authentification : calcul du mot de passe bloquant (10 à 20 connexions par seconde au plus) | Calcul **asynchrone** sur tous les processeurs du serveur |
+
+Compatibilité : les hôpitaux enregistrés avant la 0.9.6 sont lus tels quels et passent au nouveau format au premier envoi. Le service d'authentification et la console ERGI lisent les comptes dans le noyau, comme avant ; la console rebâtit l'hôpital complet (`console/morceaux.js`).
 
 ## Complément du 3 décembre 2026 : légal, Google et visiteurs
 
@@ -90,7 +106,7 @@ VIGIE tourne sur le **VPS d'ERGI** (Hostinger), en conteneurs Docker, **indépen
 ```
 app/                Application assemblée (publiée par le conteneur vigie-web) : index.html, models/, vendor/
                     + pages et fichiers publics écrits à la main (03/12/2026) : mentions-legales.html, 404.html, robots.txt, sitemap.xml, icônes, apercu.jpg
-src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js)
+src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js ; 0.9.6 : patches_096.py, charge.js)
 tests/              Tests automatiques (Playwright) : non-régression, parcours, paie, synchronisation, XSS, sécurité
 console/            Console Admin ERGI et service d'authentification (voir console/README.md)
 deploiement/        Images Docker (web, serveur), Caddyfile de VIGIE, script deployer.sh
@@ -123,7 +139,7 @@ DEPLOIEMENT.md      Mise en ligne pas à pas
 
 - **Application web statique** : `app/index.html` contient l'interface et la logique (modules `VG` synchronisation et messagerie, `PP` parcours patient et lits, `RH` paie et congés, sécurité, `VIGIE_sync` fusion des modifications entre postes).
 - **Configuration** : `config.js`, généré au déploiement à partir du fichier `.env` (projet Firebase, adresse du service d'authentification).
-- **Données** : Firebase Cloud Firestore, **projet d'ERGI**. Chaque établissement a son document ; les ordinateurs d'un même hôpital partagent ses données. Depuis la 0.9.3, les modifications faites en même temps sur plusieurs postes sont **fusionnées** (transaction Firestore + fusion à trois voies) au lieu de s'écraser : plus de pointage perdu aux changements d'équipe (`tests/t_conflit.js`).
+- **Données** : Firebase Cloud Firestore, **projet d'ERGI**. Chaque établissement a son document (depuis la 0.9.6 : un noyau et des morceaux, voir « Nouveautés de la 0.9.6 ») ; les ordinateurs d'un même hôpital partagent ses données. Depuis la 0.9.3, les modifications faites en même temps sur plusieurs postes sont **fusionnées** (transaction Firestore + fusion à trois voies) au lieu de s'écraser : plus de pointage perdu aux changements d'équipe (`tests/t_conflit.js`).
 - **Authentification** : `console/vigie-auth.js` vérifie les mots de passe et remet un jeton Firebase par hôpital ; il est servi à la même adresse que VIGIE, sous `/auth`.
 - **Bibliothèques locales** (`app/vendor/`, aucun chargement depuis un CDN) : face-api (reconnaissance faciale), jsQR, read-excel-file, SDK Firebase 10.14.1.
 - **Hébergement** : VPS ERGI, conteneurs Docker sans droits root et en lecture seule ; HTTPS par le Caddy de VIGIE (certificats Let's Encrypt automatiques) ; aucun réseau partagé avec MbIA.
@@ -153,6 +169,7 @@ node t_conflit.js   ../app       # plusieurs postes modifient en même temps : r
 node t_094.js       ../app       # heure réelle, service / fonction / poste / statut, comptes rattachés au personnel (0.9.4)
 node t_095.js       ../app       # version officielle : paiement, mots de passe, droits, borne, départs, couleurs (0.9.5)
 node t_legal.js     ../app       # légal, Google, page 404 (0.9.5, 03/12/2026)
+node t_charge.js    ../app       # montée en charge : 3 000 agents, morceaux, archives, IndexedDB (0.9.6) ; VIGIE_N=5000 pour 5 000 agents
 ```
 
 Firestore est imité dans les tests : aucune donnée réelle n'est utilisée.

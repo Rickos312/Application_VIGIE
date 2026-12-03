@@ -20,6 +20,7 @@ FICHIERS = [  # AJOUTE : liste ordonnee des fichiers a afficher
     'src/secu.js',  # AJOUTE : module de securite (entierement en rouge)
     'console/vigie-auth.js',  # AJOUTE : service d'authentification (entierement en rouge)
     'firestore.rules',  # AJOUTE : regles d'acces a la base (entierement en rouge)
+    'src/charge.js',  # AJOUTE 0.9.6 : montee en charge (morceaux, archives, IndexedDB)
     'src/officiel.js',  # AJOUTE : version officielle 0.9.5 (si present)
     'src/organisation.js',  # AJOUTE : comptes et organisation 0.9.4
     'src/pp.js',  # AJOUTE : parcours patient
@@ -30,6 +31,8 @@ FICHIERS = [  # AJOUTE : liste ordonnee des fichiers a afficher
     'src/build.py',  # AJOUTE : assemblage de l'application
     'src/patches_094.py',  # AJOUTE : modifications 0.9.4
     'src/patches_095.py',  # AJOUTE : modifications 0.9.5 (si present)
+    'src/patches_096.py',  # AJOUTE 0.9.6 : modifications 0.9.6
+    'console/morceaux.js',  # AJOUTE 0.9.6 : lecture des morceaux par la console
 ]
 
 # AJOUTE : fichiers dont TOUT le code est de la securite

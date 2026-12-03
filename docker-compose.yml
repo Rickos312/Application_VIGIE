@@ -68,8 +68,8 @@ services:
         FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-}
         FIREBASE_MESSAGING_SENDER_ID: ${FIREBASE_MESSAGING_SENDER_ID:-}
         FIREBASE_APP_ID: ${FIREBASE_APP_ID:?renseignez FIREBASE_APP_ID dans .env}
-        VIGIE_VERSION: ${VIGIE_VERSION:-0.9.5}
-    image: vigie-web:${VIGIE_VERSION:-0.9.5}
+        VIGIE_VERSION: ${VIGIE_VERSION:-0.9.6}
+    image: vigie-web:${VIGIE_VERSION:-0.9.6}
     container_name: vigie-web
     tmpfs: ["/tmp:size=16m"]
     deploy: { resources: { limits: { memory: 128m } } }
@@ -82,7 +82,7 @@ services:
     build:
       context: .
       dockerfile: deploiement/serveur/Dockerfile
-    image: vigie-serveur:${VIGIE_VERSION:-0.9.5}
+    image: vigie-serveur:${VIGIE_VERSION:-0.9.6}
     container_name: vigie-auth
     command: ["node", "vigie-auth.js"]
     environment:
@@ -110,7 +110,7 @@ services:
   # (son propre conteneur, son propre reseau, son propre port local, ses propres donnees)
   console:
     <<: *securite
-    image: vigie-serveur:${VIGIE_VERSION:-0.9.5}
+    image: vigie-serveur:${VIGIE_VERSION:-0.9.6}
     container_name: vigie-console
     command: ["node", "vigie-console.js", "serveur"]
     depends_on:
