@@ -291,6 +291,10 @@ cd src && python3 build.py base-v0.5.html ../app/index.html && cd ../app && find
 <!-- AJOUTE 0.9.5 -->
 - **Hôpitaux en attente de validation** : seul leur administrateur pourra se connecter tant que vous ne les aurez pas validés. Pour un hôpital qui doit continuer à fonctionner normalement, cliquez sur « Valider / réactiver » dans la console ERGI.
 - **Nouveaux mots de passe** : les comptes recevront à leur prochaine connexion l'écran « Choisissez votre mot de passe » s'ils ont un mot de passe provisoire.
+<!-- AJOUTE 03/12/2026 -->
+- **Mentions légales** : elles sont à l'adresse https://vigie.ergisystems.com/mentions-legales.html. Si une information de la société change (siège, capital, représentant légal), modifiez `app/mentions-legales.html`, régénérez `app/EMPREINTES_SHA256.txt`, puis redéployez.
+- **Google** : déclarez le site dans Google Search Console (https://search.google.com/search-console), puis envoyez le plan du site `https://vigie.ergisystems.com/sitemap.xml`. L'aperçu des liens partagés se vérifie avec l'outil de partage de Facebook ou en envoyant le lien dans WhatsApp.
+- **Page 404** : une adresse inexistante affiche maintenant « Cette page n'existe pas » au lieu de l'accueil.
 
 ---
 

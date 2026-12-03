@@ -6,6 +6,14 @@ VIGIE montre en temps réel ce qui se passe dans un établissement de santé : q
 
 > Version **0.9.5** (2 décembre 2026), version officielle. Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
 
+## Complément du 3 décembre 2026 : légal, Google et visiteurs
+
+<!-- AJOUTE 03/12/2026 -->
+- **Mentions légales** : nouvelle page `app/mentions-legales.html` (éditeur, RCCM, siège, directeur de la publication, hébergeurs, propriété intellectuelle OAPI, données personnelles loi n° 001/2011 / CNPDCP, droit OHADA). Lien « Mentions légales » dans tous les pieds de page.
+- **Google** : description, image d'aperçu des liens partagés (`apercu.jpg`), icônes (`favicon-32.png`, `apple-touch-icon.png`, `icone-512.png`), `robots.txt` et `sitemap.xml`. Les photos ont un texte alternatif.
+- **Visiteurs** : page d'erreur `404.html` aux couleurs de VIGIE (Nginx ne renvoie plus l'accueil pour une adresse inconnue) ; bouton « Se connecter » de l'accueil plus lisible.
+- Test : `tests/t_legal.js`.
+
 ## Nouveautés de la 0.9.5 : version officielle (2 décembre 2026)
 
 <!-- AJOUTE 0.9.5 -->
@@ -81,6 +89,7 @@ VIGIE tourne sur le **VPS d'ERGI** (Hostinger), en conteneurs Docker, **indépen
 
 ```
 app/                Application assemblée (publiée par le conteneur vigie-web) : index.html, models/, vendor/
+                    + pages et fichiers publics écrits à la main (03/12/2026) : mentions-legales.html, 404.html, robots.txt, sitemap.xml, icônes, apercu.jpg
 src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js)
 tests/              Tests automatiques (Playwright) : non-régression, parcours, paie, synchronisation, XSS, sécurité
 console/            Console Admin ERGI et service d'authentification (voir console/README.md)
@@ -143,6 +152,7 @@ node t_auth.js      ../app       # base verrouillée : règles Firestore + servi
 node t_conflit.js   ../app       # plusieurs postes modifient en même temps : rien ne se perd (0.9.3)
 node t_094.js       ../app       # heure réelle, service / fonction / poste / statut, comptes rattachés au personnel (0.9.4)
 node t_095.js       ../app       # version officielle : paiement, mots de passe, droits, borne, départs, couleurs (0.9.5)
+node t_legal.js     ../app       # légal, Google, page 404 (0.9.5, 03/12/2026)
 ```
 
 Firestore est imité dans les tests : aucune donnée réelle n'est utilisée.

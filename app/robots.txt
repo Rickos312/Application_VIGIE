@@ -1,0 +1,11 @@
+# AJOUTE 0.9.5 : consignes pour les moteurs de recherche (Google, Bing...)
+# L'accueil et les mentions légales peuvent être référencés ; les fichiers techniques non.
+User-agent: *
+Allow: /$
+Allow: /mentions-legales.html
+Disallow: /auth/
+Disallow: /models/
+Disallow: /vendor/
+Disallow: /config.js
+
+Sitemap: https://vigie.ergisystems.com/sitemap.xml

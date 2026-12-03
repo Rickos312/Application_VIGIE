@@ -14,6 +14,7 @@
 #   6. Borne : « Pointage par le responsable », plus d'empreinte
 #   8. Messagerie : separateurs de jour, heure de chaque message, boite de reception
 #   9. Couleurs de presence : retard -> present (delai) -> heures sup -> a relever
+#  11. Legal, Google, visiteurs : lien « Mentions legales », textes alternatifs, bouton « Se connecter » lisible
 # =====================================================================
 
 from patches_094 import remplacer, remplacer_bloc  # AJOUTE : memes fonctions verifiees que la 0.9.4
@@ -142,6 +143,24 @@ def appliquer(h):  # AJOUTE : applique toutes les modifications 0.9.5 au code d'
                   "      return sep + '<div class=\"msgm ' + (moi ? 'moi' : '') + '\" title=\"' + esc(detailMsg(m, cid, moi)) + '\" data-info=\"' + esc(detailMsg(m, cid, moi)) + '\" style=\"--c:' + NIV[n].c + '\">'")
     h = remplacer(h, "'</div><div class=\"msgt\">' + heureMsg(m.t) + (moi ? ' · ' + etatLu(m, cid) : '') + '</div></div>';",
                   "'</div><div class=\"msgt\">' + heureSeule(m.t) + (moi ? ' · ' + etatLu(m, cid) : '') + '</div></div>';   // MODIFIE 0.9.5 : heure d'envoi seule")
+    # ---------------------------------------------------------------- 11. Légal, Google, visiteurs (03/12/2026)
+    # AJOUTE : lien « Mentions légales » dans les 6 pieds de page (accueil, connexion, création, paiement, application)
+    h = remplacer(h, "VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés",  # SUPPRIME : pied de page sans lien
+                  "VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés · <a class=\"lien-legal\" href=\"mentions-legales.html\" target=\"_blank\" rel=\"noopener\">Mentions légales</a>",  # AJOUTE : lien (nouvel onglet : la saisie en cours n'est pas perdue)
+                  6)
+    # MODIFIE : textes alternatifs des images (lecteurs d'écran, Google) ; avant : alt="" (vide)
+    h = remplacer(h, "<img src=\"${S.settings.logo}\" alt=\"\"",  # SUPPRIME : logo sans texte
+                  "<img src=\"${S.settings.logo}\" alt=\"Logo de l'établissement\"")  # AJOUTE
+    h = remplacer(h, "<div class=\"bpho\">${p.photo ? `<img src=\"${p.photo}\" alt=\"\">",  # SUPPRIME : photo du badge sans texte
+                  "<div class=\"bpho\">${p.photo ? `<img src=\"${p.photo}\" alt=\"Photo de ${esc(p.prenom || '')} ${esc(p.nom || '')}\">")  # AJOUTE
+    h = remplacer(h, "<div class=\"enres\"><img src=\"${meilleur.photo}\" alt=\"\">",  # SUPPRIME : photo reconnue sans texte
+                  "<div class=\"enres\"><img src=\"${meilleur.photo}\" alt=\"Photo de la personne reconnue\">")  # AJOUTE
+    h = remplacer(h, "<div class=\"pph\">${p.photo ? `<img src=\"${p.photo}\" alt=\"\">",  # SUPPRIME : photo du profil sans texte
+                  "<div class=\"pph\">${p.photo ? `<img src=\"${p.photo}\" alt=\"Photo de ${esc(p.prenom || '')} ${esc(p.nom || '')}\">")  # AJOUTE
+    # MODIFIE : bouton « Se connecter » de l'accueil plus lisible sur les photos (avant : fond blanc a 10 %, bordure a 30 %)
+    h = remplacer(h, ".landing header .btn{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.3)}",  # SUPPRIME
+                  ".landing header .btn{background:rgba(18,48,74,.55);color:#fff;border-color:rgba(255,255,255,.75);font-weight:600}"  # AJOUTE : fond bleu nuit, bordure nette
+                  ".lien-legal{color:inherit;text-decoration:underline}")  # AJOUTE : lien des pieds de page, couleur du texte autour
     return h  # AJOUTE : code modifie
 
 

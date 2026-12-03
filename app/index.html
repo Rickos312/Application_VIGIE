@@ -5,6 +5,22 @@
 <script src="config.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="VIGIE suit en temps réel la présence du personnel hospitalier : pointage par reconnaissance faciale, retards, absences, heures supplémentaires, badges, congés et paie. Par ERGI SYSTEMS NUMERIC, Libreville.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://vigie.ergisystems.com/">
+<meta name="theme-color" content="#12304a">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="VIGIE">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="VIGIE – Veille des équipes hospitalières">
+<meta property="og:description" content="VIGIE suit en temps réel la présence du personnel hospitalier : pointage par reconnaissance faciale, retards, absences, heures supplémentaires, badges, congés et paie. Par ERGI SYSTEMS NUMERIC, Libreville.">
+<meta property="og:url" content="https://vigie.ergisystems.com/">
+<meta property="og:image" content="https://vigie.ergisystems.com/apercu.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Logo VIGIE et slogan : pointage, retards, absences et badges du personnel hospitalier, en temps réel">
+<meta name="twitter:card" content="summary_large_image">
 <title>VIGIE – Veille des équipes hospitalières</title>
 <style>
 /* =========================================================
@@ -211,7 +227,7 @@ select.search{min-width:0}
 .landing .lbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;opacity:.35}
 .landing header{display:flex;align-items:center;gap:12px;padding:18px 34px}
 .landing header b{font-size:20px;letter-spacing:4px;display:block}.landing header small{color:#bfeee6;font-size:12px}
-.landing header .btn{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.3)}
+.landing header .btn{background:rgba(18,48,74,.55);color:#fff;border-color:rgba(255,255,255,.75);font-weight:600}.lien-legal{color:inherit;text-decoration:underline}
 .landing header .btn.pri{background:#fff;color:var(--navy);border-color:#fff;font-weight:600}
 .lslide{flex:1;display:grid;grid-template-columns:1fr 1.05fr;gap:40px;align-items:center;padding:10px 60px;animation:lin .6s ease}
 @keyframes lin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
@@ -658,7 +674,7 @@ input.ro{background:#f3f6f8;color:#40515f}
       </div>
     </header>
     <main class="content" id="view"></main>
-    <footer class="copy">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés</footer>
+    <footer class="copy">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés · <a class="lien-legal" href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a></footer>
   </div>
 </div>
 <div id="printzone" style="display:none"></div>
@@ -2971,7 +2987,7 @@ var qrcode = function() {
 const KEY = 'hopital.personnel.v3';
 // Logo de l'établissement (paramétrable) ; à défaut, une croix médicale
 const CROIX = '<svg viewBox="0 0 24 24" width="22" height="22" fill="#fff"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg>';
-function logoHop(px = 30){ return S.settings.logo ? `<img src="${S.settings.logo}" alt="" style="width:${px}px;height:${px}px;border-radius:8px;object-fit:cover;background:#fff">` : `<span class="hlogo" style="width:${px}px;height:${px}px;border-radius:8px">${CROIX}</span>`; }
+function logoHop(px = 30){ return S.settings.logo ? `<img src="${S.settings.logo}" alt="Logo de l'établissement" style="width:${px}px;height:${px}px;border-radius:8px;object-fit:cover;background:#fff">` : `<span class="hlogo" style="width:${px}px;height:${px}px;border-radius:8px">${CROIX}</span>`; }
 
 // Catégories de personnel (demande du tuteur : médical, paramédical, internes)
 const CATS = {
@@ -3254,7 +3270,7 @@ function vLogin(){
       <div style="margin-top:10px;display:flex;justify-content:space-between;font-size:12px"><a href="#" onclick="vLanding();return false">← Présentation</a><a href="#" onclick="vCreer();return false">Créer mon hôpital</a></div>
       <div class="mute" style="font-size:11px;margin-top:10px">Accès réservé au personnel autorisé. Chaque connexion est enregistrée.</div>
       
-    </form><div class="copy" style="position:absolute;bottom:0;left:0;right:0;border:0">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés</div></div></div>
+    </form><div class="copy" style="position:absolute;bottom:0;left:0;right:0;border:0">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés · <a class="lien-legal" href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a></div></div></div>
     `;
 }
 function connexion(e){
@@ -3711,7 +3727,7 @@ function badgeHTML(p){
   const st = statut(p), sc = ST[st.k] || ST.libre;
   return `<div class="bdg v7 ${actif(p) ? '' : 'off'}">
     <div class="bh">${logoHop(40)}<div class="bht"><b class="bhn">${esc((S.etab && S.etab.nom) || S.settings.hopital || '')}</b><small class="bhs">Badge professionnel</small></div></div>
-    <div class="bph"><div class="bpho">${p.photo ? `<img src="${p.photo}" alt="">` : avatarSVG(p)}</div></div>
+    <div class="bph"><div class="bpho">${p.photo ? `<img src="${p.photo}" alt="Photo de ${esc(p.prenom || '')} ${esc(p.nom || '')}">` : avatarSVG(p)}</div></div>
     <div class="nm">${esc(p.nom)} ${esc(p.prenom)}</div><div class="fn">${esc(p.fonction)}</div>
     <div class="svn">${esc(svcNom(p.serviceId))}</div>
     <div class="bbas"><div class="bmeta"><div><span>Matricule</span><b>${esc(p.matricule)}</b></div><div><span>Réf. hôpital</span><b>${esc(p.refHopital || refHopital())}</b></div><div><span>Code service</span><b>${esc(codeService(p))}</b></div></div>${qr(payloadBadge(p))}</div>
@@ -3899,7 +3915,7 @@ function vLanding(){
         <div class="row" style="margin-top:24px;gap:10px"><button class="btn pri big" onclick="vCreer()">Créer mon hôpital</button><button class="btn big ghost" onclick="vLogin()">J'ai déjà un compte</button></div></div>
     </div>
     <div class="lnav"><button onclick="slide(-1)" aria-label="Écran précédent">‹</button>${SLIDES.map((_, k) => `<i class="${k === SLIDE ? 'on' : ''}" onclick="SLIDE=${k};vLanding()"></i>`).join('')}<button onclick="slide(1)" aria-label="Écran suivant">›</button></div>
-    <div class="copy" style="border:0;background:transparent;color:#cfe6e2;padding:10px">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés</div>
+    <div class="copy" style="border:0;background:transparent;color:#cfe6e2;padding:10px">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés · <a class="lien-legal" href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a></div>
   </div>`;
   SLIDE_T = setInterval(() => slide(1), 7000);
 }
@@ -3954,7 +3970,7 @@ function vCreer(){
       ${corps}
       <div class="row" style="margin-top:18px">${st > 1 ? '<button class="btn" onclick="wEtape(-1)">Retour</button>' : ''}<span class="sp"></span>
         ${st < 3 ? '<button class="btn pri" onclick="wEtape(1)">Continuer</button>' : '<button class="btn pri" onclick="wTerminer()">Créer mon hôpital</button>'}</div>
-      <div class="copy" style="border:0;background:transparent;padding:16px 0 0">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés</div>
+      <div class="copy" style="border:0;background:transparent;padding:16px 0 0">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés · <a class="lien-legal" href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a></div>
     </div></div>`;
 }
 function lireEtape1(){ const v = k => $('#' + k).value.trim();
@@ -4062,7 +4078,7 @@ function vFormule(){
     <p class="pfsub">Un seul prix pour tout l'hôpital, quel que soit le nombre de services et de soignants.</p>
     ${cartesFormules()}
     <div class="pfnote">Paiement à l'étape suivante : carte bancaire, virement ou chèque.</div>
-    <div class="copy" style="border:0;background:transparent;color:#cfe6e2">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés</div>
+    <div class="copy" style="border:0;background:transparent;color:#cfe6e2">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés · <a class="lien-legal" href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a></div>
   </div>`;
 }
 function choisirFormule(f){
@@ -4118,7 +4134,7 @@ function vPaiement(){
         <div class="mute" style="font-size:11.5px;margin-top:10px;color:#cfe6e2">🔒 Paiement sécurisé</div>
       </div>
     </div>
-    <div class="copy" style="border:0;background:transparent;color:#cfe6e2">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés</div>
+    <div class="copy" style="border:0;background:transparent;color:#cfe6e2">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés · <a class="lien-legal" href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a></div>
   </div>`;
 }
 function lirePay(){ if($('#py_banque')) PAY.banque = $('#py_banque').value.trim(); if($('#py_cheque')) PAY.cheque = $('#py_cheque').value.trim(); if($('#py_mail')) S.etab.email = $('#py_mail').value.trim(); }
@@ -4528,7 +4544,7 @@ async function lancerEnrolement(pid){
       if(Math.max(...pris.map(d => distance(d, moy))) > 0.45){ $('#en_cam').style.display = 'none'; $('#en_s').innerHTML = '<b style="color:var(--alerte)">Enregistrement instable (plusieurs visages ou mauvaise lumière). Recommencez.</b>'; b.disabled = false; b.textContent = 'Recommencer'; return; }
       window._enr = {pid, moy, photo:meilleur.photo};
       $('#en_cam').style.display = 'none';
-      $('#en_res').style.display = ''; $('#en_res').innerHTML = `<div class="enres"><img src="${meilleur.photo}" alt=""><div><b>Enregistrement terminé</b><div class="mute" style="font-size:13px">${pris.length} images analysées en 5 secondes. Vérifiez la photo : elle sera affichée sur la fiche et sur le badge.</div></div></div>`;
+      $('#en_res').style.display = ''; $('#en_res').innerHTML = `<div class="enres"><img src="${meilleur.photo}" alt="Photo de la personne reconnue"><div><b>Enregistrement terminé</b><div class="mute" style="font-size:13px">${pris.length} images analysées en 5 secondes. Vérifiez la photo : elle sera affichée sur la fiche et sur le badge.</div></div></div>`;
       b.disabled = false; b.textContent = 'OK'; b.onclick = () => confirmerEnrolement();
       b.insertAdjacentHTML('beforebegin', `<button class="btn" id="en_r" onclick="this.remove();$('#en_b').onclick=null;lancerEnrolement('${pid}')">Recommencer</button>`);
       return;
@@ -4565,7 +4581,7 @@ function enregistrerPassage(p, mode){
 function resultat(ok, titre, sous, p){
   arreterCamera(); const z = $('#vz'); if(!z) return;
   z.innerHTML = `<div class="verdict ${ok ? 'ok' : 'ko'}"><div class="ic">${ok ? '✓' : '✕'}</div><b>${esc(titre)}</b><span>${esc(sous)}</span></div>
-    ${p ? `<div class="profil7"><div class="pph">${p.photo ? `<img src="${p.photo}" alt="">` : avatarSVG(p)}</div><div><b>${esc(p.prenom + ' ' + p.nom)}</b><span>${esc(p.fonction)}</span><span>${esc(svcNom(p.serviceId))}</span><span>Matricule ${esc(p.matricule)} · ${esc(codeService(p))}</span></div></div>` : ''}
+    ${p ? `<div class="profil7"><div class="pph">${p.photo ? `<img src="${p.photo}" alt="Photo de ${esc(p.prenom || '')} ${esc(p.nom || '')}">` : avatarSVG(p)}</div><div><b>${esc(p.prenom + ' ' + p.nom)}</b><span>${esc(p.fonction)}</span><span>${esc(svcNom(p.serviceId))}</span><span>Matricule ${esc(p.matricule)} · ${esc(codeService(p))}</span></div></div>` : ''}
     <div class="row" style="justify-content:center;gap:8px;margin-top:12px"><button class="btn" onclick="vBorne()">Terminer</button><button class="btn pri" onclick="vBorne();verifCamera()">Personne suivante</button></div>`;
 }
 function zoneVerif(html){ const door = $('#door'); door.classList.remove('okk', 'ko'); door.innerHTML = `<div class="row" style="justify-content:center">${logoHop(40)}<b>Porte du service · ${esc(svcNom(BORNE.sid))}</b></div><div id="vz" style="width:100%">${html}</div>`; }

@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- AJOUTE 0.9.5 : page d'erreur 404 de VIGIE (adresse inexistante), servie par Nginx (error_page 404) -->
+<html lang="fr">
+<head>
+<meta charset="utf-8"><!-- AJOUTE : encodage -->
+<meta name="viewport" content="width=device-width,initial-scale=1"><!-- AJOUTE : affichage mobile -->
+<title>Page introuvable – VIGIE</title><!-- AJOUTE : titre de l'onglet -->
+<meta name="robots" content="noindex"><!-- AJOUTE : Google ne doit pas référencer cette page -->
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><!-- AJOUTE : icône de l'onglet -->
+<meta name="theme-color" content="#12304a"><!-- AJOUTE : couleur de la barre du navigateur mobile -->
+<style>
+/* AJOUTE : mise en page centrée aux couleurs de VIGIE */
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#12304a,#0f766e);color:#fff;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:16px;box-sizing:border-box}
+.c{max-width:520px;text-align:center}
+img{width:96px;height:96px;border-radius:24px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.code{font-size:72px;font-weight:800;letter-spacing:6px;margin:14px 0 0;line-height:1}
+h1{font-size:24px;margin:8px 0}p{color:#d6f1ec;margin:8px 0 22px}
+a{display:inline-block;background:#fff;color:#12304a;font-weight:700;text-decoration:none;border-radius:10px;padding:12px 22px}
+a:hover,a:focus{background:#e3f1ef}
+small{display:block;margin-top:28px;color:#bfe0da;font-size:13px}
+</style>
+</head>
+<body>
+<main class="c">
+  <img src="/apple-touch-icon.png" alt="Logo VIGIE"><!-- AJOUTE : logo -->
+  <div class="code">404</div><!-- AJOUTE : code d'erreur -->
+  <h1>Cette page n'existe pas</h1>
+  <p>L'adresse saisie est incorrecte ou la page a été déplacée. Vos données et votre hôpital ne sont pas concernés.</p>
+  <a href="/">Revenir à VIGIE</a><!-- AJOUTE : un seul bouton, vers l'accueil -->
+  <small>VIGIE · © 2026 ERGI SYSTEMS NUMERIC</small>
+</main>
+</body>
+</html>

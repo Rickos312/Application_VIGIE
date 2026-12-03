@@ -96,6 +96,29 @@ h = h.replace(old, new)
 # 1.0 : config.js (configuration propre a chaque serveur) charge avant tout le reste
 h = h.replace('<head>', '<head>\n<script src="config.js"></script>', 1)
 h = h.replace('<head>', '<head>\n<meta http-equiv="Content-Security-Policy" content="' + CSP + '">', 1)
+# AJOUTE 0.9.5 : referencement Google et apercu des liens partages (WhatsApp, Facebook, LinkedIn)
+SITE = 'https://vigie.ergisystems.com'   # AJOUTE : adresse publique officielle
+DESCRIPTION = ("VIGIE suit en temps réel la présence du personnel hospitalier : pointage par reconnaissance faciale, "
+               "retards, absences, heures supplémentaires, badges, congés et paie. Par ERGI SYSTEMS NUMERIC, Libreville.")   # AJOUTE : texte affiche par Google sous le titre
+META = '\n'.join([   # AJOUTE : balises ajoutees dans <head>
+    '<meta name="description" content="' + DESCRIPTION + '">',   # AJOUTE : description Google
+    '<meta name="robots" content="index, follow">',   # AJOUTE : page d'accueil referencable
+    '<link rel="canonical" href="' + SITE + '/">',   # AJOUTE : adresse officielle (evite les doublons)
+    '<meta name="theme-color" content="#12304a">',   # AJOUTE : couleur de la barre du navigateur mobile
+    '<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">',   # AJOUTE : icone de l'onglet
+    '<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">',   # AJOUTE : icone sur l'ecran d'accueil du telephone
+    '<meta property="og:type" content="website">',   # AJOUTE : apercu des liens partages
+    '<meta property="og:site_name" content="VIGIE">',   # AJOUTE
+    '<meta property="og:locale" content="fr_FR">',   # AJOUTE
+    '<meta property="og:title" content="VIGIE – Veille des équipes hospitalières">',   # AJOUTE
+    '<meta property="og:description" content="' + DESCRIPTION + '">',   # AJOUTE
+    '<meta property="og:url" content="' + SITE + '/">',   # AJOUTE
+    '<meta property="og:image" content="' + SITE + '/apercu.jpg">',   # AJOUTE : image d'apercu 1200 x 630
+    '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">',   # AJOUTE
+    '<meta property="og:image:alt" content="Logo VIGIE et slogan : pointage, retards, absences et badges du personnel hospitalier, en temps réel">',   # AJOUTE
+    '<meta name="twitter:card" content="summary_large_image">',   # AJOUTE : apercu sur X (Twitter)
+])
+h = h.replace('<title>VIGIE', META + '\n<title>VIGIE', 1)   # AJOUTE : place juste avant le titre de la page
 # AJOUTE 0.9.4 : modifications du 02/12/2026 (heure reelle, service / fonction / poste / statut) : voir patches_094.py
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
