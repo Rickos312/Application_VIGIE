@@ -54,7 +54,7 @@ jobs:
         run: |
           set -eo pipefail
           # tests qui affichent OK / ECHEC : au moins un OK et aucun ECHEC
-          for t in t_conflit t_auth t_secu t_rh t_094 t_095 t_legal t_charge; do   # 0.9.4 : + t_094 ; 0.9.5 : + t_095 ; 03/12/2026 : + t_legal ; MODIFIE 0.9.6 : + t_charge
+          for t in t_conflit t_auth t_secu t_rh t_094 t_095 t_legal t_charge t_097; do   # 0.9.4 : + t_094 ; 0.9.5 : + t_095 ; 03/12/2026 : + t_legal ; 0.9.6 : + t_charge ; MODIFIE 0.9.7 : + t_097
             echo "== $t"; node $t.js ../app | tee /tmp/$t.log
             if grep -q '^ÉCHEC' /tmp/$t.log || ! grep -q '^OK' /tmp/$t.log; then echo "::error::$t en echec"; exit 1; fi
           done

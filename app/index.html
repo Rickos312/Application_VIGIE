@@ -4603,8 +4603,19 @@ async function verifCamera(){
   const candidats = S.personnel.filter(p => p.badge && aModele(p));
   if(!candidats.some(p => p.serviceId === BORNE.sid)){ return passerQR("Aucun visage n'est encore enregistré pour ce service"); }
   lbl.textContent = 'Chargement du module de reconnaissance…';
-  try { await chargerVisage(); VERIF.modeles = await Promise.all(candidats.map(async p => ({p, d: await dechiffrerModele(S.bio[p.id])}))); }
-  catch(e){ return passerQR('Le module de reconnaissance faciale est indisponible'); }
+  try { await chargerVisage(); }   // MODIFIE 0.9.7 : le chargement du module est verifie seul
+  catch(e){ return passerQR('Le module de reconnaissance faciale n\'a pas pu être chargé (connexion ou fichiers manquants)'); }   // MODIFIE 0.9.7 : message precis
+  const lus = await Promise.all(candidats.map(async p => { try { return {p, d: await dechiffrerModele(S.bio[p.id])}; } catch(e){ return {p, d:null}; } }));   // AJOUTE 0.9.7 : un echec ne bloque plus les autres
+  VERIF.modeles = lus.filter(m => m.d);   // AJOUTE 0.9.7 : seuls les visages lisibles sur ce poste sont compares
+  const illisibles = lus.filter(m => !m.d).map(m => m.p);   // AJOUTE 0.9.7 : visages enregistres sur un autre appareil
+  if(illisibles.length){   // AJOUTE 0.9.7
+    const cle = illisibles.map(p => p.id).sort().join(',');   // AJOUTE 0.9.7 : une seule ligne de journal par liste (pas a chaque passage)
+    if(window._bioIllisibles !== cle){ window._bioIllisibles = cle;   // AJOUTE 0.9.7
+      S.journal.unshift({t:new Date().toISOString(), txt:`Reconnaissance faciale : ${illisibles.length} visage(s) enregistré(s) sur un autre appareil, illisible(s) sur cette borne, à réenregistrer ici : ${illisibles.slice(0, 20).map(p => p.prenom + ' ' + p.nom).join(', ')}${illisibles.length > 20 ? '…' : ''}`}); save(); }   // AJOUTE 0.9.7
+  }
+  if(!VERIF.modeles.some(m => m.p.serviceId === BORNE.sid)){   // AJOUTE 0.9.7 : aucun visage lisible pour ce service
+    return passerQR('Les visages de ce service ont été enregistrés sur un autre appareil (ou les données du navigateur ont été effacées) : réenregistrez-les sur cette borne');   // AJOUTE 0.9.7
+  }
   let sansVisage = 0, depuis = Date.now(), debutA = null, echant = [];
   const tour = async () => {
     if(!FLUX || !$('#vc_v') || !VERIF) return;
@@ -6400,7 +6411,7 @@ function exportRetards(){
      Méthode : ajout par-dessus, le code d'origine n'est pas modifié.
      ========================================================= */
   var PP = window.PP = {};
-  var VERSION = '0.9.6';   // MODIFIE 0.9.6 (avant : 0.9.5)
+  var VERSION = '0.9.7';   // MODIFIE 0.9.7 (avant : 0.9.6)
   var FB_VER = '10.14.1';
   // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
   var FB_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;
@@ -8695,7 +8706,7 @@ function exportRetards(){
     try{
       var id = idHop(); if(!id || ERGI.envoyees >= 20) return;
       msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg] || /permission-denied|insufficient permissions/i.test(msg)) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
-      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.6', nav:String(navigator.userAgent).slice(0, 160)};   // MODIFIE 0.9.6 : version (avant : 0.9.5)
+      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.7', nav:String(navigator.userAgent).slice(0, 160)};   // MODIFIE 0.9.7 : version (avant : 0.9.6)
       PP.fb().then(function(f){ return f.fs.setDoc(f.fs.doc(f.db, 'ergi_erreurs', id + '--' + Date.now() + '--' + Math.random().toString(36).slice(2, 8)), o); }).catch(function(){});
     }catch(e){}
   }
@@ -8954,7 +8965,7 @@ function exportRetards(){
         patient complet » pour créer aussi les comptes du parcours patient.
      Méthode : ajout par-dessus (chargé en dernier), le code d'origine n'est pas modifié.
      ========================================================= */
-  var VERSION = '0.9.6';   // MODIFIE 0.9.6 (avant : 0.9.5)
+  var VERSION = '0.9.7';   // MODIFIE 0.9.7 (avant : 0.9.6)
 
   /* ---------------------------------------------------------------- utilitaires */
   function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
@@ -9336,7 +9347,7 @@ function exportRetards(){
    ========================================================= */
 (function(){   // AJOUTE : module isolé (aucune variable globale sauf window.OF)
   'use strict';   // AJOUTE : mode strict
-  var VERSION = '0.9.6';   // MODIFIE 0.9.6 : numéro de version affiché (avant : 0.9.5)
+  var VERSION = '0.9.7';   // MODIFIE 0.9.7 : numéro de version affiché (avant : 0.9.6)
   var OF = window.OF = {};   // AJOUTE : fonctions appelées depuis les boutons
   function journal(txt){ S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:txt}); }   // AJOUTE : ajout au journal (jamais de mot de passe)
   function compteDe(login){ return (S.comptes || []).find(function(c){ return c.login === login; }); }   // AJOUTE : compte par identifiant

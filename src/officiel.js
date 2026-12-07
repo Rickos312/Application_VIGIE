@@ -14,7 +14,7 @@
    ========================================================= */
 (function(){   // AJOUTE : module isolé (aucune variable globale sauf window.OF)
   'use strict';   // AJOUTE : mode strict
-  var VERSION = '0.9.6';   // MODIFIE 0.9.6 : numéro de version affiché (avant : 0.9.5)
+  var VERSION = '0.9.7';   // MODIFIE 0.9.7 : numéro de version affiché (avant : 0.9.6)
   var OF = window.OF = {};   // AJOUTE : fonctions appelées depuis les boutons
   function journal(txt){ S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:txt}); }   // AJOUTE : ajout au journal (jamais de mot de passe)
   function compteDe(login){ return (S.comptes || []).find(function(c){ return c.login === login; }); }   // AJOUTE : compte par identifiant

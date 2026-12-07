@@ -4,7 +4,16 @@
 
 VIGIE montre en temps réel ce qui se passe dans un établissement de santé : qui travaille, où sont les patients, quels lits sont libres. Il calcule aussi la paie. Il s'utilise dans un navigateur, sur ordinateur, tablette ou téléphone.
 
-> Version **0.9.6** (3 décembre 2026), montée en charge. Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
+> Version **0.9.7** (7 décembre 2026), correction de la reconnaissance faciale. Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
+
+## Nouveautés de la 0.9.7 : reconnaissance faciale (7 décembre 2026)
+
+<!-- AJOUTE 0.9.7 -->
+| Problème (jusqu'à la 0.9.6) | Correction (0.9.7) |
+|---|---|
+| Chaque visage est chiffré avec une clé propre au navigateur qui l'a enregistré. Un seul visage enregistré sur un autre appareil (ou après effacement des données du navigateur) faisait échouer le déchiffrement de tous : la borne passait au QR code pour tout le monde, avec le message trompeur « module de reconnaissance faciale indisponible ». | Chaque visage est déchiffré séparément : les visages illisibles sont ignorés, les autres restent reconnus. Le journal liste les agents dont le visage est à réenregistrer **sur cette borne**. Si aucun visage du service n'est lisible, la borne affiche la vraie raison. Test : `tests/t_097.js`. |
+
+À retenir : **enregistrez les visages sur la borne qui servira au pointage**. Un visage enregistré sur un autre ordinateur ne peut pas y être lu (protection des données biométriques).
 
 ## Nouveautés de la 0.9.6 : montée en charge (3 décembre 2026)
 
@@ -106,7 +115,7 @@ VIGIE tourne sur le **VPS d'ERGI** (Hostinger), en conteneurs Docker, **indépen
 ```
 app/                Application assemblée (publiée par le conteneur vigie-web) : index.html, models/, vendor/
                     + pages et fichiers publics écrits à la main (03/12/2026) : mentions-legales.html, 404.html, robots.txt, sitemap.xml, icônes, apercu.jpg
-src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js ; 0.9.6 : patches_096.py, charge.js)
+src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js ; 0.9.6 : patches_096.py, charge.js ; 0.9.7 : patches_097.py)
 tests/              Tests automatiques (Playwright) : non-régression, parcours, paie, synchronisation, XSS, sécurité
 console/            Console Admin ERGI et service d'authentification (voir console/README.md)
 deploiement/        Images Docker (web, serveur), Caddyfile de VIGIE, script deployer.sh
@@ -169,6 +178,7 @@ node t_conflit.js   ../app       # plusieurs postes modifient en même temps : r
 node t_094.js       ../app       # heure réelle, service / fonction / poste / statut, comptes rattachés au personnel (0.9.4)
 node t_095.js       ../app       # version officielle : paiement, mots de passe, droits, borne, départs, couleurs (0.9.5)
 node t_legal.js     ../app       # légal, Google, page 404 (0.9.5, 03/12/2026)
+node t_097.js       ../app       # reconnaissance faciale : un visage illisible ne bloque plus la borne (0.9.7)
 node t_charge.js    ../app       # montée en charge : 3 000 agents, morceaux, archives, IndexedDB (0.9.6) ; VIGIE_N=5000 pour 5 000 agents
 ```
 

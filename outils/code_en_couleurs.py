@@ -33,6 +33,7 @@ FICHIERS = [  # AJOUTE : liste ordonnee des fichiers a afficher
     'src/patches_095.py',  # AJOUTE : modifications 0.9.5 (si present)
     'src/patches_096.py',  # AJOUTE 0.9.6 : modifications 0.9.6
     'console/morceaux.js',  # AJOUTE 0.9.6 : lecture des morceaux par la console
+    'src/patches_097.py',  # AJOUTE 0.9.7 : reconnaissance faciale
 ]
 
 # AJOUTE : fichiers dont TOUT le code est de la securite

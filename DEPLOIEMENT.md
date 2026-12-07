@@ -286,6 +286,16 @@ cd src && python3 build.py base-v0.5.html ../app/index.html && cd ../app && find
 
 **Le VPS** : l'offre KVM 2 (2 processeurs, 8 Go de mémoire, 100 Go de disque) est largement suffisante : VIGIE est limitée à 768 Mo de mémoire au total pour ses 4 conteneurs, le frontal à 128 Mo. Pensez au **renouvellement de l'offre avant le 16/12/2026** (renouvellement automatique actif dans hPanel) et passez les **sauvegardes Hostinger en quotidien** si l'offre le permet (en plus de la sauvegarde de nuit de la console VIGIE).
 
+## Passage à la 0.9.7 (reconnaissance faciale)
+
+<!-- AJOUTE 0.9.7 -->
+1. Sur le VPS :
+   ```bash
+   cd /opt/vigie && git pull && sed -i 's/^VIGIE_VERSION=.*/VIGIE_VERSION=0.9.7/' .env && sudo bash deploiement/deployer.sh
+   ```
+2. Sur chaque borne : rechargez la page (`Cmd + Maj + R` sur Mac, `Ctrl + Maj + R` sur Windows) ; le bas du menu doit afficher 0.9.7.
+3. Ouvrez le **journal** de l'hôpital : la ligne « Reconnaissance faciale : … à réenregistrer ici » donne les agents dont le visage doit être réenregistré **sur cette borne**.
+
 ## Passage à la 0.9.6 (montée en charge)
 
 <!-- AJOUTE 0.9.6 -->

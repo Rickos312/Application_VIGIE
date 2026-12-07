@@ -50,7 +50,7 @@ for v in VIGIE_DOMAINE EMAIL_HTTPS FIREBASE_API_KEY FIREBASE_AUTH_DOMAIN FIREBAS
   [ -n "${!v:-}" ] || err "$v est vide dans .env"
 done
 [[ "$VIGIE_DOMAINE" =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || err "VIGIE_DOMAINE invalide : $VIGIE_DOMAINE"
-VERSION="${VIGIE_VERSION:-0.9.6}"   # MODIFIE 0.9.6 (avant : 0.9.5)
+VERSION="${VIGIE_VERSION:-0.9.7}"   # MODIFIE 0.9.7 (avant : 0.9.6)
 ok ".env complet (adresse : $VIGIE_DOMAINE, projet Firebase : $FIREBASE_PROJECT_ID)"
 
 CLE=secrets/cle-service-firebase.json

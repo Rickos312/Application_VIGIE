@@ -129,6 +129,8 @@ import patches_095   # AJOUTE 0.9.5 : passage en version officielle : voir patch
 h = patches_095.appliquer(h)   # AJOUTE 0.9.5
 import patches_096   # AJOUTE 0.9.6 : montee en charge : voir patches_096.py
 h = patches_096.appliquer(h)   # AJOUTE 0.9.6
+import patches_097   # AJOUTE 0.9.7 : reconnaissance faciale (visage illisible ne bloque plus la borne) : voir patches_097.py
+h = patches_097.appliquer(h)   # AJOUTE 0.9.7
 h = h.replace('</head>', '<style>\n' + css + '</style>\n</head>', 1)
 # MODIFIE 0.9.6 : + js8 (charge.js), charge en dernier (avant : js7 en dernier)
 h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5, js6, js7, js8)) + '</body>', 1)
