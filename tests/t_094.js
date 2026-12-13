@@ -1,18 +1,19 @@
-// VIGIE 0.9.4 : heure réelle, service / fonction / poste / statut, comptes rattachés au personnel, parcours patient complet
+// VIGIE 0.9.4 : heure réelle, service / fonction / poste / statut, comptes rattachés au personnel (MODIFIE 0.9.8 : création en arborescence)
 const H = require('./harness');
 const DIR = process.argv[2], PORT = +process.argv[3] || 8150;
 const log = [], ok = (t, v) => log.push((v ? 'OK   ' : 'ÉCHEC ') + t);
 async function creer(A, hop, parcours){
   await A.evaluate(h => { W = null; vCreer(); const v = (id, x) => { document.getElementById(id).value = x; }; v('w_nom', h); v('w_dg', 'Dr Paul MBA'); v('w_mdp', 'Secret-VIGIE-2026'); v('w_mdp2', 'Secret-VIGIE-2026'); v('w_adm', 'Mme Claire OBAME'); wEtape(1); }, hop);
   await A.waitForTimeout(300);
-  await A.evaluate(pc => {
-    W.comptes.forEach(c => { if(c.role === 'drh') c.nom = 'Mme Rose ELLA'; if(c.role === 'chef' && c.svc === 'Urgences') c.nom = 'Dr Jean NDONG'; if(c.role === 'major' && c.svc === 'Urgences') c.nom = 'M. Rodrigue OYONO'; });
-    if(pc){ ORG.parcours(true); W.pp.forEach((x, i) => { x.nom = 'Agent ' + ['ABA','BEKA','KOUMBA','DIBA','ELLA','FOGA','GABA','HOBA'][i]; }); W.pp[2].nom = W.pp[0].nom; }
+  await A.evaluate(pc => {   // MODIFIE 0.9.8 : comptes en arborescence (SUPPRIME : chef de service, case « Parcours patient complet »)
+    CPT.wAjouter('rh', 'Mme Rose ELLA'); CPT.wAjouter('major', 'M. Rodrigue OYONO', {svc:'Urgences'});
+    if(pc){ CPT.wAjouter('enrolement', 'Agent ABA'); CPT.wAjouter('caisse', 'Agent BEKA'); CPT.wAjouter('medecin', 'Dr Agent DIBA', {spec:'Médecine générale'});
+      CPT.wAjouter('labo', 'Agent ELLA', {labo:'Prise de sang'}); CPT.wAjouter('labo', 'Agent FOGA', {labo:'Radiologie'}); CPT.wAjouter('pharma', 'Agent ABA'); CPT.wAjouter('hospit', 'Agent HOBA'); }
     wEtape(1);
   }, parcours);
   await A.waitForTimeout(300);
   const etape = await A.evaluate(() => W && W.step);
-  await A.evaluate(() => { wTerminer(); choisirFormule('an1'); payer(); }); await A.waitForTimeout(2600);
+  await A.evaluate(() => { wTerminer();   /* MODIFIE 0.9.8 : plus de formule ni de paiement (SUPPRIME : choisirFormule('an1'); payer();) */ }); await A.waitForTimeout(2600);
   await A.evaluate(() => entrerDG()); await A.waitForTimeout(1200); await A.evaluate(() => { MDP_PROVISOIRES = []; closeM(); });
   return etape;
 }
@@ -36,33 +37,30 @@ async function creer(A, hop, parcours){
     return {L, nbPers:S.personnel.length};
   });
   const roles = r.L.map(x => x.login);
-  ok('Comptes créés : ' + roles.join(', '), ['admin', 'dg', 'rh', 'accueil', 'admission', 'secretariat', 'labo', 'imagerie', 'pharmacie', 'hospit'].every(l => roles.includes(l)) && !['triage', 'caisse', 'sortie'].some(l => roles.includes(l)) && roles.length === 13 && roles.some(l => /^chef/.test(l)) && roles.some(l => /^major/.test(l)) && roles.some(l => /^dr\./.test(l)));
+  ok('Comptes créés : ' + roles.join(', '), ['admin', 'dg', 'rh', 'enrolement', 'caisse', 'labo.sang', 'radiologie', 'pharmacie', 'hospit'].every(l => roles.includes(l)) && !['triage', 'sortie', 'accueil', 'admission', 'secretariat'].some(l => roles.includes(l)) && roles.length === 11 && !roles.some(l => /^chef/.test(l)) && roles.some(l => /^major/.test(l)) && roles.some(l => /^dr\./.test(l)));   // MODIFIE 0.9.8
   ok('Chaque compte est rattaché à une fiche du personnel', r.L.every(x => x.p && x.p.nom && x.p.svc && x.p.svc !== '—' && x.p.fnOk && x.p.poste));
   const de = l => r.L.find(x => x.login === l).p;
   ok('DG : Direction générale / Directeur général / poste Directeur général', de('dg').svc === 'Direction générale' && de('dg').fn === 'Directeur général' && de('dg').poste === 'Directeur général');
   ok('DRH : Ressources humaines / poste Directeur des ressources humaines', de('rh').svc === 'Ressources humaines' && de('rh').poste === 'Directeur des ressources humaines');
   ok('Administrateur : Informatique / Informaticien / Administrateur du logiciel', de('admin').svc === 'Informatique' && de('admin').fn === 'Informaticien' && de('admin').poste === 'Administrateur du logiciel');
-  const chef = r.L.find(x => /^chef/.test(x.login)).p;
-  ok('Chef des Urgences : Urgences / Médecin urgentiste / Chef de service (' + JSON.stringify(chef) + ')', chef.svc === 'Urgences' && chef.fn === 'Médecin urgentiste' && chef.poste === 'Chef de service');
+  const maj = r.L.find(x => /^major/.test(x.login)).p;   // MODIFIE 0.9.8 : plus de chef de service
+  ok('Major des Urgences : Urgences / Infirmier diplômé d\'État (' + JSON.stringify(maj) + ')', maj.svc === 'Urgences' && maj.fn === "Infirmier diplômé d'État");
   ok('Major : poste Major (surveillant de service)', r.L.find(x => /^major/.test(x.login)).p.poste === 'Major (surveillant de service)');
-  ok('Imagerie : compte examens « imagerie »', r.L.find(x => x.login === 'imagerie').ex === 'img' && de('imagerie').svc === 'Imagerie médicale / Radiologie');
-  ok('Même personne à l\'accueil et au secrétariat : une seule fiche', r.L.find(x => x.login === 'accueil').pid === r.L.find(x => x.login === 'secretariat').pid);
-  ok('Pas de compte triage, caisse ni sortie (accueil et admission)', !r.L.some(x => ['triage', 'caisse', 'sortie'].includes(x.login)));
+  ok('Labo radiologie : compte examens « imagerie »', r.L.find(x => x.login === 'radiologie').ex === 'img' && de('radiologie').svc === 'Imagerie médicale / Radiologie');   // MODIFIE 0.9.8
+  ok('Même personne à l\'enrôlement et à la pharmacie : une seule fiche', r.L.find(x => x.login === 'enrolement').pid === r.L.find(x => x.login === 'pharmacie').pid);   // MODIFIE 0.9.8
+  ok('Pas de compte triage ni sortie ; plus d\'accueil, d\'admission ni de secrétariat créés', !r.L.some(x => ['triage', 'sortie', 'accueil', 'admission', 'secretariat'].includes(x.login)));   // MODIFIE 0.9.8
   ok('Statut séparé (Titulaire par défaut)', r.L.every(x => x.p.statut === 'Titulaire'));
 
-  // ---------- 3. l'administrateur ne crée de compte que pour une personne du fichier du personnel
-  await A.evaluate(() => { closeM(); go('adm'); }); await A.waitForTimeout(500);
-  const form = await A.evaluate(() => ({sel:!!document.getElementById('ad_pers'), nomVisible:document.getElementById('ad_nom').type !== 'hidden'}));
-  ok('Formulaire de compte : choix dans le fichier du personnel (plus de nom libre)', form.sel && !form.nomVisible);
+  // ---------- 3. l'administrateur ne crée de compte que pour une personne du fichier du personnel (MODIFIE 0.9.8 : page Comptes, voir aussi t_comptes.js)
+  await A.evaluate(() => { closeM(); go('equipe'); CPT.sous('major'); }); await A.waitForTimeout(500);
+  ok('Page Comptes : choix dans le fichier du personnel (plus de nom libre)', await A.evaluate(() => !!document.getElementById('cpt_pers') && !document.getElementById('ad_nom')));
   const n0 = await A.evaluate(() => S.comptes.length);
-  await A.evaluate(() => { document.getElementById('ad_nom').value = 'Inconnu PERSONNE'; document.getElementById('ad_role').value = 'drh'; VG.roleChange(); VG.ajouter(); }); await A.waitForTimeout(300);
+  await A.evaluate(() => CPT.creer('inconnu', {svc:'Cardiologie'})); await A.waitForTimeout(300);
   ok('Personne absente du fichier : compte refusé', await A.evaluate(() => S.comptes.length) === n0);
-  const pid = await A.evaluate(() => { const p = {id:'t94', nom:'ONDO', prenom:'Marie', sexe:'F', fonction:'Cardiologue', poste:'Agent', statutPro:'Contractuel', categorie:'medical', serviceId:S.services.find(s => s.nom === 'Cardiologie').id, matricule:'T-94', equipe:'eqA'}; S.personnel.push(p); save(); render(); return p.id; });
-  await A.waitForTimeout(300);
-  await A.evaluate(id => { closeM(); go('adm'); }, pid); await A.waitForTimeout(400);
-  await A.evaluate(id => { const s = document.getElementById('ad_pers'); s.value = id; ORG.choisir('ad'); document.getElementById('ad_role').value = 'chef'; VG.roleChange(); ORG.choisir('ad'); VG.ajouter(); }, pid); await A.waitForTimeout(400);
+  const pid = await A.evaluate(() => { const p = {id:'t94', nom:'ONDO', prenom:'Marie', sexe:'F', fonction:"Infirmier diplômé d'État", poste:'Agent', statutPro:'Contractuel', categorie:'paramedical', serviceId:S.services.find(s => s.nom === 'Cardiologie').id, matricule:'T-94', equipe:'eqA'}; S.personnel.push(p); save(); return p.id; });
+  await A.evaluate(id => { closeM(); CPT.creer(id, {svc:'Cardiologie'}); }, pid); await A.waitForTimeout(400);
   const c = await A.evaluate(id => { const c = S.comptes.find(x => x.pid === id); const p = S.personnel.find(x => x.id === id); return c && {login:c.login, role:c.role, svc:c.svc, poste:p.poste, n:S.personnel.filter(x => x.nom === 'ONDO' && x.prenom === 'Marie').length}; }, pid);
-  ok('Compte créé pour une personne du fichier, rattaché à sa fiche ' + JSON.stringify(c), c && c.role === 'chef' && c.svc === 'Cardiologie' && c.poste === 'Chef de service' && c.n === 1);
+  ok('Compte créé pour une personne du fichier, rattaché à sa fiche ' + JSON.stringify(c), c && c.role === 'major' && c.svc === 'Cardiologie' && c.poste === 'Major (surveillant de service)' && c.n === 1);
 
   // ---------- 2. fiche du personnel : service, fonction, poste, statut
   const R = A;   // même ordinateur, la RH prend la main
@@ -93,12 +91,12 @@ async function creer(A, hop, parcours){
   });
   ok('Pointage d\'avant-hier ignoré (' + st.a + '), pointage de maintenant compté', ['attente', 'absent'].includes(st.a) && st.b === true);
 
-  // ---------- 4 (suite). case non cochée : pas de comptes du parcours
+  // ---------- 4 (suite). sans compte du parcours (MODIFIE 0.9.8 : plus de case « Parcours patient complet »)
   const B = await H.ordinateur(browser, 'b', url);
   await creer(B, 'Clinique Test Sans Parcours', false);
   const sans = await B.evaluate(() => S.comptes.map(c => c.role));
-  ok('Case non cochée : seulement DG, DRH, chefs, majors, administrateur (' + sans.join(',') + ')', sans.every(x => ['admin', 'dg', 'drh', 'chef', 'major'].includes(x)) && await B.evaluate(() => S.comptes.every(c => S.personnel.some(p => p.id === c.pid))));
-  ok('Version 0.9.7 affichée', (await A.evaluate(() => document.querySelector('.side .foot').textContent)).includes('0.9.7'));   // MODIFIE 0.9.7 (avant : 0.9.5, oublié en 0.9.6)
+  ok('Sans compte du parcours : seulement DG, DRH, major, administrateur (' + sans.join(',') + ')', sans.every(x => ['admin', 'dg', 'drh', 'major'].includes(x)) && await B.evaluate(() => S.comptes.every(c => S.personnel.some(p => p.id === c.pid))));
+  ok('Version 0.9.8 affichée', (await A.evaluate(() => document.querySelector('.side .foot').textContent)).includes('0.9.8'));   // MODIFIE 0.9.8 (avant : 0.9.7)
   ok('Aucune erreur JS (' + errs.join(' | ') + ')', !errs.length);
   console.log(log.join('\n'));
   await browser.close(); srv.close();

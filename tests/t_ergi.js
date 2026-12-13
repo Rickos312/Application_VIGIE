@@ -9,8 +9,8 @@ const log = [], ok = (t, v) => log.push((v ? 'OK   ' : 'ÉCHEC ') + t);
   const A = await H.ordinateur(browser, 'admin', url);
   await A.evaluate(h => { W = null; vCreer(); const v = (id, x) => { document.getElementById(id).value = x; }; v('w_nom', h); v('w_dg', 'Dr Paul MBA'); v('w_mdp', 'Secret-VIGIE-2026'); v('w_mdp2', 'Secret-VIGIE-2026'); v('w_adm', 'Mme Claire OBAME'); wEtape(1); }, HOP);
   await A.waitForTimeout(300);
-  await A.evaluate(() => { W.comptes.forEach(c => { if(c.role === 'drh') c.nom = 'Mme Rose ELLA'; }); wEtape(1); }); await A.waitForTimeout(300);
-  await A.evaluate(() => { wTerminer(); choisirFormule('an1'); payer(); }); await A.waitForTimeout(2600);
+  await A.evaluate(() => { CPT.wAjouter('rh', 'Mme Rose ELLA'); wEtape(1);   /* MODIFIE 0.9.8 : comptes en arborescence */ }); await A.waitForTimeout(300);
+  await A.evaluate(() => { wTerminer();   /* MODIFIE 0.9.8 : plus de formule ni de paiement (SUPPRIME : choisirFormule('an1'); payer();) */ }); await A.waitForTimeout(2600);
   await A.evaluate(() => entrerDG()); await A.waitForTimeout(1500); await A.evaluate(() => { MDP_PROVISOIRES = []; closeM(); });
   await A.waitForTimeout(3000);
   const id = await A.evaluate(() => PP.hop());
@@ -40,7 +40,7 @@ const log = [], ok = (t, v) => log.push((v ? 'OK   ' : 'ÉCHEC ') + t);
   // 5. erreur remontée
   await A.evaluate(() => { setTimeout(() => { throw new Error('Erreur de test VIGIE'); }, 0); }); await A.waitForTimeout(1200);
   const errs = [...H.STORE.keys()].filter(k => k.indexOf('ergi_erreurs/') === 0).map(k => H.STORE.get(k).data);
-  ok('Erreur technique remontée à ERGI (' + errs.length + ')', errs.some(e => /Erreur de test VIGIE/.test(e.msg) && e.hop === id && e.version === '0.9.7'));   // MODIFIE 0.9.7 (avant : 0.9.5, oublié en 0.9.6)
+  ok('Erreur technique remontée à ERGI (' + errs.length + ')', errs.some(e => /Erreur de test VIGIE/.test(e.msg) && e.hop === id && e.version === '0.9.8'));   // MODIFIE 0.9.8 (avant : 0.9.7)
   if(EXPORT){
     const o = {};
     for(const [k, r] of H.STORE){ const i = k.indexOf('/'); const col = k.slice(0, i), d = k.slice(i + 1); if(!r.data) continue; o[col] = o[col] || {}; o[col][d] = r.data; }

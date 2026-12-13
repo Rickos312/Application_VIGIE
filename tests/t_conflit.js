@@ -23,7 +23,7 @@ async function attendreCalme(postes){
   const A = await H.ordinateur(browser, 'borne-SAU', url);
   await A.evaluate(h => { W = null; vCreer(); const v = (id, x) => { document.getElementById(id).value = x; }; v('w_nom', h); v('w_dg', 'Dr Paul MBA'); v('w_mdp', 'Secret-VIGIE-2026'); v('w_mdp2', 'Secret-VIGIE-2026'); v('w_adm', 'Mme Claire OBAME'); wEtape(1); }, HOP);
   await A.waitForTimeout(300); await A.evaluate(() => wEtape(1)); await A.waitForTimeout(300);
-  await A.evaluate(() => { wTerminer(); choisirFormule('an1'); payer(); }); await A.waitForTimeout(2600);
+  await A.evaluate(() => { wTerminer();   /* MODIFIE 0.9.8 : plus de formule ni de paiement (SUPPRIME : choisirFormule('an1'); payer();) */ }); await A.waitForTimeout(2600);
   await A.evaluate(() => entrerDG()); await A.waitForTimeout(1500);
   const mdpDG = await A.evaluate(() => (MDP_PROVISOIRES.find(x => x.login === 'dg') || {}).mdp);
   await A.evaluate(() => { MDP_PROVISOIRES = []; closeM(); }); await calme(A);

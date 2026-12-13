@@ -34,6 +34,8 @@ FICHIERS = [  # AJOUTE : liste ordonnee des fichiers a afficher
     'src/patches_096.py',  # AJOUTE 0.9.6 : modifications 0.9.6
     'console/morceaux.js',  # AJOUTE 0.9.6 : lecture des morceaux par la console
     'src/patches_097.py',  # AJOUTE 0.9.7 : reconnaissance faciale
+    'src/comptes.js',  # AJOUTE 0.9.8 : comptes en arborescence
+    'src/patches_098.py',  # AJOUTE 0.9.8 : creation de l'hopital sans formule ni paiement, anciens formulaires de comptes supprimes
 ]
 
 # AJOUTE : fichiers dont TOUT le code est de la securite

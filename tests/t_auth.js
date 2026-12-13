@@ -48,9 +48,9 @@ async function post(chemin, corps){
   const A = await poste(browser, 'création', url);
   await A.evaluate(a => { W = null; vCreer(); const v = (id, x) => { document.getElementById(id).value = x; }; v('w_nom', a[0]); v('w_dg', 'Dr Paul MBA'); v('w_mdp', a[1]); v('w_mdp2', a[1]); v('w_adm', 'Mme Claire OBAME'); wEtape(1); }, [HOP, MDP]);
   await A.waitForTimeout(300);
-  await A.evaluate(() => { W.comptes.forEach(c => { if(c.role === 'drh') c.nom = 'Mme Rose ELLA'; }); wEtape(1); }); await A.waitForTimeout(300);
+  await A.evaluate(() => { CPT.wAjouter('rh', 'Mme Rose ELLA'); wEtape(1);   /* MODIFIE 0.9.8 : comptes en arborescence */ }); await A.waitForTimeout(300);
   const t0 = Date.now();
-  await A.evaluate(() => { wTerminer(); choisirFormule('an1'); payer(); });
+  await A.evaluate(() => { wTerminer();   /* MODIFIE 0.9.8 : plus de formule ni de paiement (SUPPRIME : choisirFormule('an1'); payer();) */ });
   await A.waitForSelector('.paywait.ok', {timeout:20000}).catch(() => {}); await A.waitForTimeout(300);
   await A.evaluate(() => entrerDG()); await A.waitForTimeout(1500); const PROV = await A.evaluate(() => { const p = MDP_PROVISOIRES.slice(); MDP_PROVISOIRES = []; closeM(); return p; });   // MODIFIE 0.9.5 : mots de passe provisoires gardés pour le test « en attente »
   for(let i = 0; i < 30 && !H.STORE.has('hopitaux/clinique-verrou-test'); i++) await A.waitForTimeout(500);

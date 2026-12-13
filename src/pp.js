@@ -12,7 +12,7 @@
      Méthode : ajout par-dessus, le code d'origine n'est pas modifié.
      ========================================================= */
   var PP = window.PP = {};
-  var VERSION = '0.9.7';   // MODIFIE 0.9.7 (avant : 0.9.6)
+  var VERSION = '0.9.8';   // MODIFIE 0.9.8 (avant : 0.9.7)
   var FB_VER = '10.14.1';
   // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
   var FB_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;
@@ -28,7 +28,11 @@
     secretaire:{nom:'Secrétariat médical',         txt:"suit la salle d'attente du médecin et appelle les patients"},
     examen:    {nom:'Examens (laboratoire, imagerie)', txt:"réalise les examens demandés puis renvoie le patient au médecin"},
     hospit:    {nom:'Hospitalisation',             txt:"installe le patient dans un lit et suit les lits disponibles"},
-    pharma:    {nom:'Pharmacie',                   txt:"délivre les premiers médicaments"}
+    pharma:    {nom:'Pharmacie',                   txt:"délivre les premiers médicaments"},
+    // AJOUTE 0.9.8 : sous-comptes du grand compte « Parcours du patient » (comptes.js)
+    enrolement:{nom:"Bureau d'enrôlement",         txt:"enregistre le patient à son arrivée (salle d'accueil), fait les formalités et la sortie"},   // AJOUTE 0.9.8
+    caisse:    {nom:'Caisse',                      txt:"encaisse les prestations du patient (salle d'admission, en attendant la case Caisse)"},   // AJOUTE 0.9.8
+    infirmier: {nom:'Infirmier',                   txt:"soigne les patients hospitalisés de son service et suit les lits"}   // AJOUTE 0.9.8
   };
   Object.keys(RPP).forEach(function(r){ if(!ROLES[r]) ROLES[r] = {nom:RPP[r].nom, menu:['parc', 'msg']}; });
   ['dg', 'admin', 'major', 'chef'].forEach(function(r){
@@ -53,7 +57,9 @@
     if(c && RPP[c.role]){
       var x = RPP[c.role].nom;
       if((c.role === 'medecin' || c.role === 'secretaire') && c.spec) x += ' : ' + c.spec;
-      if(c.role === 'examen') x += ' : ' + (c.ex === 'img' ? 'imagerie' : 'laboratoire');
+      if(c.role === 'medecin' && c.grade) x += ' (' + c.grade + ')';   // AJOUTE 0.9.8 : grade du médecin (Professeur ou Généraliste)
+      if(c.role === 'examen') x += ' : ' + (c.labo ? c.labo.toLowerCase() : (c.ex === 'img' ? 'imagerie' : 'laboratoire'));   // MODIFIE 0.9.8 : type d'examen du Labo (prise de sang, radiologie, scanner, IRM)
+      if(c.role === 'infirmier' && c.svc) x += ' : ' + c.svc;   // AJOUTE 0.9.8 : service de l'infirmier
       if(c.role === 'hospit' && c.svcLits){ var sv = (S.services || []).find(function(s){ return s.id === c.svcLits; }); if(sv) x += ' : ' + sv.nom; }
       return x;
     }
@@ -112,6 +118,13 @@
     return c;
   }
   function salleAdm(){ return cfg().combine ? 'accueil' : 'admission'; }
+  /* AJOUTE 0.9.8 : un médecin créé avec une spécialité absente du parcours lui ouvre sa salle de consultation */
+  PP.ajouterSpec = function(sp){   // AJOUTE 0.9.8 (appelé par comptes.js)
+    sp = String(sp || '').trim(); if(!sp || !S) return;   // AJOUTE 0.9.8
+    var c = cfg(); if(c.specs.some(function(x){ return norm(x) === norm(sp); })) return;   // AJOUTE 0.9.8 : déjà présente
+    c.specs.push(sp); S.parcours = c;   // AJOUTE 0.9.8 : enregistrée avec l'hôpital
+  };
+  PP.specs = function(){ return S ? cfg().specs.slice() : []; };   // AJOUTE 0.9.8 : consultations du parcours (spécialités proposées pour un compte Médecin)
   function salles(){
     var c = cfg(), L = [];
     if(c.combine) L.push({id:'accueil', nom:'Accueil et Admission', type:'accueil', court:'Accueil et Admission'});
@@ -149,12 +162,15 @@
     if(r === 'examen') L.push(c.ex === 'img' ? 'x:img' : 'x:labo');
     if(r === 'hospit') L.push('hospit');
     if(r === 'pharma') L.push('pharma');
+    if(r === 'enrolement'){ L.push('accueil'); L.push(salleAdm()); }   // AJOUTE 0.9.8 : l'enrôlement tient l'accueil (et fait la sortie à l'admission)
+    if(r === 'caisse') L.push(salleAdm());   // AJOUTE 0.9.8 : la caisse tient l'admission (formalités, caisse) en attendant la case Caisse
+    if(r === 'infirmier') L.push('hospit');   // AJOUTE 0.9.8 : l'infirmier suit les patients hospitalisés
     (c.postes || []).forEach(function(p){ L.push(p === 'admission' ? salleAdm() : p); });
     if(cfg().combine && L.indexOf('accueil') > -1 && L.indexOf('admission') < 0){ /* combiné : même salle */ }
     return L.filter(function(id, i){ return ex.indexOf(id) > -1 && L.indexOf(id) === i; });
   }
   function peutAgir(p){ return !!p && !p.fin && mesSalles().indexOf(p.sal) > -1; }
-  function voitLits(){ return cfg().hospit && !estDG() && (superviseur() || ['medecin', 'secretaire', 'hospit', 'pharma'].indexOf(USER.role) > -1); }
+  function voitLits(){ return cfg().hospit && !estDG() && (superviseur() || ['medecin', 'secretaire', 'hospit', 'pharma', 'infirmier'].indexOf(USER.role) > -1); }   // MODIFIE 0.9.8 : + infirmier
 
   /* ---------- catégories et bonshommes ---------- */
   var CAT = {
@@ -1088,13 +1104,8 @@
     return '<div class="grid" style="grid-template-columns:2fr 1fr;align-items:start" id="pp_cgrid"><div class="card"><h2 style="margin-top:0;font-size:16px">Comptes du parcours patient</h2>' +
       (L.length ? '<div style="overflow-x:auto"><table><tr><th>Nom</th><th>Poste</th><th>Identifiant</th><th>Statut</th><th></th></tr>' + lignesC + '</table></div>' : '<p class="mute">Aucun compte pour l\'instant. Créez au moins un compte Accueil, un compte Admission et un compte par médecin.</p>') +
       '<div class="pp-note">Un médecin a son propre compte : ses patients sont comptés à son nom. Plusieurs médecins de la même spécialité partagent la même salle d\'attente et prennent les patients à tour de rôle.</div></div>' +
-      '<div class="card pp-cfg"><h2 style="margin-top:0;font-size:16px">Créer un compte</h2><label>Nom complet<input type="text" id="pp_cn" placeholder="Ex. : Dr Marie ONDO"></label>' +
-      '<label>Poste<select id="pp_cr" onchange="PP.roleChange()">' + Object.keys(RPP).map(function(r){ return '<option value="' + r + '">' + RPP[r].nom + '</option>'; }).join('') + '</select></label>' +
-      '<div id="pp_cspec" style="display:none"><label>Consultation (salle d\'attente)<select id="pp_cs">' + c.specs.map(function(s){ return '<option>' + esc(s) + '</option>'; }).join('') + '<option value="">Toutes les consultations</option></select></label></div>' +
-      '<div id="pp_chos" style="display:none"><label>Service dont il gère les lits<select id="pp_ch"><option value="">Tous les services (petite structure)</option>' + (S.services || []).map(function(s){ return '<option value="' + s.id + '">' + esc(s.nom) + '</option>'; }).join('') + '</select></label></div>' +
-      '<div id="pp_cex" style="display:none"><label>Service d\'examens<select id="pp_ce"><option value="labo">Laboratoire</option><option value="img">Imagerie (radiologie)</option></select></label></div>' +
-      '<label>Postes supplémentaires (petites structures)</label><div class="pp-chk">' + optSalles([]) + '</div>' +
-      '<div class="pp-note" id="pp_crtxt"></div><button class="btn pri" style="width:100%;margin-top:10px" onclick="PP.creerCompte()">Créer le compte</button><div class="pp-note">Un mot de passe provisoire s\'affiche une seule fois.</div></div></div>';
+      '<div class="card pp-cfg"><h2 style="margin-top:0;font-size:16px">Créer un compte</h2><p class="pp-note" style="margin-top:0">Les comptes du parcours se créent sur la page Comptes, grand compte « Parcours du patient » : bureau d\'enrôlement, caisse, médecin, major, infirmier, labo, hospitalisation, pharmacie, ambulancier, brancardier.</p>' +   // MODIFIE 0.9.8
+      '<button class="btn pri" style="width:100%;margin-top:10px" onclick="go(\'equipe\')">Ouvrir la création des comptes</button></div></div>';   // MODIFIE 0.9.8 (SUPPRIME : formulaire nom, poste, consultation, service des lits, examens, postes supplémentaires)
   }
   PP.roleChange = function(){
     var r = (document.getElementById('pp_cr') || {}).value;
@@ -1104,52 +1115,11 @@
     var h2 = document.getElementById('pp_chos'); if(h2) h2.style.display = r === 'hospit' ? '' : 'none';
     if(t && RPP[r]) t.textContent = RPP[r].nom + ' : ' + RPP[r].txt + '.';
   };
-  function identPP(c){
-    var b = {accueil:'accueil', admission:'admission', medecin:'dr', secretaire:'secretariat', examen:c.ex === 'img' ? 'imagerie' : 'labo', hospit:'hospit', pharma:'pharmacie'}[c.role] || 'poste';
-    if(c.role === 'medecin'){ var mots = String(c.nom).replace(/^(dr|pr|docteur|professeur)\.?\s+/i, '').split(/\s+/); b += '.' + norm(mots[mots.length - 1] || 'medecin'); }
-    if(c.role === 'secretaire' && c.spec) b += '.' + norm(c.spec).split('-')[0];
-    return b.slice(0, 30);
-  }
-  PP.creerCompte = function(){
-    if(!gestion()) return;
-    var nom = (document.getElementById('pp_cn').value || '').trim(), role = document.getElementById('pp_cr').value;
-    if(!nom) return toast('Indiquez le nom de la personne.');
-    var c = {login:'', nom:nom, role:role, actif:true};
-    if(role === 'medecin' || role === 'secretaire'){ var sp = document.getElementById('pp_cs').value; if(sp) c.spec = sp; }
-    if(role === 'examen') c.ex = document.getElementById('pp_ce').value;
-    if(role === 'hospit'){ var hs = document.getElementById('pp_ch').value; if(hs) c.svcLits = hs; }
-    var post = Array.prototype.map.call(document.querySelectorAll('input[name="pp_postes"]:checked'), function(x){ return x.value; });
-    if(post.length) c.postes = post;
-    var liste = compteMod(), base = identPP(c), id = base, n = 2;
-    while(liste.some(function(x){ return x.login === id; })) id = base + n++;
-    var mp = mdpProvisoire(); Object.assign(c, hacherMdp(mp)); c.login = id;
-    liste.push(c); cfg();
-    S.journal.unshift({t:new Date().toISOString(), txt:'Compte créé : ' + nom + ' (' + RPP[role].nom + '), par ' + USER.nom});
-    save();
-    var box = document.getElementById('pp_comptes'); if(box) box.innerHTML = carteComptes();
-    try{ if(VIEW === 'equipe') render(); }catch(e){}
-    PP.roleChange();
-    modal('Compte créé', '<p><b>' + esc(nom) + '</b> peut maintenant se connecter (' + esc(window.descCompte(c)) + ').</p><table><tr><th>Nom</th><th>Identifiant</th><th>Mot de passe provisoire</th></tr><tr><td>' + esc(nom) + '</td><td><code>' + esc(id) + '</code></td><td><code>' + esc(mp) + '</code></td></tr></table><p class="mute" style="font-size:13px">Notez ou imprimez cet accès maintenant : le mot de passe ne sera plus affiché. Pour se connecter : nom de l\'hôpital, identifiant et mot de passe.</p>',
-      '<button class="btn" onclick="window.print()">Imprimer</button><button class="btn pri" onclick="closeM()">J\'ai noté l\'accès</button>');
-    var m = document.getElementById('modal'); if(m) m.classList.add('vg-top');
-  };
+  /* SUPPRIME 0.9.8 : identPP et PP.creerCompte (création d'un compte du parcours depuis l'organisation du parcours) : voir la page Comptes (comptes.js) */
   PP.regen = function(login){ if(window.VG && VG.regenConfirmer) VG.regenConfirmer(login); };
   PP.basculer = function(login){ if(window.VG && VG.basculer) VG.basculer(login); setTimeout(function(){ var b = document.getElementById('pp_comptes'); if(b) b.innerHTML = carteComptes(); }, 50); };
 
-  /* Page « Comptes de l'équipe » : on ajoute la carte des comptes du parcours */
-  var vEquipe0 = window.vEquipe;
-  window.vEquipe = function(){
-    var r = vEquipe0.apply(this, arguments);
-    try{
-      if(VIEW === 'equipe' && gestion()){
-        document.querySelectorAll('#view table tr').forEach(function(tr){ var code = tr.querySelector('code'); var c = code && compteDe(code.textContent); if(c && RPP[c.role]) tr.remove(); });
-        var v = document.getElementById('view'); v.insertAdjacentHTML('beforeend', '<div id="pp_comptes" style="margin-top:14px">' + carteComptes() + '</div>');
-        PP.roleChange();
-        if(innerWidth < 900){ var g = document.getElementById('pp_cgrid'); if(g) g.style.gridTemplateColumns = '1fr'; }
-      }
-    }catch(e){}
-    return r;
-  };
+  /* SUPPRIME 0.9.8 : enveloppe de vEquipe (carte des comptes du parcours ajoutée à « Comptes de l'équipe ») : la page Comptes (comptes.js) range tous les comptes par grand compte */
 
   /* ---------- Tableau de bord du directeur : nombre de patients du jour ---------- */
   function compteJour(){
@@ -1206,8 +1176,7 @@
   function admRoles(){
     try{
       document.querySelectorAll('#view table tr').forEach(function(tr){ var code = tr.querySelector('code'), c = code && compteDe(code.textContent); if(c && RPP[c.role] && tr.children[1]) tr.children[1].textContent = window.descCompte(c); });
-      var b = document.querySelector('#view button[onclick="VG.ajouter()"]');
-      if(b && gestion() && !document.getElementById('pp_admlien')) b.insertAdjacentHTML('afterend', '<div id="pp_admlien" class="mute" style="font-size:12px;margin-top:10px">Accueil, admission, médecins, examens, hospitalisation, pharmacie : <a href="#" onclick="PP.ST.vue=\'org\';go(\'parc\');return false">créer ces comptes dans Parcours patient &gt; Organisation</a>.</div>');
+      // SUPPRIME 0.9.8 : lien « créer ces comptes dans Parcours patient > Organisation » (le bouton VG.ajouter n'existe plus : la page Comptes crée tous les comptes)
     }catch(e){}
   }
   /* Aide et visite guidée des nouveaux postes */
@@ -1217,6 +1186,9 @@
     {t:'Voir tout le parcours d\'un patient', e:['Cliquez sur le bonhomme (sans glisser).', 'La fenêtre montre chaque étape, l\'heure d\'arrivée, la prise en charge et la durée.', '« Prendre en charge » indique que vous vous occupez du patient (point vert).']}
   ];
   var GUIDE_ROLE = {
+    enrolement:{t:"Créer un patient (bureau d'enrôlement)", e:['Votre salle est l\'accueil : écrivez le nom du patient puis cliquez sur sa catégorie (homme, femme, garçon, fille).', 'Glissez-le ensuite vers l\'admission (caisse).', 'En fin de parcours, vous faites aussi la sortie à l\'admission.']},   // AJOUTE 0.9.8
+    caisse:{t:'Caisse', e:['Votre salle est l\'admission : encaissez la consultation puis glissez le patient vers la consultation prévue.', 'Retour avec une ordonnance ou des examens : encaissez, puis renvoyez-le au service concerné.']},   // AJOUTE 0.9.8
+    infirmier:{t:'Infirmier', e:['Onglet « Lits » : lits libres et occupés de votre service.', 'Vous voyez les patients hospitalisés ; cliquez sur un patient pour voir son parcours.']},   // AJOUTE 0.9.8
     accueil:{t:'Créer un patient (accueil)', e:['Écrivez son nom dans votre salle.', 'Cliquez sur Homme, Femme, Petit garçon ou Petite fille.', 'VIGIE lui donne un numéro du jour et lance le chronomètre.', 'Glissez-le ensuite vers l\'admission. Erreur de saisie : cliquez sur le patient, « Erreur de saisie ».']},
     admission:{t:'Admission et sortie', e:['Faites les formalités et la caisse comme d\'habitude.', 'Glissez le patient sur la consultation prévue (gynécologie, pédiatrie…).', 'Retour avec des résultats : cliquez sur le patient, motif « Dépôt de résultats », payant ou gratuit.', 'En fin de parcours (« Sortie : formalités »), glissez le patient sur « Sortie ».']},
     medecin:{t:'Consultation', e:['Cliquez sur le patient puis « Prendre en charge » quand vous l\'appelez : votre temps de consultation est mesuré.', 'Examen : glissez-le sur le laboratoire ou l\'imagerie et cochez le ou les examens (seul le titre est affiché).', 'Hospitalisation : glissez-le sur « Hospitalisation » et choisissez un lit libre.', 'Sinon, renvoyez-le à l\'admission pour la sortie. Examen dans un autre établissement : « Examen à l\'extérieur ».']},

@@ -9,12 +9,15 @@
         VIGIE est lié à une fiche du personnel (DG, DRH et administrateur compris) ;
         l'administrateur choisit la personne dans le fichier du personnel, il ne
         peut plus saisir un nom inconnu.
-     4. Création de l'hôpital : DG, DRH, chefs de service, majors et administrateur,
-        chacun avec sa fiche (nom, service, fonction, poste) ; case « Parcours
-        patient complet » pour créer aussi les comptes du parcours patient.
+     4. Création de l'hôpital : chaque compte saisi reçoit sa fiche (nom, service,
+        fonction, poste).
+     MODIFIE 0.9.8 : les comptes se créent en arborescence (comptes.js) ; SUPPRIME 0.9.8 :
+        ancien tableau de l'étape 2, case « Parcours patient complet », choix d'une
+        personne dans les anciens formulaires (Administration, Comptes de l'équipe,
+        Organisation du parcours).
      Méthode : ajout par-dessus (chargé en dernier), le code d'origine n'est pas modifié.
      ========================================================= */
-  var VERSION = '0.9.7';   // MODIFIE 0.9.7 (avant : 0.9.6)
+  var VERSION = '0.9.8';   // MODIFIE 0.9.8 (avant : 0.9.7)
 
   /* ---------------------------------------------------------------- utilitaires */
   function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
@@ -111,8 +114,7 @@
     return titre + (p.prenom ? p.prenom + ' ' : '') + p.nom;
   }
 
-  /* Personne choisie dans le fichier du personnel (création d'un compte par l'administrateur) */
-  var PID_CHOISI = null;
+  /* SUPPRIME 0.9.8 : PID_CHOISI (personne choisie dans les anciens formulaires) : la page Comptes donne directement c.pid */
   /* Données saisies dans l'assistant de création de l'hôpital (fonction, service, poste du parcours) */
   var CREATION = null;
   function infoCreation(c){
@@ -149,7 +151,7 @@
       if(info && info.spec) c.spec = info.spec;
       var p = null;
       if(c.pid) p = S.personnel.find(function(x){ return x.id === c.pid; });
-      if(!p && PID_CHOISI) p = S.personnel.find(function(x){ return x.id === PID_CHOISI; });
+      // SUPPRIME 0.9.8 : if(!p && PID_CHOISI) … (anciens formulaires)
       if(!p && CREATION){ var d = decoupeNom(c.nom); p = S.personnel.find(function(x){ return x.creeAvecCompte && x.nom === d.nom && x.prenom === d.prenom; }); }   // même personne, plusieurs comptes
       if(!p) p = nouvelleFiche(c, info);
       c.pid = p.id;
@@ -181,176 +183,29 @@
     if(n){ try{ save(); }catch(e){} }
   }
 
-  /* ---------------------------------------------------------------- création d'un compte par l'administrateur
-     Le champ « Nom complet » est remplacé par le choix d'une personne du fichier du personnel. */
-  function optionsPersonnes(){
-    var L = (S.personnel || []).filter(function(p){ return actif(p) !== false; }).slice().sort(function(a, b){ return (a.nom + a.prenom).localeCompare(b.nom + b.prenom); });
-    var avec = {}; (comptes() || []).forEach(function(c){ if(c.pid && c.actif !== false) avec[c.pid] = (avec[c.pid] || 0) + 1; });
-    return '<option value="">Choisir la personne…</option>' + L.map(function(p){
-      return '<option value="' + esc(p.id) + '">' + esc(p.nom + ' ' + p.prenom) + ' – ' + esc(p.fonction || '') + ' · ' + esc(svcNom(p.serviceId)) + (avec[p.id] ? ' (a déjà un compte)' : '') + '</option>';
-    }).join('');
-  }
-  // pfx : préfixe des champs du formulaire (ad = Administration, eq = Comptes de l'équipe, pp = parcours patient)
-  var CHAMPS = {ad:{nom:'ad_nom', sexe:'ad_sexe', svc:'ad_svc'}, eq:{nom:'eq_nom', sexe:'eq_sexe', svc:'eq_svc'}, pp:{nom:'pp_cn'}};
-  function decorer(){
-    Object.keys(CHAMPS).forEach(function(k){
-      var f = CHAMPS[k], champ = document.getElementById(f.nom);
-      if(!champ || document.getElementById(k + '_pers')) return;
-      var lab = champ.closest('label');
-      champ.type = 'hidden'; champ.value = '';
-      var nl = document.createElement('label'); nl.className = 'full';
-      nl.innerHTML = 'Personne (fichier du personnel)<select id="' + k + '_pers" onchange="ORG.choisir(\'' + k + '\')">' + optionsPersonnes() + '</select>' +
-        '<span class="mute" style="font-size:11px;font-weight:400">Un compte est toujours rattaché à une personne connue de la RH. Si elle n\'apparaît pas, la RH doit d\'abord créer sa fiche (onglet Personnel).</span>';
-      if(lab){ lab.style.display = 'none'; lab.parentNode.insertBefore(nl, lab); }
-    });
-  }
-  window.ORG = {
-    // liste des personnes remise à jour (fiche créée pendant que le formulaire est ouvert)
-    actualiser:function(){ Object.keys(CHAMPS).forEach(function(k){ var s = document.getElementById(k + '_pers'); if(s){ var v = s.value; s.innerHTML = optionsPersonnes(); s.value = v; } }); },
-    choisir:function(k){
-      var f = CHAMPS[k], id = (document.getElementById(k + '_pers') || {}).value;
-      var p = S.personnel.find(function(x){ return x.id === id; });
-      var n = document.getElementById(f.nom); if(n) n.value = p ? nomComplet(p) : '';
-      if(p && f.sexe){ var se = document.getElementById(f.sexe); if(se && p.sexe) se.value = p.sexe; }
-      if(p && f.svc){ var sc = document.getElementById(f.svc); if(sc && p.serviceId) sc.value = p.serviceId; }
-    }
-  };
-  function avecPersonne(k, fn){
-    return function(){
-      var sel = document.getElementById(k + '_pers');
-      if(sel && !sel.value) return toast("Choisissez la personne dans le fichier du personnel : un compte ne peut être créé que pour une personne connue de la RH.");
-      if(sel) ORG.choisir(k);
-      PID_CHOISI = sel ? sel.value : null;
-      var avant = (S.comptes || []).length;
-      try{ return fn.apply(this, arguments); }
-      finally{
-        // comptes qui ne passent pas par appliquerComptes (parcours patient) : rattachement direct
-        if(PID_CHOISI && S.comptes && S.comptes.length > avant){
-          var p = S.personnel.find(function(x){ return x.id === PID_CHOISI; });
-          S.comptes.slice(avant).forEach(function(c){ if(!c.pid){ c.pid = PID_CHOISI; } });
-          if(p) S.comptes.slice(avant).forEach(function(c){ if(POSTE_ROLE[c.role] && (!p.poste || p.poste === 'Agent')) p.poste = POSTE_ROLE[c.role]; });
-          try{ save(); }catch(e){}
-        }
-        PID_CHOISI = null;
-        setTimeout(decorer, 0);
-      }
-    };
-  }
-  if(window.VG && VG.ajouter) VG.ajouter = avecPersonne('ad', VG.ajouter);
-  if(typeof window.ajouterCompte === 'function') window.ajouterCompte = avecPersonne('eq', window.ajouterCompte);
-  if(window.PP && PP.creerCompte) PP.creerCompte = avecPersonne('pp', PP.creerCompte);
+  /* SUPPRIME 0.9.8 : optionsPersonnes, CHAMPS, decorer, ORG.actualiser, ORG.choisir, avecPersonne,
+     enveloppes de VG.ajouter / ajouterCompte / PP.creerCompte et surveillance des formulaires :
+     ces anciens formulaires de création n'existent plus. La page Comptes (comptes.js) choisit
+     elle-même la personne dans le fichier du personnel. */
+  window.ORG = {};   // MODIFIE 0.9.8 : fonctions utiles à comptes.js (voir plus bas)
 
-  // formulaires redessinés sans passer par render() (page Organisation du parcours) : on les surveille aussi
-  var attente = false;
-  try{ new MutationObserver(function(){ if(attente) return; attente = true; setTimeout(function(){ attente = false; try{ decorer(); }catch(e){} }, 0); })
-    .observe(document.body, {childList:true, subtree:true}); }catch(e){}
-  // après chaque affichage : mise à niveau des données et formulaires de création de compte
+  // après chaque affichage : mise à niveau des données
   var render0 = window.render;
   window.render = function(){
     try{ miseANiveau(); }catch(e){}
     var r = render0.apply(this, arguments);
-    try{ decorer(); }catch(e){}
+    // SUPPRIME 0.9.8 : try{ decorer(); }catch(e){}
     try{ majHeure(); }catch(e){}
     return r;
   };
 
   /* =========================================================
      4. CRÉATION DE L'HÔPITAL
+     SUPPRIME 0.9.8 : PARCOURS (comptes du « Parcours patient complet »), preparer, etape2,
+        etape3, ORG.w, ORG.p, ORG.retirer, ORG.ajouter, ORG.parcours et les enveloppes de
+        vCreer / wEtape : l'étape 2 présente maintenant les 3 grands comptes (comptes.js).
      ========================================================= */
-  /* Comptes du parcours patient créés si la case « Parcours patient complet » est cochée.
-     MODIFIE (02/12/2026) : le triage, la caisse / facturation et la sortie n'ont PAS de compte :
-     le triage est fait par l'accueil, la caisse / facturation et la sortie par l'admission. */
-  var PARCOURS = [
-    // AJOUTE : desc = ce que fait le poste, affiché sous son nom dans l'assistant (le nom reste simple)
-    {k:'accueil',       lib:'Accueil',             role:'accueil',    svc:'Accueil',                         login:'accueil',     desc:"Accueille le patient, crée sa fiche et fait le triage."},
-    {k:'admissions',    lib:'Admissions',            role:'admission',  svc:'Admissions',                      login:'admission',   desc:"Formalités, caisse et facturation, choix de la consultation, sortie du patient."},   // MODIFIE : libellés simples, sans préciser triage / caisse / sortie
-    // SUPPRIME : comptes « triage » (accueil), « caisse » et « sortie » (admission) : pas de compte propre
-    {k:'secretariat',   lib:'Secrétariat médical',   role:'secretaire', svc:'Secrétariat médical',             login:'secretariat', desc:"Suit la salle d'attente du médecin et appelle les patients."},
-    {k:'consultations', lib:'Consultations',         role:'medecin',    svc:'Consultations externes',          login:'dr',          desc:"Reçoit le patient, demande les examens, décide de la sortie ou de l'hospitalisation."},
-    {k:'laboratoire',   lib:'Laboratoire',           role:'examen',     svc:'Laboratoire',                     login:'labo',        ex:'labo', desc:'Réalise les analyses demandées puis renvoie le patient au médecin.'},
-    {k:'imagerie',      lib:'Imagerie',              role:'examen',     svc:'Imagerie médicale / Radiologie',  login:'imagerie',    ex:'img',  desc:'Réalise les examens d\'imagerie puis renvoie le patient au médecin.'},
-    {k:'pharmacie',     lib:'Pharmacie',             role:'pharma',     svc:'Pharmacie',                       login:'pharmacie',   desc:'Délivre les premiers médicaments.'},
-    {k:'hospitalisation', lib:'Hospitalisation',     role:'hospit',     svc:'Hospitalisation',                 login:'hospit',      desc:'Installe le patient dans un lit et suit les lits disponibles.'}
-  ];
-  function preparer(){
-    if(!W) return;
-    if(W.parcoursComplet === undefined) W.parcoursComplet = false;
-    if(!W.pp) W.pp = PARCOURS.map(function(x){ return Object.assign({nom:''}, x, {fn:x.fn || fonctionDuRole(x)}); });
-    W.comptes.forEach(function(c){ if(!c.fn || !METIER[c.fn]) c.fn = fonctionDuRole(c); });
-  }
-  function optsSvc(v){ return S.services.map(function(s){ return '<option ' + (s.nom === v ? 'selected' : '') + '>' + esc(s.nom) + '</option>'; }).join(''); }
-  function etape2(){
-    var box = document.querySelector('.wbox'), t = box && box.querySelector('table.wtab'); if(!t) return;
-    var btn = t.nextElementSibling; if(btn && btn.tagName === 'BUTTON') btn.remove();
-    var lignes = W.comptes.map(function(c, i){
-      var fixe = c.role === 'dg' || c.role === 'drh';
-      return '<tr><td>' + (c.role === 'dg' ? '<b>Directeur général</b>' : '<select onchange="ORG.w(' + i + ',\'role\',this.value,1)">' + [['drh', 'Directeur des RH'], ['chef', 'Chef de service'], ['major', 'Major (surveillant)']].map(function(o){ return '<option value="' + o[0] + '"' + (c.role === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') + '</td>' +
-        '<td><input value="' + esc(c.nom) + '" placeholder="Nom et prénom" oninput="ORG.w(' + i + ',\'nom\',this.value)"></td>' +
-        '<td>' + (fixe ? '<span class="mute">' + esc(serviceDuRole(c)) + '</span>' : '<select onchange="ORG.w(' + i + ',\'svc\',this.value,1)">' + optsSvc(c.svc) + '</select>') + '</td>' +
-        '<td><select onchange="ORG.w(' + i + ',\'fn\',this.value)">' + optionsFonctions(c.fn) + '</select></td>' +
-        '<td>' + (c.role === 'dg' ? '<span class="mute" style="font-size:12px">Obligatoire</span>' : '<button class="btn sm dan" onclick="ORG.retirer(' + i + ')">Retirer</button>') + '</td></tr>';
-    }).join('');
-    var adm = '<tr><td><b>Administrateur</b></td><td>' + esc(W.etab.admin || '') + ' <span class="mute">(vous)</span></td><td><span class="mute">Informatique</span></td><td><span class="mute">Informaticien</span></td><td><span class="mute" style="font-size:12px">Étape 1</span></td></tr>';
-    t.innerHTML = '<tr><th>Poste</th><th>Nom et prénom</th><th>Service</th><th>Fonction</th><th></th></tr>' + lignes + adm;
-    var pp = '<button class="btn" style="margin-top:10px" onclick="ORG.ajouter()">Ajouter un chef de service ou un major</button>' +
-      '<div class="note" style="margin-top:14px"><label style="display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" id="w_pp"' + (W.parcoursComplet ? ' checked' : '') + ' onchange="ORG.parcours(this.checked)"> Parcours patient complet</label>' +
-      '<div class="mute" style="font-size:12px;margin-top:4px">Cochée : VIGIE crée aussi les comptes du parcours patient : accueil, admissions, secrétariat médical, consultations, laboratoire, imagerie, pharmacie, hospitalisation. Chacun a sa fiche du personnel. Non cochée : ces comptes ne sont pas créés (vous pourrez les ajouter plus tard).</div></div>';
-    if(W.parcoursComplet){
-      // MODIFIE : sous le nom de chaque poste, sa description (ce qu'il fait)
-      pp += '<table class="wtab" id="w_pptab" style="margin-top:10px"><tr><th>Poste du parcours</th><th>Nom et prénom</th><th>Service</th><th>Fonction</th></tr>' + W.pp.map(function(x, i){
-        return '<tr><td><b>' + esc(x.lib) + '</b>' + (x.desc ? '<div class="mute" style="font-size:11px;font-weight:400;max-width:220px">' + esc(x.desc) + '</div>' : '') + '</td><td><input value="' + esc(x.nom) + '" placeholder="Nom et prénom" oninput="ORG.p(' + i + ',\'nom\',this.value)"></td><td><span class="mute">' + esc(x.svc) + '</span></td>' +
-          '<td><select onchange="ORG.p(' + i + ',\'fn\',this.value)">' + optionsFonctions(x.fn) + '</select></td></tr>';
-      }).join('') + '</table><div class="mute" style="font-size:12px;margin-top:6px">Une même personne peut tenir plusieurs postes : saisissez le même nom, elle n\'aura qu\'une seule fiche.</div>';
-    }
-    t.insertAdjacentHTML('afterend', '<div id="w_ppbox">' + pp + '</div>');
-  }
-  function etape3(){
-    var rec = document.querySelector('.wbox table.recap'); if(!rec) return;
-    var tous = W.comptes.filter(function(c){ return c.nom.trim(); }).map(function(c){ return {nom:c.nom, poste:POSTE_ROLE[c.role] || 'Agent', svc:(c.role === 'dg' || c.role === 'drh') ? serviceDuRole(c) : c.svc, fn:c.fn}; });
-    tous.push({nom:W.etab.admin || 'Administrateur', poste:'Administrateur du logiciel', svc:'Informatique', fn:'Informaticien'});
-    if(W.parcoursComplet) W.pp.forEach(function(x){ if(x.nom.trim()) tous.push({nom:x.nom, poste:'Agent', svc:x.svc, fn:x.fn, lib:x.lib}); });
-    rec.querySelectorAll('tr').forEach(function(tr){
-      var th = tr.querySelector('th');
-      if(th && th.textContent === 'Comptes'){
-        tr.querySelector('td').innerHTML = tous.map(function(x){ return '<b>' + esc(x.nom) + '</b> – ' + esc(x.lib ? 'Parcours patient : ' + x.lib : x.poste) + '<br><span class="mute" style="font-size:12px">Service : ' + esc(x.svc) + ' · Fonction : ' + esc(x.fn) + ' · Poste : ' + esc(x.poste) + '</span>'; }).join('<br>');
-      }
-    });
-    rec.insertAdjacentHTML('beforeend', '<tr><th>Parcours patient complet</th><td>' + (W.parcoursComplet ? 'Oui : ' + W.pp.filter(function(x){ return x.nom.trim(); }).length + ' compte(s) du parcours' : 'Non') + '</td></tr>');
-    var note = document.querySelector('.wbox .note');
-    if(note) note.textContent += ' Chaque compte est rattaché à une fiche du personnel (nom, service, fonction, poste) que la RH complétera (date de naissance, téléphones, visage, badge).';
-  }
-  ORG.w = function(i, k, v, redessiner){
-    var c = W.comptes[i]; if(!c) return; c[k] = v;
-    if(k === 'role' || k === 'svc') c.fn = fonctionDuRole(c);
-    if(redessiner) window.vCreer();
-  };
-  ORG.p = function(i, k, v){ if(W.pp[i]) W.pp[i][k] = v; };
-  ORG.retirer = function(i){ if(W.comptes[i] && W.comptes[i].role !== 'dg'){ W.comptes.splice(i, 1); window.vCreer(); } };
-  ORG.ajouter = function(){ var s = S.services[0] ? S.services[0].nom : ''; W.comptes.push({role:'chef', nom:'', svc:s, fn:fonctionDuRole({role:'chef', svc:s})}); window.vCreer(); };
-  ORG.parcours = function(on){ W.parcoursComplet = !!on; window.vCreer(); };
-
-  var vCreer0 = window.vCreer;
-  window.vCreer = function(){
-    if(W) preparer();
-    var r = vCreer0.apply(this, arguments);
-    if(W) preparer();
-    try{ if(W && W.step === 2) etape2(); if(W && W.step === 3) etape3(); }catch(e){ if(window.console) console.error(e); }
-    return r;
-  };
-  var wEtape0 = window.wEtape;
-  window.wEtape = function(d){
-    if(W && W.step === 2 && d > 0){
-      var err = document.getElementById('w_err');
-      var sansFn = W.comptes.filter(function(c){ return c.nom.trim() && !METIER[c.fn]; });
-      if(sansFn.length){ if(err) err.textContent = 'Choisissez la fonction de ' + sansFn[0].nom + '.'; return; }
-      if(W.parcoursComplet){
-        var vide = W.pp.filter(function(x){ return !x.nom.trim(); });
-        if(vide.length){ if(err) err.textContent = 'Parcours patient complet : indiquez le nom de la personne pour : ' + vide.map(function(x){ return x.lib; }).join(', ') + '.'; return; }
-      }
-    }
-    return wEtape0.apply(this, arguments);
-  };
-  // identifiant des comptes du parcours créés avec l'hôpital
+  // identifiant des comptes créés avec l'hôpital : choisi par comptes.js (login0)
   var identifiant0 = window.identifiant;
   window.identifiant = function(c){
     if(c && c.login0){
@@ -362,18 +217,16 @@
   var wTerminer0 = window.wTerminer;
   window.wTerminer = function(){
     if(!W) return wTerminer0.apply(this, arguments);
-    preparer();
-    var ajout = W.parcoursComplet ? W.pp.filter(function(x){ return x.nom.trim(); }).map(function(x){
-      return {role:x.role, nom:x.nom.trim(), svc:x.svc, fn:x.fn, ex:x.ex, login0:x.login};
-    }) : [];
-    W.comptes = W.comptes.concat(ajout);
+    // MODIFIE 0.9.8 : plus de comptes « Parcours patient complet » ajoutés ici (SUPPRIME : W.parcoursComplet, W.pp)
     CREATION = W.comptes.filter(function(c){ return c.nom.trim(); }).map(function(c){
-      return {role:c.role, nom:c.nom.trim(), fn:c.fn, ex:c.ex, svc:(c.role === 'dg' || c.role === 'drh') ? serviceDuRole(c) : c.svc};
+      return {role:c.role, nom:c.nom.trim(), fn:c.fn, ex:c.ex, spec:c.spec, svc:c.svcFiche || ((c.role === 'dg' || c.role === 'drh') ? serviceDuRole(c) : c.svc)};   // MODIFIE 0.9.8 : svcFiche = service de la fiche quand le compte n'a pas de service (médecin)
     });
     CREATION.push({role:'admin', nom:(W.etab.admin || 'Administrateur').trim(), fn:'Informaticien', svc:'Informatique'});
     try{ return wTerminer0.apply(this, arguments); }
     finally{ CREATION = null; S_VU = null; }
   };
+  // AJOUTE 0.9.8 : fonctions partagées avec comptes.js
+  ORG.fonctionDuRole = fonctionDuRole; ORG.serviceDuRole = serviceDuRole; ORG.nomComplet = nomComplet; ORG.svOuCree = svOuCree; ORG.nouvelleFiche = nouvelleFiche;
 
   try{ var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION; }catch(e){}
 })();

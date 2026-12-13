@@ -4,7 +4,47 @@
 
 VIGIE montre en temps réel ce qui se passe dans un établissement de santé : qui travaille, où sont les patients, quels lits sont libres. Il calcule aussi la paie. Il s'utilise dans un navigateur, sur ordinateur, tablette ou téléphone.
 
-> Version **0.9.7** (7 décembre 2026), correction de la reconnaissance faciale. Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
+> Version **0.9.8** (12 décembre 2026), comptes en arborescence. Dépôt propriété d'ERGI SYSTEMS NUMERIC, à garder privé sur GitHub. Toute diffusion doit être autorisée par la direction.
+
+## Nouveautés de la 0.9.8 : comptes en arborescence (12 décembre 2026)
+
+<!-- AJOUTE 0.9.8 -->
+Une seule page **Comptes** (Paramètres > Gérer les comptes, ou Administration > Ouvrir la création des comptes) remplace les trois anciens formulaires de création (Comptes de l'équipe, Organisation du parcours, Administration), supprimés du code. Module `src/comptes.js`, modifications du code d'origine `src/patches_098.py`, test `tests/t_comptes.js`.
+
+| Grand compte | Sous-comptes |
+|---|---|
+| Administration | DG, RH, DAF, Autre |
+| Parcours du patient | Bureau d'enrôlement, Caisse, Médecin, Major, Infirmier, Labo, Hospitalisation, Pharmacie, Ambulancier, Brancardier, Autre |
+| Contrôle hygiène qualité | DT, Technicien de surface, Électricien, Plomberie, Informaticien, Frigoriste, Autre |
+
+**Règles**
+- Seul l'**administrateur** crée les comptes. Son propre compte est créé à l'étape 1 de la création de l'hôpital ; il n'apparaît pas dans l'arborescence.
+- Chaque compte est rattaché à une personne du fichier du personnel (règle de la 0.9.4). La RH garde la main sur la fiche : la page Comptes ne change ni son service ni sa fonction.
+- Un seul compte DG actif à la fois.
+- **Autre** : l'intitulé du poste est saisi à la main, avec son service.
+
+**Informations propres à certains sous-comptes**
+
+| Sous-compte | Informations | Ce qu'il fait dans VIGIE 0.9.8 |
+|---|---|---|
+| Médecin | Grade (Professeur ou Généraliste), spécialité, quote-part (25 000 F pour un Professeur, 15 000 F pour un Généraliste par défaut, réglables sur la page et modifiables pour chaque médecin) | Sans service. Sa spécialité lui donne sa salle de consultation ; si elle n'existe pas dans le parcours, elle est ajoutée. |
+| Labo | Prise de sang, radiologie, scanner ou IRM | Prise de sang : salle du laboratoire ; radiologie, scanner, IRM : salle de l'imagerie. |
+| Major, Infirmier | Service, obligatoire | Le major garde ses droits (présence, borne, congés, lits) ; l'infirmier voit l'hospitalisation et les lits. |
+| Bureau d'enrôlement | — | Salle d'accueil (création du patient) et salle d'admission (sortie). |
+| Caisse | — | Salle d'admission (formalités et caisse), en attendant une case Caisse. |
+| Hospitalisation, Pharmacie | — | Comme avant. |
+| DAF, Ambulancier, Brancardier, Contrôle hygiène qualité, Autre | — | Connexion et messagerie ; leurs fonctions propres viendront plus tard. |
+
+**Création de l'hôpital** : l'assistant garde 3 étapes (Votre hôpital, Les comptes, Vérification).
+- Étape 2 : les 3 grands comptes s'affichent sur des photos VIGIE ; un clic ouvre les sous-comptes, où l'on saisit le nom des personnes ; un bouton ramène aux 3 grands comptes. Le DG est obligatoire.
+- À la fin, on **entre directement dans l'hôpital** : plus de choix de formule ni de paiement. L'hôpital reste en attente jusqu'à sa validation par ERGI SYSTEMS NUMERIC (contrôle fait par le serveur, inchangé) ; l'abonnement est enregistré par ERGI dans sa console.
+- La fenêtre **Accès de votre équipe** donne les mots de passe provisoires, rangés par grand compte et par sous-compte ; elle est imprimable. Chacun choisit son mot de passe à la première connexion.
+
+**Supprimé du code** : l'ancien tableau de l'étape 2 (DG, RH, chefs de service, majors), la case « Parcours patient complet », les pages de formule et de paiement, la page « Comptes de l'équipe » (`vEquipe`, `ajouterCompte`), la carte « Créer un compte » de l'Administration (`VG.ajouter`) et celle de l'organisation du parcours (`PP.creerCompte`).
+
+**Anciens postes** : on ne crée plus de chef de service, de secrétariat médical, d'accueil ni d'admission. Les comptes existants de ces postes se connectent toujours ; la page Comptes les liste à part.
+
+**Pas encore dans cette version** : la fiche patient et l'identifiant du bureau d'enrôlement (QR code, bracelet), la facture du patient, la case Caisse, la case Médecin unique et le compte Urgences. Le parcours garde le fonctionnement de la 0.9.7 (patients anonymes).
 
 ## Nouveautés de la 0.9.7 : reconnaissance faciale (7 décembre 2026)
 
@@ -47,7 +87,7 @@ Compatibilité : les hôpitaux enregistrés avant la 0.9.6 sont lus tels quels e
   - plus de bouton de rechargement ;
   - le mot de passe « demo » n'ouvre plus rien.
   L'écran de connexion garde seulement le nom de l'hôpital, l'identifiant, le mot de passe, « Se connecter » et « Mot de passe oublié ? ».
-- **Paiement.**
+- **Paiement** (supprimé en 0.9.8 : plus de formule ni de paiement à la création de l'hôpital).
   - Plus aucune mention de démonstration.
   - L'hôpital est activé « après validation par ERGI SYSTEMS NUMERIC ».
   - En attendant, seul l'administrateur peut se connecter, avec un bandeau ; les autres comptes sont refusés par le serveur.
@@ -90,7 +130,7 @@ Compatibilité : les hôpitaux enregistrés avant la 0.9.6 sont lus tels quels e
 - **Heure réelle** : l'heure simulée (curseur et bouton « Maintenant ») est supprimée. VIGIE n'utilise que la date et l'heure de l'ordinateur ; le tableau de bord se met à jour chaque minute, et les pointages des jours précédents ne comptent plus pour aujourd'hui.
 - **Service, fonction, poste et statut** : quatre informations distinctes dans la fiche du personnel. Service = lieu de travail ; fonction = métier ou spécialité ; poste = responsabilité hiérarchique ; statut = titulaire, contractuel, vacataire, interne, externe / stagiaire (« interne » et « externe » ne sont plus des fonctions). Exemple : Dr Paul MBA, service Cardiologie, fonction Cardiologue, poste Chef de service. Nouvelles listes : 55 services en 4 pôles, 75 fonctions, 7 postes. Les anciennes fiches sont converties automatiquement (« Infirmier·ère interne » → fonction Infirmier diplômé d'État, statut Interne).
 - **Tout compte est rattaché à une personne connue de la RH** : chaque compte (DG, DRH et administrateur compris) est lié à une fiche du personnel. Pour créer un compte, l'administrateur choisit la personne dans le fichier du personnel ; il ne peut plus saisir un nom inconnu. Les comptes des hôpitaux existants reçoivent leur fiche automatiquement.
-- **Création de l'hôpital** : comptes du DG, de la DRH, des chefs de service, des majors et de l'administrateur, chacun avec sa fiche (nom, service, fonction, poste). Case **« Parcours patient complet »** : cochée, VIGIE crée aussi les comptes de l'accueil, des admissions, du secrétariat médical, des consultations, du laboratoire, de l'imagerie, de la pharmacie et de l'hospitalisation.
+- **Création de l'hôpital** : comptes du DG, de la DRH, des chefs de service, des majors et de l'administrateur, chacun avec sa fiche (nom, service, fonction, poste). Case **« Parcours patient complet »** : cochée, VIGIE crée aussi les comptes de l'accueil, des admissions, du secrétariat médical, des consultations, du laboratoire, de l'imagerie, de la pharmacie et de l'hospitalisation. *Remplacée en 0.9.8 par les 3 grands comptes.*
 
 ## Fonctions
 
@@ -104,7 +144,7 @@ Compatibilité : les hôpitaux enregistrés avant la 0.9.6 sont lus tels quels e
 | Lits | Chaque service déclare ses lits, le major confirme ; libres en vert, occupés en rouge |
 | Paie et congés | Bulletins calculés à partir des heures pointées (CNSS, CNAMGS, IRPP, TCS), avances, livre de paie, congés |
 | Messagerie | Messages entre postes, avec priorité |
-| Administration | Comptes et rôles, sauvegarde, synchronisation, journal des connexions |
+| Administration | Comptes en arborescence (Administration, Parcours du patient, Contrôle hygiène qualité), sauvegarde, synchronisation, journal des connexions |
 
 ## Mise en ligne
 
@@ -115,7 +155,7 @@ VIGIE tourne sur le **VPS d'ERGI** (Hostinger), en conteneurs Docker, **indépen
 ```
 app/                Application assemblée (publiée par le conteneur vigie-web) : index.html, models/, vendor/
                     + pages et fichiers publics écrits à la main (03/12/2026) : mentions-legales.html, 404.html, robots.txt, sitemap.xml, icônes, apercu.jpg
-src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js ; 0.9.6 : patches_096.py, charge.js ; 0.9.7 : patches_097.py)
+src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js ; 0.9.6 : patches_096.py, charge.js ; 0.9.7 : patches_097.py ; 0.9.8 : patches_098.py, comptes.js)
 tests/              Tests automatiques (Playwright) : non-régression, parcours, paie, synchronisation, XSS, sécurité
 console/            Console Admin ERGI et service d'authentification (voir console/README.md)
 deploiement/        Images Docker (web, serveur), Caddyfile de VIGIE, script deployer.sh
@@ -160,7 +200,7 @@ cd src
 python3 build.py base-v0.5.html ../app/index.html
 ```
 
-`base-v0.5.html` est la version 0.5 figée. Les modules s'y ajoutent sans modifier son code, à deux exceptions près : le chargement du SDK Firebase, qui passe en local, et les remplacements de la 0.9.4 (`src/patches_094.py` : heure réelle, listes des services et des fonctions, champs poste et statut), chacun vérifié et commenté (ancien texte → nouveau texte). Le module `src/organisation.js`, chargé en dernier, rattache les comptes au fichier du personnel et gère la case « Parcours patient complet ».
+`base-v0.5.html` est la version 0.5 figée : on ne le modifie jamais. Ses changements passent par `build.py` (SDK Firebase en local, configuration, envoi par transaction) et par les remplacements de `src/patches_094.py` à `src/patches_098.py`, chacun vérifié (le texte remplacé doit exister une seule fois) et commenté. Les modules `src/*.js` s'ajoutent ensuite, dans cet ordre : `pp.js`, `rh.js`, `accueil.js`, `secu.js`, `sync.js`, `organisation.js` (comptes rattachés au fichier du personnel), `officiel.js`, `charge.js`, puis `comptes.js` (comptes en arborescence), chargé en dernier. <!-- MODIFIE 0.9.8 -->
 
 ## Tests
 
@@ -176,10 +216,11 @@ node t_ergi.js      ../app       # liaison avec la console ERGI : suspension, ba
 node t_auth.js      ../app       # base verrouillée : règles Firestore + service d'authentification ERGI
 node t_conflit.js   ../app       # plusieurs postes modifient en même temps : rien ne se perd (0.9.3)
 node t_094.js       ../app       # heure réelle, service / fonction / poste / statut, comptes rattachés au personnel (0.9.4)
-node t_095.js       ../app       # version officielle : paiement, mots de passe, droits, borne, départs, couleurs (0.9.5)
+node t_095.js       ../app       # version officielle : mots de passe, droits, borne, départs, couleurs (0.9.5 ; paiement supprimé en 0.9.8)
 node t_legal.js     ../app       # légal, Google, page 404 (0.9.5, 03/12/2026)
 node t_097.js       ../app       # reconnaissance faciale : un visage illisible ne bloque plus la borne (0.9.7)
 node t_charge.js    ../app       # montée en charge : 3 000 agents, morceaux, archives, IndexedDB (0.9.6) ; VIGIE_N=5000 pour 5 000 agents
+node t_comptes.js   ../app       # comptes en arborescence : 3 grands comptes, sous-comptes, médecin, labo, droits, anciens formulaires supprimés (0.9.8)
 ```
 
 Firestore est imité dans les tests : aucune donnée réelle n'est utilisée.

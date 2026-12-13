@@ -27,10 +27,8 @@ const MDP = 'MotDePasseTest2026';   // AJOUTE : mot de passe des comptes de test
   await ev(() => { S.etab = {nom:'Hôpital de test'}; save(); });   // AJOUTE : établissement « réel »
 
   // ---------- 1. paiement ----------
-  const pay = await ev(() => { choisirFormule('an1'); PAY.mode = 'carte'; vPaiement(); return document.getElementById('login').textContent; });
-  ok('Paiement : « sera activé après validation par ERGI SYSTEMS NUMERIC »', /Votre hôpital sera activé après validation par ERGI SYSTEMS NUMERIC/.test(pay));
-  ok('Paiement : plus de « Démonstration » ni « activé dès la confirmation »', !/Démonstration|aucun montant|dès la confirmation/.test(pay));
-  ok('Bouton « Payer » conservé', /Payer /.test(pay));
+  // MODIFIE 0.9.8 : plus de choix de formule ni de paiement à la création de l'hôpital (SUPPRIME : contrôle de la page de paiement)
+  ok('Plus de page de formule ni de paiement', await ev(() => typeof window.vFormule === 'undefined' && typeof window.vPaiement === 'undefined' && typeof window.payer === 'undefined'));
 
   // ---------- 3. menus par rôle ----------
   const menus = await ev(() => ({admin:ROLES.admin.menu.join(','), dg:ROLES.dg.menu.join(','), drh:ROLES.drh.menu.join(',')}));
@@ -154,7 +152,7 @@ const MDP = 'MotDePasseTest2026';   // AJOUTE : mot de passe des comptes de test
   const html = await ev(() => document.documentElement.innerHTML);
   ok('Messagerie : séparateurs de jour (Aujourd\'hui, Hier, jour, date complète)', /function jourMsg/.test(html) && /"Aujourd'hui"/.test(html));
 
-  ok('Version 0.9.7 affichée', /0\.9\.7/.test(   // MODIFIE 0.9.7 (avant : 0.9.6)
+  ok('Version 0.9.8 affichée', /0\.9\.8/.test(   // MODIFIE 0.9.8 (avant : 0.9.7)
     await ev(() => document.querySelector('.side .foot').textContent)));
   ok('Aucune erreur JS (' + (A.erreurs || []).join(' | ').slice(0, 200) + ')', !(A.erreurs || []).length);
   console.log(log.join('\n'));

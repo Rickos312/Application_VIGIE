@@ -3371,7 +3371,7 @@ function render(){
   $('#back').style.display = HIST.length ? '' : 'none';
   $('#sidehop').textContent = S.settings.hopital || '';   // MODIFIE 0.9.5
   $('#clk').textContent = hm(T);
-  const titles = {dash:DASHV === 'plan' && ['dg','drh'].includes(USER.role) ? "Tableau de bord · Plan de l'hôpital" : 'Tableau de bord', svc:'Services', pers:'Personnel', badge:'Badges du personnel', borne:'Pointage du service', param:'Paramètres', svcd:'Service', plan:"Plan de l'hôpital", rap:'Rapports RH', equipe:"Comptes de l'équipe"};
+  const titles = {dash:DASHV === 'plan' && ['dg','drh'].includes(USER.role) ? "Tableau de bord · Plan de l'hôpital" : 'Tableau de bord', svc:'Services', pers:'Personnel', badge:'Badges du personnel', borne:'Pointage du service', param:'Paramètres', svcd:'Service', plan:"Plan de l'hôpital", rap:'Rapports RH', equipe:'Comptes'};
   $('#title').firstChild.textContent = titles[VIEW];
   ({dash:vDash, svc:vSvc, svcd:vSvcDetail, pers:vPers, badge:vBadge, borne:vBorne, param:vParam, plan:vPlan, rap:vRapports, equipe:vEquipe})[VIEW]();
 }
@@ -3813,7 +3813,7 @@ function vParam(){
       <div><span class="mute" style="font-size:12px">Formule</span><br><b>${S.etab.formule === 'an1' ? '1 an' : '2 ans (−15 %)'}</b></div>
       ${S.etab.paiement ? `<div><span class="mute" style="font-size:12px">Dernier paiement</span><br><b>${fcfa(S.etab.paiement.montant)}</b> · ${esc(S.etab.paiement.mode)}</div><div><span class="mute" style="font-size:12px">Référence</span><br><b>${S.etab.paiement.ref}</b></div><div><span class="mute" style="font-size:12px">Statut</span><br>${S.etab.paiement.statut === 'Payé' ? pill('ok').replace('Présent', 'Payé') : pill('retard').replace('En retard', esc(S.etab.paiement.statut))}</div>` : '<span class="mute">Aucun paiement enregistré.</span>'}
       </div></div>` : ''}
-    ${['dg','admin'].includes(USER.role) ? `<div class="card" style="margin-bottom:14px"><div class="row" style="gap:14px;flex-wrap:wrap"><div><h2 style="margin-bottom:2px">Comptes de l'équipe</h2><div class="mute" style="font-size:13px">Ajouter un chef de service ou un major, désactiver ou supprimer un compte quand quelqu'un quitte l'hôpital.</div></div><span class="sp"></span><button class="btn pri" onclick="go('equipe')">Gérer les comptes</button></div></div>` : ''}
+    ${['admin'].includes(USER.role) ? `<div class="card" style="margin-bottom:14px"><div class="row" style="gap:14px;flex-wrap:wrap"><div><h2 style="margin-bottom:2px">Comptes</h2><div class="mute" style="font-size:13px">Créer les comptes de l'équipe en 3 grands comptes (Administration, Parcours du patient, Contrôle hygiène qualité), désactiver un compte quand quelqu'un quitte l'hôpital.</div></div><span class="sp"></span><button class="btn pri" onclick="go('equipe')">Gérer les comptes</button></div></div>` : ''}
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
       <div class="card"><h2>Règles des couleurs</h2>
         <div class="form">
@@ -3941,7 +3941,7 @@ function vCreer(){
   const etapes = ['Votre hôpital','Les comptes','Vérification'];
   const svcOpts = v => S.services.map(s => `<option ${s.nom === v ? 'selected' : ''}>${esc(s.nom)}</option>`).join('');
   let corps = '';
-  if(st === 1) corps = `<p class="mute">Le directeur crée l'établissement. Il donnera ensuite un accès à la RH, aux chefs de service et aux majors.</p>
+  if(st === 1) corps = `<p class="mute">L'administrateur crée l'établissement. Il crée ensuite les comptes de l'équipe, rangés en 3 grands comptes.</p>
     <div class="form">
       <label class="full">Nom de l'hôpital<input id="w_nom" value="${esc(e.nom)}" placeholder="Ex. : Centre Hospitalier de Libreville"></label>
       <label>Type d'établissement<select id="w_type">${TYPES_ETAB.map(t => `<option ${t === e.type ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -3957,22 +3957,16 @@ function vCreer(){
       <label>Mot de passe du directeur<input id="w_mdp" type="password" autocomplete="new-password" value="${esc(e.mdp || '')}" placeholder="6 caractères minimum"></label>
       <label>Confirmer le mot de passe<input id="w_mdp2" type="password" autocomplete="new-password" value="${esc(e.mdp2 || '')}"></label>
     </div>`;
-  if(st === 2) corps = `<p class="mute">Créez les accès de votre équipe. Chacun recevra un identifiant et un mot de passe provisoire.</p>
-    <table class="wtab"><tr><th>Rôle</th><th>Nom et prénom</th><th>Service</th><th></th></tr>
-    ${W.comptes.map((c, i) => `<tr><td><select onchange="W.comptes[${i}].role=this.value;vCreer()">${[['drh','RH'],['chef','Chef de service'],['major','Major']].map(([k, l]) => `<option value="${k}" ${c.role === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
-      <td><input value="${esc(c.nom)}" placeholder="Nom et prénom" oninput="W.comptes[${i}].nom=this.value"></td>
-      <td>${c.role === 'drh' ? '<span class="mute">Tout l\'hôpital</span>' : `<select onchange="W.comptes[${i}].svc=this.value">${svcOpts(c.svc)}</select>`}</td>
-      <td><button class="btn sm dan" onclick="W.comptes.splice(${i},1);vCreer()">Retirer</button></td></tr>`).join('')}</table>
-    <button class="btn" style="margin-top:10px" onclick="W.comptes.push({role:'chef',nom:'',svc:S.services[0].nom});vCreer()">Ajouter un compte</button>`;
+  if(st === 2) corps = '<div id="cpt_w"></div>';   // MODIFIE 0.9.8 : les 3 grands comptes et leurs sous-comptes (comptes.js)
   if(st === 3) corps = `<table class="wtab recap"><tr><th>Hôpital</th><td>${esc(e.nom)} (${esc(e.type)})</td></tr><tr><th>Situation</th><td>${esc(e.ville)}${e.adresse ? ' – ' + esc(e.adresse) : ''}${e.lat ? `<div class="mute" style="font-size:12px">GPS : ${e.lat.toFixed(5)}, ${e.lon.toFixed(5)}</div>` : ''}</td></tr>
       <tr><th>Directeur général</th><td>${esc(e.dg)}${e.email ? ' · ' + esc(e.email) : ''}</td></tr>
-      <tr><th>Comptes</th><td>${W.comptes.filter(c => c.nom.trim()).map(c => `${esc(c.nom)} – ${ {drh:'RH', chef:'Chef de service', major:'Major'}[c.role]}${c.role !== 'drh' ? ' (' + esc(c.svc) + ')' : ''}`).join('<br>') || '<span class="mute">Aucun</span>'}</td></tr></table>
-      <div class="note" style="margin-top:12px">Après la création, vous choisirez votre formule d'abonnement. Chaque compte reçoit un mot de passe provisoire, à changer à la première connexion.</div>`;
+      <tr><th>Comptes</th><td id="cpt_recap"></td></tr></table>
+      <div class="note" style="margin-top:12px">Après la création, vous entrez directement dans votre hôpital. Chaque compte reçoit un mot de passe provisoire, à changer à la première connexion.</div>`;
   $('#login').innerHTML = `<div class="wizard" style="--ph:url('${IMG(6)}')">
-    <div class="wside"><div>${logoVigie(72)}<h2>Créez votre hôpital en 3 minutes</h2><p>Votre établissement, vos équipes de direction, puis votre formule. Vous entrez ensuite directement sur le plan de votre hôpital.</p></div></div>
+    <div class="wside"><div>${logoVigie(72)}<h2>Créez votre hôpital en 3 minutes</h2><p>Votre établissement, puis les comptes de votre équipe en 3 grands comptes. Vous entrez ensuite directement dans votre hôpital.</p></div></div>
     <div class="wbox">
       <div class="row" style="gap:12px;margin-bottom:6px"><div><b style="font-size:18px">Créer mon hôpital</b><div class="mute">Étape ${st} sur 3 · ${etapes[st - 1]}</div></div><span class="sp"></span><button class="btn sm" onclick="W=null;vLanding()">Annuler</button></div>
-      <div class="wsteps">${etapes.map((n, k) => `<span class="${k + 1 <= st ? 'on' : ''}">${k + 1}. ${n}</span>`).join('')}<span>4. Votre formule</span></div>
+      <div class="wsteps">${etapes.map((n, k) => `<span class="${k + 1 <= st ? 'on' : ''}">${k + 1}. ${n}</span>`).join('')}</div>
       <div id="w_err" style="color:#b42318;font-size:12px;min-height:16px"></div>
       ${corps}
       <div class="row" style="margin-top:18px">${st > 1 ? '<button class="btn" onclick="wEtape(-1)">Retour</button>' : ''}<span class="sp"></span>
@@ -4050,118 +4044,11 @@ function wTerminer(){
   (S.services || []).forEach(sv => { sv.chef = null; sv.major = null; });
   appliquerComptes(liste);
   S.journal.unshift({t:new Date().toISOString(), txt:`Création de l'établissement ${e.nom} et de ${liste.length} comptes`});
-  save(); W = null; vFormule();
+  save(); W = null;   // MODIFIE 0.9.8 : plus de formule ni de paiement (SUPPRIME : vFormule()) ; comptes.js fait entrer dans l'hôpital
 }
 
-/* ---------- Choix de la formule (juste après la création du compte de l'hôpital) ---------- */
-function cartesFormules(){
-  const f1 = FORMULES.an1, f2 = FORMULES.an2, coche = '<svg viewBox="0 0 20 20" width="16" fill="currentColor"><path d="M8 13.6 4.4 10l-1.4 1.4L8 16.4l9-9L15.6 6z"/></svg>';
-  const li = l => l.map(x => `<li>${coche}<span>${x}</span></li>`).join('');
-  return `<div class="offres">
-    <div class="offre">
-      <div class="onom">Formule 1 an</div><div class="odesc">Pour démarrer avec VIGIE dans tout l'hôpital.</div>
-      <div class="oprix"><b>${fcfa(f1.mois).replace(' FCFA', '')}</b><span>FCFA / mois</span></div>
-      <div class="ototal">Soit <b>${fcfa(f1.total)}</b> pour 12 mois</div>
-      <ul>${li(['Tous les services et tout le personnel', 'Plan de l\'hôpital pour la direction', 'Badges, pointage et registre des absences', 'Assistance et mises à jour'])}</ul>
-      <button class="btn big" onclick="choisirFormule('an1')">Choisir la formule 1 an</button>
-    </div>
-    <div class="offre star">
-      <div class="oruban">Meilleure offre</div>
-      <div class="opromo"><b>−15 %</b><small>de remise</small></div>
-      <div class="onom">Formule 2 ans</div><div class="odesc">Le prix bloqué pendant 2 ans, la formation incluse.</div>
-      <div class="obarre">${fcfa(f2.brut)}</div>
-      <div class="oprix"><b>${fcfa(f2.net).replace(' FCFA', '')}</b><span>FCFA pour 2 ans</span></div>
-      <div class="ototal">Soit <b>${fcfa(f2.net / 24)}</b> par mois au lieu de ${fcfa(FORMULES.an1.mois)}</div>
-      <div class="oeco">Vous économisez ${fcfa(f2.eco)}</div>
-      <ul>${li(['Tout le contenu de la formule 1 an', 'Prix bloqué pendant 24 mois', 'Formation de vos équipes incluse', 'Interlocuteur dédié'])}</ul>
-      <button class="btn pri big" onclick="choisirFormule('an2')">Choisir la formule 2 ans</button>
-    </div></div>`;
-}
-function vFormule(){
-  $('#app').style.display = 'none';
-  $('#login').innerHTML = `<div class="pformule" style="--ph:url('${IMG(3)}')">
-    <div class="pfhead">${logoVigie(76)}<span class="pfok">✓ ${esc(S.etab?.nom || S.settings.hopital)} est créé</span></div>
-    <h1>Dernière étape : choisissez votre formule</h1>
-    <p class="pfsub">Un seul prix pour tout l'hôpital, quel que soit le nombre de services et de soignants.</p>
-    ${cartesFormules()}
-    <div class="pfnote">Paiement à l'étape suivante : carte bancaire, virement ou chèque.</div>
-    <div class="copy" style="border:0;background:transparent;color:#cfe6e2">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés · <a class="lien-legal" href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a></div>
-  </div>`;
-}
-function choisirFormule(f){
-  S.etab = S.etab || {}; S.etab.formule = f;
-  S.journal.unshift({t:new Date().toISOString(), txt:`Formule choisie : ${f === 'an1' ? '1 an' : '2 ans (−15 %)'}`}); save();
-  PAY = {mode:'carte', rythme: f === 'an1' ? 'mois' : 'total', banque:'', cheque:'', etape:'choix'}; vPaiement();
-}
-/* ---------- Paiement de l'abonnement (simulé dans le prototype) ---------- */
-let PAY = null;
-const MODES_PAY = {
-  carte:{nom:'Carte bancaire', desc:'Visa, Mastercard, GIMAC', c:'#12304a', ic:'<svg viewBox="0 0 24 24" width="26" fill="#12304a"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 14H4v-6h16zm0-10H4V6h16z"/></svg>'},
-  virement:{nom:'Virement bancaire', desc:'Facture pro forma envoyée par e-mail', c:'#0f766e', ic:'<svg viewBox="0 0 24 24" width="26" fill="#0f766e"><path d="M12 2 2 7v2h20V7zM4 11v6h3v-6zm6.5 0v6h3v-6zM17 11v6h3v-6zM2 19v3h20v-3z"/></svg>'},
-  cheque:{nom:'Chèque', desc:"À l'ordre de ERGI SYSTEMS NUMERIC", c:'#7a5c1e', ic:'<svg viewBox="0 0 24 24" width="26" fill="none" stroke="#7a5c1e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M6 10h8M6 13.5h5M14.5 16c1.2-2.6 2.4-2.6 3-1.2s-1.6 1.2-3 1.2z"/></svg>'}
-};
-function montantPay(){
-  const f = S.etab.formule;
-  if(f === 'an1') return PAY.rythme === 'mois' ? {m:FORMULES.an1.mois, l:'1er mois de la formule 1 an'} : {m:FORMULES.an1.total, l:'Formule 1 an, payée en une fois'};
-  return PAY.rythme === 'total' ? {m:FORMULES.an2.net, l:'Formule 2 ans (−15 %), payée en une fois'} : {m:Math.round(FORMULES.an2.net / 2), l:'1re année de la formule 2 ans (−15 %)'};
-}
-function vPaiement(){
-  const f = S.etab.formule, mt = montantPay(), md = PAY.mode;
-  const rythmes = f === 'an1' ? [['mois', `Chaque mois · ${fcfa(FORMULES.an1.mois)}`], ['total', `En une fois · ${fcfa(FORMULES.an1.total)}`]]
-                              : [['total', `En une fois · ${fcfa(FORMULES.an2.net)}`], ['annee', `En 2 fois (1 par an) · ${fcfa(Math.round(FORMULES.an2.net / 2))}`]];
-  let detail = '';
-  if(md === 'cheque') detail = `<label>Banque émettrice du chèque<input id="py_banque" value="${esc(PAY.banque)}" placeholder="Ex. : BGFIBank, UGB, Ecobank…"></label>
-      <label>Numéro du chèque<input id="py_cheque" value="${esc(PAY.cheque)}" placeholder="Numéro inscrit sur le chèque" inputmode="numeric"></label>
-      <div class="mute" style="font-size:12px">Chèque à l'ordre de ERGI SYSTEMS NUMERIC. Votre hôpital sera activé après réception du chèque et validation par ERGI SYSTEMS NUMERIC.</div>`;
-  if(md === 'carte') detail = `<div class="mute" style="font-size:13px">Vous serez redirigé vers la page sécurisée de notre partenaire de paiement pour saisir votre carte. VIGIE n'enregistre jamais vos numéros de carte.</div>`;
-  if(md === 'virement') detail = `<label>E-mail pour recevoir la facture pro forma<input id="py_mail" value="${esc(S.etab.email || '')}" placeholder="direction@hopital.ga"></label>
-      <div class="mute" style="font-size:12px">La facture contient nos coordonnées bancaires. Votre hôpital sera activé après réception du virement et validation par ERGI SYSTEMS NUMERIC.</div>`;
-  $('#login').innerHTML = `<div class="pformule" style="--ph:url('${IMG(2)}')">
-    <div class="pfhead">${logoVigie(76)}<span class="pfok">✓ ${f === 'an1' ? 'Formule 1 an' : 'Formule 2 ans · −15 %'}</span></div>
-    <h1>Paiement de votre abonnement</h1>
-    <p class="pfsub">Choisissez comment vous souhaitez payer. Votre hôpital sera activé après validation par ERGI SYSTEMS NUMERIC.</p>
-    <div class="paygrid">
-      <div class="paybox">
-        <h3>1. Rythme de paiement</h3>
-        <div class="rythmes">${rythmes.map(([k, l]) => `<button class="${PAY.rythme === k ? 'on' : ''}" onclick="lirePay();PAY.rythme='${k}';vPaiement()">${l}</button>`).join('')}</div>
-        <h3>2. Moyen de paiement</h3>
-        <div class="modes">${Object.entries(MODES_PAY).map(([k, m]) => `<button class="${md === k ? 'on' : ''}" style="--c:${m.c}" onclick="lirePay();PAY.mode='${k}';vPaiement()"><span class="mic">${m.ic}</span><b>${m.nom}</b><small>${m.desc}</small></button>`).join('')}</div>
-        <div class="paydet">${detail}</div>
-        <div id="py_err" style="color:#b42318;font-size:12px;min-height:16px"></div>
-      </div>
-      <div class="payrecap">
-        <h3>Récapitulatif</h3>
-        <div class="prl"><span>Établissement</span><b>${esc(S.etab.nom || S.settings.hopital)}</b></div>
-        <div class="prl"><span>Formule</span><b>${f === 'an1' ? '1 an' : '2 ans'}</b></div>
-        ${f === 'an2' ? `<div class="prl"><span>Prix sans remise</span><s>${fcfa(FORMULES.an2.brut)}</s></div><div class="prl"><span>Remise</span><b class="prem">−15 %</b></div>` : ''}
-        <div class="prl"><span>${mt.l}</span></div>
-        <div class="prtot"><span>À payer aujourd'hui</span><b>${fcfa(mt.m)}</b></div>
-        <button class="btn pri big" style="width:100%;margin-top:14px" onclick="payer()">${md === 'virement' ? 'Recevoir la facture' : md === 'cheque' ? 'Enregistrer le chèque' : 'Payer ' + fcfa(mt.m)}</button>
-        <button class="btn" style="width:100%;margin-top:8px;background:transparent;color:#fff;border-color:rgba(255,255,255,.35)" onclick="vFormule()">Changer de formule</button>
-        <div class="mute" style="font-size:11.5px;margin-top:10px;color:#cfe6e2">🔒 Paiement sécurisé</div>
-      </div>
-    </div>
-    <div class="copy" style="border:0;background:transparent;color:#cfe6e2">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés · <a class="lien-legal" href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a></div>
-  </div>`;
-}
-function lirePay(){ if($('#py_banque')) PAY.banque = $('#py_banque').value.trim(); if($('#py_cheque')) PAY.cheque = $('#py_cheque').value.trim(); if($('#py_mail')) S.etab.email = $('#py_mail').value.trim(); }
-function payer(){
-  lirePay();
-  if(PAY.mode === 'cheque' && (!PAY.banque || PAY.cheque.replace(/\D/g, '').length < 4)) return $('#py_err').textContent = 'Indiquez la banque et le numéro du chèque.';
-  if(PAY.mode === 'virement' && !/\S+@\S+\.\S+/.test(S.etab.email || '')) return $('#py_err').textContent = "Indiquez l'e-mail qui recevra la facture.";
-  const mt = montantPay(), msg = {carte:'Connexion à la page de paiement sécurisée…', virement:'Préparation de votre facture pro forma…', cheque:'Enregistrement de votre chèque…'}[PAY.mode];
-  $('.paygrid').innerHTML = `<div class="paywait"><div class="spin"></div><b>${msg}</b><span>${fcfa(mt.m)}</span></div>`;
-  setTimeout(() => {
-    const ref = 'VIG-' + new Date().getFullYear() + '-' + String(1000 + Math.floor(Math.random() * 9000));
-    S.etab.paiement = {ref, mode:MODES_PAY[PAY.mode].nom, montant:mt.m, libelle:mt.l, date:new Date().toISOString(), statut:PAY.mode === 'virement' ? 'En attente du virement' : PAY.mode === 'cheque' ? 'En attente du chèque' : 'Paiement reçu', validation:'en_attente', ...(PAY.mode === 'cheque' ? {cheque:{banque:PAY.banque, numero:PAY.cheque}} : {})};
-    S.journal.unshift({t:S.etab.paiement.date, txt:`Paiement ${S.etab.paiement.statut.toLowerCase()} : ${fcfa(mt.m)} par ${S.etab.paiement.mode} (réf. ${ref})`}); save();
-    const p = S.etab.paiement;
-    $('.paygrid').innerHTML = `<div class="paywait ok"><div style="margin-bottom:6px">${logoVigie(120)}</div><div class="gok" style="width:64px;height:64px;font-size:34px">✓</div>
-      <b>${p.statut === 'Paiement reçu' ? 'Paiement enregistré' : (p.mode === 'Chèque' ? 'Chèque enregistré' : 'Facture envoyée')}</b><span>${fcfa(p.montant)} · ${esc(p.mode)}</span>
-      <div class="recu"><div><span>Référence</span><b>${p.ref}</b></div><div><span>Date</span><b>${fr(p.date.slice(0, 10))}</b></div><div><span>Objet</span><b>${esc(p.libelle)}</b></div><div><span>Statut</span><b>${p.statut}</b></div></div>
-      <div class="of-attente">Votre hôpital sera activé après validation par ERGI SYSTEMS NUMERIC. En attendant, seul l'administrateur peut se connecter.</div><button class="btn pri big" onclick="entrerDG()">Entrer dans mon hôpital</button></div>`;
-  }, 2200);
-}
+/* SUPPRIME 0.9.8 : choix de la formule et paiement de l'abonnement après la création de l'hôpital.
+   L'abonnement est enregistré par ERGI SYSTEMS NUMERIC (console ERGI) ; l'hôpital reste en attente de validation. */
 function entrerDG(){
   const c = S.comptes?.[0] || comptes()[0];
   USER = {...c}; $('#login').innerHTML = ''; $('#app').style.display = ''; HIST = []; VIEW = 'dash'; render();
@@ -4748,44 +4635,8 @@ function emettreExpress(id){
 function compteMod(){ if(!S.comptes) S.comptes = []; return S.comptes; }   // MODIFIE 0.9.5 : plus de comptes de démonstration
 function persDeCompte(c){ if(c.pid) return S.personnel.find(p => p.id === c.pid); const d = decoupeNom(c.nom); return S.personnel.find(p => p.nom === d.nom && p.prenom === d.prenom); }
 function hier(){ return new Date(Date.now() - 864e5).toISOString().slice(0, 10); }
-function vEquipe(){
-  if(!USER || !['dg','admin'].includes(USER.role)) return go('dash');
-  const lignes = comptes().map(c => { const off = c.actif === false, modif = ['chef','major'].includes(c.role);
-    return `<tr><td><b>${esc(c.nom)}</b></td><td>${esc(ROLES[c.role].nom)}</td><td>${c.svc ? esc(c.svc) : '<span class="mute">Tout l\'hôpital</span>'}</td><td><code>${esc(c.login)}</code></td>
-      <td>${off ? '<span class="pill" style="--c:#9aa5b1"><i></i>Désactivé</span>' : '<span class="pill" style="--c:#1f9d55"><i></i>Actif</span>'}</td>
-      <td style="text-align:right;white-space:nowrap">${modif ? `<button class="btn sm" onclick="basculerCompte('${esc(c.login)}')">${off ? 'Réactiver' : 'Désactiver'}</button> <button class="btn sm dan" onclick="supprCompte('${esc(c.login)}')">Supprimer</button>` : '<span class="mute" style="font-size:12px">Compte principal</span>'}</td></tr>`; }).join('');
-  $('#view').innerHTML = `
-    ${intro("gérer les comptes de connexion de l'équipe. Cette page est réservée à la Direction générale et aux Ressources humaines.", "ajouter un chef de service ou un major (il est ajouté automatiquement au personnel du service, avec son badge), désactiver un compte ou le supprimer lorsque la personne quitte l'hôpital.")}
-    <div class="grid" style="grid-template-columns:2fr 1fr;align-items:start" id="eqgrid">
-      <div class="card"><h2>Comptes existants</h2><div style="overflow-x:auto"><table><tr><th>Nom</th><th>Rôle</th><th>Service</th><th>Identifiant</th><th>Statut</th><th></th></tr>${lignes}</table></div></div>
-      <div class="card"><h2>Ajouter un compte</h2>
-        <div class="form">
-          <label class="full">Nom complet<input id="eq_nom" placeholder="Ex. : Dr Marie ONDO"></label>
-          <label>Sexe<select id="eq_sexe"><option value="">Choisir…</option><option value="H">Homme</option><option value="F">Femme</option></select></label>
-          <label>Rôle<select id="eq_role"><option value="chef">Chef de service</option><option value="major">Major de service</option></select></label>
-          <label class="full">Service<select id="eq_svc"><option value="">Choisir…</option>${S.services.map(s => `<option value="${s.id}">${esc(s.nom)}</option>`).join('')}</select></label>
-        </div>
-        <div class="mute" style="font-size:12px;margin:8px 0">La personne est ajoutée au personnel du service. Un mot de passe provisoire s'affiche une seule fois. Son badge sera généré quand la RH aura complété sa fiche et enregistré son visage.</div>
-        <button class="btn pri" style="width:100%" onclick="ajouterCompte()">Ajouter le compte</button>
-      </div>
-    </div>`;
-  if(innerWidth < 900) $('#eqgrid').style.gridTemplateColumns = '1fr';
-}
-function ajouterCompte(){
-  const g = k => $('#' + k).value.trim(), nom = g('eq_nom'), sexe = g('eq_sexe'), role = g('eq_role'), svc = S.services.find(s => s.id === g('eq_svc'));
-  if(!nom) return toast('Indiquez le nom de la personne.');
-  if(!sexe) return toast('Indiquez le sexe : Homme ou Femme.');
-  if(!svc) return toast('Choisissez le service.');
-  const liste = compteMod(), c = {login:'', nom, role, svc:svc.nom, actif:true};
-  const base = identifiant(c); let id = base, n = 2; while(liste.some(x => x.login === id)) id = base + n++;
-  const avant = svc[role];
-  const mp = mdpProvisoire(); Object.assign(c, hacherMdp(mp));
-  c.login = id; liste.push(c); appliquerComptes([c]);
-  const p = S.personnel.find(x => x.id === c.pid); if(p) p.sexe = sexe;
-  S.journal.unshift({t:new Date().toISOString(), txt:`Compte créé : ${nom} (${ROLES[role].nom}, ${svc.nom}), par ${USER.nom}`}); save(); render();
-  modal('Compte créé', `<p><b>${esc(nom)}</b> est ajouté(e) comme ${role === 'chef' ? 'chef de service' : 'major'} (${esc(svc.nom)}).</p><table><tr><th>Identifiant</th><td><code>${esc(id)}</code></td></tr><tr><th>Mot de passe provisoire</th><td><code>${esc(mp)}</code></td></tr></table>
-    <p class="mute" style="font-size:13px">Notez ces accès : le mot de passe ne sera plus affiché. La RH doit ensuite compléter sa fiche et enregistrer son visage pour générer son badge.${avant ? ' Il/elle remplace l\'ancien responsable sur la fiche du service.' : ''}</p>`, `<button class="btn pri" onclick="closeM()">J'ai noté les accès</button>`);
-}
+/* SUPPRIME 0.9.8 : vEquipe (page « Comptes de l'équipe ») et ajouterCompte (chef de service ou major).
+   Remplacés par la page Comptes en arborescence (comptes.js, window.vEquipe). */
 function basculerCompte(login){
   const c = compteMod().find(x => x.login === login); if(!c || !['chef','major'].includes(c.role)) return;
   const p = persDeCompte(c);
@@ -5075,7 +4926,7 @@ function exportRetards(){
     if(!S.settings.logo) S.settings.logo = LOGO_DEFAUT;
     if(!S.histo) S.histo = genHisto();
   }
-  var ROLE_COURT = {admin:'Administrateur', dg:'Directeur général', drh:'Ressources humaines', chef:'Chef de service', major:'Major de service'};
+  var ROLE_COURT = window.ROLE_COURT = {admin:'Administrateur', dg:'Directeur général', drh:'Ressources humaines', chef:'Chef de service', major:'Major de service'};
 
   /* =========================================================
      ÉTAPE 3 : Firebase Firestore (sauvegarde en ligne)
@@ -5451,7 +5302,7 @@ function exportRetards(){
     try{
       var box = document.querySelector('.wbox'), p = box && box.querySelector('p.mute');
       if(W.step === 1){
-        if(p) p.textContent = "Vous êtes l'administrateur de l'hôpital : vous le créez et vous choisissez votre propre mot de passe. À l'étape suivante, vous créerez le compte du directeur général avec ceux de l'équipe.";
+        if(p) p.textContent = "Vous êtes l'administrateur de l'hôpital : vous le créez et vous choisissez votre propre mot de passe. À l'étape suivante, vous créerez les comptes de l'équipe : Administration, Parcours du patient, Contrôle hygiène qualité.";
         var dg = document.getElementById('w_dg'), ldg = dg && dg.closest('label');
         if(ldg && ldg.childNodes[0]) ldg.childNodes[0].nodeValue = 'Directeur général (son compte est créé à l\'étape 2)';
         var mdp = document.getElementById('w_mdp'), lm = mdp && mdp.closest('label');
@@ -5463,7 +5314,7 @@ function exportRetards(){
         }
       }
       if(W.step === 2){
-        if(p) p.textContent = "Créez d'abord le compte du directeur général, puis ceux de la RH, des chefs de service et des majors. Chacun recevra un identifiant et un mot de passe provisoire, affiché une seule fois et imprimable.";
+        if(p) p.textContent = "Cliquez sur un grand compte pour ouvrir ses sous-comptes, puis saisissez le nom des personnes. Chacune recevra un identifiant et un mot de passe provisoire, affiché une seule fois et imprimable.";
         var lignes = box.querySelectorAll('table.wtab tr');
         W.comptes.forEach(function(c, i){
           var tr = lignes[i + 1]; if(!tr || c.role !== 'dg') return;
@@ -5490,7 +5341,7 @@ function exportRetards(){
           if(first) first.insertAdjacentHTML('afterend', '<tr><th>Administrateur</th><td>' + esc(e.admin) + ' <span class="mute">(identifiant : admin, mot de passe choisi à l\'étape 1)</span></td></tr>');
         }
         var note = box.querySelector('.note');
-        if(note) note.textContent = "Après la création, vous choisirez votre formule d'abonnement. Les mots de passe provisoires de l'équipe s'afficheront une seule fois, avec un bouton pour les imprimer.";
+        if(note) note.textContent = "Après la création, vous entrez directement dans votre hôpital. Les mots de passe provisoires de l'équipe s'afficheront une seule fois, rangés par grand compte, avec un bouton pour les imprimer.";
       }
     }catch(x){}
     infoCreation();
@@ -5548,7 +5399,7 @@ function exportRetards(){
     (S.services || []).forEach(function(sv){ sv.chef = null; sv.major = null; });
     appliquerComptes(liste);
     S.journal.unshift({t:new Date().toISOString(), txt:"Création de l'établissement " + e.nom + " par " + (e.admin || 'l\'administrateur') + " et de " + liste.length + " comptes"});
-    save(); W = null; vFormule();
+    save(); W = null;   // MODIFIE 0.9.8 : plus de formule ni de paiement (SUPPRIME : vFormule()) ; comptes.js fait entrer dans l'hôpital
   };
 
   var entrerDG0 = window.entrerDG;
@@ -5652,13 +5503,8 @@ function exportRetards(){
       '<div class="grid" style="grid-template-columns:2fr 1fr;align-items:start;margin-top:14px" id="vg_grid">' +
         '<div class="card"><h2>Tous les comptes</h2><div class="vg-scroll"><table><tr><th>Nom</th><th>Rôle</th><th>Service</th><th>Identifiant</th><th>Statut</th><th>Dernière connexion</th><th></th></tr>' + lignes + '</table></div>' +
           '<div class="mute" style="font-size:12px;margin-top:8px">Les mots de passe sont protégés et ne peuvent pas être relus. En cas de perte, utilisez « Nouveau mot de passe » : le nouveau mot de passe provisoire s\'affiche une seule fois.</div></div>' +
-        '<div class="card"><h2>Créer un compte</h2><div class="form">' +
-          '<label class="full">Nom complet<input id="ad_nom" placeholder="Ex. : Dr Marie ONDO"></label>' +
-          '<label>Rôle<select id="ad_role" onchange="VG.roleChange()"><option value="chef">Chef de service</option><option value="major">Major de service</option><option value="drh">Ressources humaines</option><option value="dg">Directeur général</option></select></label>' +
-          '<label id="ad_lsexe">Sexe<select id="ad_sexe"><option value="">Choisir...</option><option value="H">Homme</option><option value="F">Femme</option></select></label>' +
-          '<label class="full" id="ad_lsvc">Service<select id="ad_svc"><option value="">Choisir...</option>' + svcOpts + '</select></label>' +
-        '</div><button class="btn pri" style="width:100%;margin-top:10px" onclick="VG.ajouter()">Créer le compte</button>' +
-        '<div class="mute" style="font-size:12px;margin-top:8px">Un mot de passe provisoire est généré et affiché une seule fois.</div></div>' +
+        '<div class="card"><h2>Créer un compte</h2><p style="font-size:13px;margin:4px 0 12px">Les comptes se créent sur la page Comptes, rangés en 3 grands comptes : Administration, Parcours du patient, Contrôle hygiène qualité.</p>' +   // AJOUTE 0.9.8
+          '<button class="btn pri" style="width:100%" onclick="go(\'equipe\')">Ouvrir la création des comptes</button></div>' +   // AJOUTE 0.9.8
       '</div>' +
       '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));margin-top:14px">' +
         '<div class="card"><h2>Sauvegarde de l\'hôpital</h2>' +
@@ -5693,27 +5539,7 @@ function exportRetards(){
   }
   function nomCompteur(c){ return c.nom + ' (' + (ROLE_COURT[c.role] || c.role) + ')'; }
 
-  VG.ajouter = function(){
-    var g = function(k){ return document.getElementById(k).value.trim(); };
-    var nom = g('ad_nom'), role = g('ad_role'), sexe = g('ad_sexe'), sid = g('ad_svc');
-    var svc = S.services.find(function(s){ return s.id === sid; });
-    var service = role === 'chef' || role === 'major';
-    if(!nom) return toast('Indiquez le nom de la personne.');
-    if(service && !sexe) return toast('Indiquez le sexe : Homme ou Femme.');
-    if(service && !svc) return toast('Choisissez le service.');
-    var liste = compteMod();
-    if(role === 'dg' && liste.some(function(x){ return x.role === 'dg' && x.actif !== false; })) return toast("Un directeur général actif existe déjà. Désactivez son compte d'abord.");
-    var c = {login:'', nom:nom, role:role, actif:true};
-    if(service) c.svc = svc.nom;
-    var base = identifiant(c), id = base, n = 2;
-    while(liste.some(function(x){ return x.login === id; })) id = base + n++;
-    var mp = mdpProvisoire(); Object.assign(c, hacherMdp(mp)); c.login = id; liste.push(c);
-    appliquerComptes([c]);
-    if(service){ var p = S.personnel.find(function(x){ return x.id === c.pid; }); if(p && sexe) p.sexe = sexe; }
-    S.journal.unshift({t:new Date().toISOString(), txt:'Compte créé : ' + nom + ' (' + ROLES[role].nom + (svc ? ', ' + svc.nom : '') + '), par ' + USER.nom});
-    save(); render();
-    modalMdp('Compte créé', '<b>' + esc(nom) + '</b> peut maintenant se connecter (' + esc(ROLE_COURT[role]) + ').', [{nom:nom, login:id, mdp:mp}]);
-  };
+  /* SUPPRIME 0.9.8 : VG.ajouter (création d'un compte depuis l'Administration) : voir la page Comptes (comptes.js) */
   VG.basculer = function(login){
     var c = compteMod().find(function(x){ return x.login === login; });
     if(!c || c.role === 'admin' || (USER && c.login === USER.login)) return;
@@ -6013,8 +5839,8 @@ function exportRetards(){
     setTimeout(function(){
       modHaut("Créer votre hôpital en 3 étapes",
         '<div class="vg-tuto"><p><b>1. Votre hôpital.</b> Saisissez le nom, la ville et le directeur général. Vous êtes l\'administrateur : vous choisissez votre propre mot de passe.</p>' +
-        '<p><b>2. Les comptes.</b> Créez d\'abord le directeur général, puis la RH, les chefs de service et les majors (nom, service et fonction) : chacun a sa fiche du personnel. Cochez « Parcours patient complet » pour créer aussi les comptes de l\'accueil, des admissions, du secrétariat, des consultations, du laboratoire, de l\'imagerie, de la pharmacie et de l\'hospitalisation. Chacun reçoit un identifiant et un mot de passe provisoire, affiché une seule fois et imprimable.</p>' +
-        '<p><b>3. Vérification et formule.</b> Relisez le récapitulatif, créez l\'hôpital, puis choisissez votre formule.</p>' +
+        '<p><b>2. Les comptes.</b> Trois grands comptes : Administration, Parcours du patient, Contrôle hygiène qualité. Cliquez sur l\'un d\'eux pour saisir les personnes de ses sous-comptes. Chacune reçoit un identifiant et un mot de passe provisoire, affiché une seule fois et imprimable.</p>' +
+        '<p><b>3. Vérification.</b> Relisez le récapitulatif puis créez l\'hôpital : vous entrez directement dedans.</p>' +
         '<p class="mute" style="font-size:13px">Notez bien le nom exact de l\'hôpital : il sert à vous reconnecter depuis un autre navigateur. Pensez ensuite à sauvegarder régulièrement (menu Administration).</p>' +
         '<label class="vg-chk"><input type="checkbox" id="vg_nm"> Ne plus afficher ce message</label></div>',
         '<button class="btn pri" onclick="VG.fermerInfo(\'_creation\')">J\'ai compris</button>');
@@ -6045,7 +5871,7 @@ function exportRetards(){
   Object.keys(ROLES).forEach(function(r){ if(ROLES[r].menu.indexOf('msg') < 0) ROLES[r].menu.splice(1, 0, 'msg'); });
   TOUS.splice(1, 0, 'msg');
   ICON.msg = '<path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2zm3 5v2h10V9zm0 4v2h7v-2z"/>';
-  var ROLE_MSG = {admin:'Administrateur', dg:'Direction générale', drh:'Ressources humaines', chef:'Chef de service', major:'Major de service'};
+  var ROLE_MSG = window.ROLE_MSG = {admin:'Administrateur', dg:'Direction générale', drh:'Ressources humaines', chef:'Chef de service', major:'Major de service'};
   var NIV = {normal:{nom:'Normal', c:'#1f9d55'}, prio:{nom:'Prioritaire', c:'#d99a00'}, urgent:{nom:'Urgent', c:'#d63b3b'}};
   function niveau(m){ return m.niv || (m.urgent ? 'urgent' : 'normal'); }
 
@@ -6411,7 +6237,7 @@ function exportRetards(){
      Méthode : ajout par-dessus, le code d'origine n'est pas modifié.
      ========================================================= */
   var PP = window.PP = {};
-  var VERSION = '0.9.7';   // MODIFIE 0.9.7 (avant : 0.9.6)
+  var VERSION = '0.9.8';   // MODIFIE 0.9.8 (avant : 0.9.7)
   var FB_VER = '10.14.1';
   // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
   var FB_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;
@@ -6427,7 +6253,11 @@ function exportRetards(){
     secretaire:{nom:'Secrétariat médical',         txt:"suit la salle d'attente du médecin et appelle les patients"},
     examen:    {nom:'Examens (laboratoire, imagerie)', txt:"réalise les examens demandés puis renvoie le patient au médecin"},
     hospit:    {nom:'Hospitalisation',             txt:"installe le patient dans un lit et suit les lits disponibles"},
-    pharma:    {nom:'Pharmacie',                   txt:"délivre les premiers médicaments"}
+    pharma:    {nom:'Pharmacie',                   txt:"délivre les premiers médicaments"},
+    // AJOUTE 0.9.8 : sous-comptes du grand compte « Parcours du patient » (comptes.js)
+    enrolement:{nom:"Bureau d'enrôlement",         txt:"enregistre le patient à son arrivée (salle d'accueil), fait les formalités et la sortie"},   // AJOUTE 0.9.8
+    caisse:    {nom:'Caisse',                      txt:"encaisse les prestations du patient (salle d'admission, en attendant la case Caisse)"},   // AJOUTE 0.9.8
+    infirmier: {nom:'Infirmier',                   txt:"soigne les patients hospitalisés de son service et suit les lits"}   // AJOUTE 0.9.8
   };
   Object.keys(RPP).forEach(function(r){ if(!ROLES[r]) ROLES[r] = {nom:RPP[r].nom, menu:['parc', 'msg']}; });
   ['dg', 'admin', 'major', 'chef'].forEach(function(r){
@@ -6452,7 +6282,9 @@ function exportRetards(){
     if(c && RPP[c.role]){
       var x = RPP[c.role].nom;
       if((c.role === 'medecin' || c.role === 'secretaire') && c.spec) x += ' : ' + c.spec;
-      if(c.role === 'examen') x += ' : ' + (c.ex === 'img' ? 'imagerie' : 'laboratoire');
+      if(c.role === 'medecin' && c.grade) x += ' (' + c.grade + ')';   // AJOUTE 0.9.8 : grade du médecin (Professeur ou Généraliste)
+      if(c.role === 'examen') x += ' : ' + (c.labo ? c.labo.toLowerCase() : (c.ex === 'img' ? 'imagerie' : 'laboratoire'));   // MODIFIE 0.9.8 : type d'examen du Labo (prise de sang, radiologie, scanner, IRM)
+      if(c.role === 'infirmier' && c.svc) x += ' : ' + c.svc;   // AJOUTE 0.9.8 : service de l'infirmier
       if(c.role === 'hospit' && c.svcLits){ var sv = (S.services || []).find(function(s){ return s.id === c.svcLits; }); if(sv) x += ' : ' + sv.nom; }
       return x;
     }
@@ -6511,6 +6343,13 @@ function exportRetards(){
     return c;
   }
   function salleAdm(){ return cfg().combine ? 'accueil' : 'admission'; }
+  /* AJOUTE 0.9.8 : un médecin créé avec une spécialité absente du parcours lui ouvre sa salle de consultation */
+  PP.ajouterSpec = function(sp){   // AJOUTE 0.9.8 (appelé par comptes.js)
+    sp = String(sp || '').trim(); if(!sp || !S) return;   // AJOUTE 0.9.8
+    var c = cfg(); if(c.specs.some(function(x){ return norm(x) === norm(sp); })) return;   // AJOUTE 0.9.8 : déjà présente
+    c.specs.push(sp); S.parcours = c;   // AJOUTE 0.9.8 : enregistrée avec l'hôpital
+  };
+  PP.specs = function(){ return S ? cfg().specs.slice() : []; };   // AJOUTE 0.9.8 : consultations du parcours (spécialités proposées pour un compte Médecin)
   function salles(){
     var c = cfg(), L = [];
     if(c.combine) L.push({id:'accueil', nom:'Accueil et Admission', type:'accueil', court:'Accueil et Admission'});
@@ -6548,12 +6387,15 @@ function exportRetards(){
     if(r === 'examen') L.push(c.ex === 'img' ? 'x:img' : 'x:labo');
     if(r === 'hospit') L.push('hospit');
     if(r === 'pharma') L.push('pharma');
+    if(r === 'enrolement'){ L.push('accueil'); L.push(salleAdm()); }   // AJOUTE 0.9.8 : l'enrôlement tient l'accueil (et fait la sortie à l'admission)
+    if(r === 'caisse') L.push(salleAdm());   // AJOUTE 0.9.8 : la caisse tient l'admission (formalités, caisse) en attendant la case Caisse
+    if(r === 'infirmier') L.push('hospit');   // AJOUTE 0.9.8 : l'infirmier suit les patients hospitalisés
     (c.postes || []).forEach(function(p){ L.push(p === 'admission' ? salleAdm() : p); });
     if(cfg().combine && L.indexOf('accueil') > -1 && L.indexOf('admission') < 0){ /* combiné : même salle */ }
     return L.filter(function(id, i){ return ex.indexOf(id) > -1 && L.indexOf(id) === i; });
   }
   function peutAgir(p){ return !!p && !p.fin && mesSalles().indexOf(p.sal) > -1; }
-  function voitLits(){ return cfg().hospit && !estDG() && (superviseur() || ['medecin', 'secretaire', 'hospit', 'pharma'].indexOf(USER.role) > -1); }
+  function voitLits(){ return cfg().hospit && !estDG() && (superviseur() || ['medecin', 'secretaire', 'hospit', 'pharma', 'infirmier'].indexOf(USER.role) > -1); }   // MODIFIE 0.9.8 : + infirmier
 
   /* ---------- catégories et bonshommes ---------- */
   var CAT = {
@@ -7487,13 +7329,8 @@ function exportRetards(){
     return '<div class="grid" style="grid-template-columns:2fr 1fr;align-items:start" id="pp_cgrid"><div class="card"><h2 style="margin-top:0;font-size:16px">Comptes du parcours patient</h2>' +
       (L.length ? '<div style="overflow-x:auto"><table><tr><th>Nom</th><th>Poste</th><th>Identifiant</th><th>Statut</th><th></th></tr>' + lignesC + '</table></div>' : '<p class="mute">Aucun compte pour l\'instant. Créez au moins un compte Accueil, un compte Admission et un compte par médecin.</p>') +
       '<div class="pp-note">Un médecin a son propre compte : ses patients sont comptés à son nom. Plusieurs médecins de la même spécialité partagent la même salle d\'attente et prennent les patients à tour de rôle.</div></div>' +
-      '<div class="card pp-cfg"><h2 style="margin-top:0;font-size:16px">Créer un compte</h2><label>Nom complet<input type="text" id="pp_cn" placeholder="Ex. : Dr Marie ONDO"></label>' +
-      '<label>Poste<select id="pp_cr" onchange="PP.roleChange()">' + Object.keys(RPP).map(function(r){ return '<option value="' + r + '">' + RPP[r].nom + '</option>'; }).join('') + '</select></label>' +
-      '<div id="pp_cspec" style="display:none"><label>Consultation (salle d\'attente)<select id="pp_cs">' + c.specs.map(function(s){ return '<option>' + esc(s) + '</option>'; }).join('') + '<option value="">Toutes les consultations</option></select></label></div>' +
-      '<div id="pp_chos" style="display:none"><label>Service dont il gère les lits<select id="pp_ch"><option value="">Tous les services (petite structure)</option>' + (S.services || []).map(function(s){ return '<option value="' + s.id + '">' + esc(s.nom) + '</option>'; }).join('') + '</select></label></div>' +
-      '<div id="pp_cex" style="display:none"><label>Service d\'examens<select id="pp_ce"><option value="labo">Laboratoire</option><option value="img">Imagerie (radiologie)</option></select></label></div>' +
-      '<label>Postes supplémentaires (petites structures)</label><div class="pp-chk">' + optSalles([]) + '</div>' +
-      '<div class="pp-note" id="pp_crtxt"></div><button class="btn pri" style="width:100%;margin-top:10px" onclick="PP.creerCompte()">Créer le compte</button><div class="pp-note">Un mot de passe provisoire s\'affiche une seule fois.</div></div></div>';
+      '<div class="card pp-cfg"><h2 style="margin-top:0;font-size:16px">Créer un compte</h2><p class="pp-note" style="margin-top:0">Les comptes du parcours se créent sur la page Comptes, grand compte « Parcours du patient » : bureau d\'enrôlement, caisse, médecin, major, infirmier, labo, hospitalisation, pharmacie, ambulancier, brancardier.</p>' +   // MODIFIE 0.9.8
+      '<button class="btn pri" style="width:100%;margin-top:10px" onclick="go(\'equipe\')">Ouvrir la création des comptes</button></div></div>';   // MODIFIE 0.9.8 (SUPPRIME : formulaire nom, poste, consultation, service des lits, examens, postes supplémentaires)
   }
   PP.roleChange = function(){
     var r = (document.getElementById('pp_cr') || {}).value;
@@ -7503,52 +7340,11 @@ function exportRetards(){
     var h2 = document.getElementById('pp_chos'); if(h2) h2.style.display = r === 'hospit' ? '' : 'none';
     if(t && RPP[r]) t.textContent = RPP[r].nom + ' : ' + RPP[r].txt + '.';
   };
-  function identPP(c){
-    var b = {accueil:'accueil', admission:'admission', medecin:'dr', secretaire:'secretariat', examen:c.ex === 'img' ? 'imagerie' : 'labo', hospit:'hospit', pharma:'pharmacie'}[c.role] || 'poste';
-    if(c.role === 'medecin'){ var mots = String(c.nom).replace(/^(dr|pr|docteur|professeur)\.?\s+/i, '').split(/\s+/); b += '.' + norm(mots[mots.length - 1] || 'medecin'); }
-    if(c.role === 'secretaire' && c.spec) b += '.' + norm(c.spec).split('-')[0];
-    return b.slice(0, 30);
-  }
-  PP.creerCompte = function(){
-    if(!gestion()) return;
-    var nom = (document.getElementById('pp_cn').value || '').trim(), role = document.getElementById('pp_cr').value;
-    if(!nom) return toast('Indiquez le nom de la personne.');
-    var c = {login:'', nom:nom, role:role, actif:true};
-    if(role === 'medecin' || role === 'secretaire'){ var sp = document.getElementById('pp_cs').value; if(sp) c.spec = sp; }
-    if(role === 'examen') c.ex = document.getElementById('pp_ce').value;
-    if(role === 'hospit'){ var hs = document.getElementById('pp_ch').value; if(hs) c.svcLits = hs; }
-    var post = Array.prototype.map.call(document.querySelectorAll('input[name="pp_postes"]:checked'), function(x){ return x.value; });
-    if(post.length) c.postes = post;
-    var liste = compteMod(), base = identPP(c), id = base, n = 2;
-    while(liste.some(function(x){ return x.login === id; })) id = base + n++;
-    var mp = mdpProvisoire(); Object.assign(c, hacherMdp(mp)); c.login = id;
-    liste.push(c); cfg();
-    S.journal.unshift({t:new Date().toISOString(), txt:'Compte créé : ' + nom + ' (' + RPP[role].nom + '), par ' + USER.nom});
-    save();
-    var box = document.getElementById('pp_comptes'); if(box) box.innerHTML = carteComptes();
-    try{ if(VIEW === 'equipe') render(); }catch(e){}
-    PP.roleChange();
-    modal('Compte créé', '<p><b>' + esc(nom) + '</b> peut maintenant se connecter (' + esc(window.descCompte(c)) + ').</p><table><tr><th>Nom</th><th>Identifiant</th><th>Mot de passe provisoire</th></tr><tr><td>' + esc(nom) + '</td><td><code>' + esc(id) + '</code></td><td><code>' + esc(mp) + '</code></td></tr></table><p class="mute" style="font-size:13px">Notez ou imprimez cet accès maintenant : le mot de passe ne sera plus affiché. Pour se connecter : nom de l\'hôpital, identifiant et mot de passe.</p>',
-      '<button class="btn" onclick="window.print()">Imprimer</button><button class="btn pri" onclick="closeM()">J\'ai noté l\'accès</button>');
-    var m = document.getElementById('modal'); if(m) m.classList.add('vg-top');
-  };
+  /* SUPPRIME 0.9.8 : identPP et PP.creerCompte (création d'un compte du parcours depuis l'organisation du parcours) : voir la page Comptes (comptes.js) */
   PP.regen = function(login){ if(window.VG && VG.regenConfirmer) VG.regenConfirmer(login); };
   PP.basculer = function(login){ if(window.VG && VG.basculer) VG.basculer(login); setTimeout(function(){ var b = document.getElementById('pp_comptes'); if(b) b.innerHTML = carteComptes(); }, 50); };
 
-  /* Page « Comptes de l'équipe » : on ajoute la carte des comptes du parcours */
-  var vEquipe0 = window.vEquipe;
-  window.vEquipe = function(){
-    var r = vEquipe0.apply(this, arguments);
-    try{
-      if(VIEW === 'equipe' && gestion()){
-        document.querySelectorAll('#view table tr').forEach(function(tr){ var code = tr.querySelector('code'); var c = code && compteDe(code.textContent); if(c && RPP[c.role]) tr.remove(); });
-        var v = document.getElementById('view'); v.insertAdjacentHTML('beforeend', '<div id="pp_comptes" style="margin-top:14px">' + carteComptes() + '</div>');
-        PP.roleChange();
-        if(innerWidth < 900){ var g = document.getElementById('pp_cgrid'); if(g) g.style.gridTemplateColumns = '1fr'; }
-      }
-    }catch(e){}
-    return r;
-  };
+  /* SUPPRIME 0.9.8 : enveloppe de vEquipe (carte des comptes du parcours ajoutée à « Comptes de l'équipe ») : la page Comptes (comptes.js) range tous les comptes par grand compte */
 
   /* ---------- Tableau de bord du directeur : nombre de patients du jour ---------- */
   function compteJour(){
@@ -7605,8 +7401,7 @@ function exportRetards(){
   function admRoles(){
     try{
       document.querySelectorAll('#view table tr').forEach(function(tr){ var code = tr.querySelector('code'), c = code && compteDe(code.textContent); if(c && RPP[c.role] && tr.children[1]) tr.children[1].textContent = window.descCompte(c); });
-      var b = document.querySelector('#view button[onclick="VG.ajouter()"]');
-      if(b && gestion() && !document.getElementById('pp_admlien')) b.insertAdjacentHTML('afterend', '<div id="pp_admlien" class="mute" style="font-size:12px;margin-top:10px">Accueil, admission, médecins, examens, hospitalisation, pharmacie : <a href="#" onclick="PP.ST.vue=\'org\';go(\'parc\');return false">créer ces comptes dans Parcours patient &gt; Organisation</a>.</div>');
+      // SUPPRIME 0.9.8 : lien « créer ces comptes dans Parcours patient > Organisation » (le bouton VG.ajouter n'existe plus : la page Comptes crée tous les comptes)
     }catch(e){}
   }
   /* Aide et visite guidée des nouveaux postes */
@@ -7616,6 +7411,9 @@ function exportRetards(){
     {t:'Voir tout le parcours d\'un patient', e:['Cliquez sur le bonhomme (sans glisser).', 'La fenêtre montre chaque étape, l\'heure d\'arrivée, la prise en charge et la durée.', '« Prendre en charge » indique que vous vous occupez du patient (point vert).']}
   ];
   var GUIDE_ROLE = {
+    enrolement:{t:"Créer un patient (bureau d'enrôlement)", e:['Votre salle est l\'accueil : écrivez le nom du patient puis cliquez sur sa catégorie (homme, femme, garçon, fille).', 'Glissez-le ensuite vers l\'admission (caisse).', 'En fin de parcours, vous faites aussi la sortie à l\'admission.']},   // AJOUTE 0.9.8
+    caisse:{t:'Caisse', e:['Votre salle est l\'admission : encaissez la consultation puis glissez le patient vers la consultation prévue.', 'Retour avec une ordonnance ou des examens : encaissez, puis renvoyez-le au service concerné.']},   // AJOUTE 0.9.8
+    infirmier:{t:'Infirmier', e:['Onglet « Lits » : lits libres et occupés de votre service.', 'Vous voyez les patients hospitalisés ; cliquez sur un patient pour voir son parcours.']},   // AJOUTE 0.9.8
     accueil:{t:'Créer un patient (accueil)', e:['Écrivez son nom dans votre salle.', 'Cliquez sur Homme, Femme, Petit garçon ou Petite fille.', 'VIGIE lui donne un numéro du jour et lance le chronomètre.', 'Glissez-le ensuite vers l\'admission. Erreur de saisie : cliquez sur le patient, « Erreur de saisie ».']},
     admission:{t:'Admission et sortie', e:['Faites les formalités et la caisse comme d\'habitude.', 'Glissez le patient sur la consultation prévue (gynécologie, pédiatrie…).', 'Retour avec des résultats : cliquez sur le patient, motif « Dépôt de résultats », payant ou gratuit.', 'En fin de parcours (« Sortie : formalités »), glissez le patient sur « Sortie ».']},
     medecin:{t:'Consultation', e:['Cliquez sur le patient puis « Prendre en charge » quand vous l\'appelez : votre temps de consultation est mesuré.', 'Examen : glissez-le sur le laboratoire ou l\'imagerie et cochez le ou les examens (seul le titre est affiché).', 'Hospitalisation : glissez-le sur « Hospitalisation » et choisissez un lit libre.', 'Sinon, renvoyez-le à l\'admission pour la sortie. Examen dans un autre établissement : « Examen à l\'extérieur ».']},
@@ -8706,7 +8504,7 @@ function exportRetards(){
     try{
       var id = idHop(); if(!id || ERGI.envoyees >= 20) return;
       msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg] || /permission-denied|insufficient permissions/i.test(msg)) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
-      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.7', nav:String(navigator.userAgent).slice(0, 160)};   // MODIFIE 0.9.7 : version (avant : 0.9.6)
+      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.8', nav:String(navigator.userAgent).slice(0, 160)};   // MODIFIE 0.9.8 : version (avant : 0.9.7)
       PP.fb().then(function(f){ return f.fs.setDoc(f.fs.doc(f.db, 'ergi_erreurs', id + '--' + Date.now() + '--' + Math.random().toString(36).slice(2, 8)), o); }).catch(function(){});
     }catch(e){}
   }
@@ -8960,12 +8758,15 @@ function exportRetards(){
         VIGIE est lié à une fiche du personnel (DG, DRH et administrateur compris) ;
         l'administrateur choisit la personne dans le fichier du personnel, il ne
         peut plus saisir un nom inconnu.
-     4. Création de l'hôpital : DG, DRH, chefs de service, majors et administrateur,
-        chacun avec sa fiche (nom, service, fonction, poste) ; case « Parcours
-        patient complet » pour créer aussi les comptes du parcours patient.
+     4. Création de l'hôpital : chaque compte saisi reçoit sa fiche (nom, service,
+        fonction, poste).
+     MODIFIE 0.9.8 : les comptes se créent en arborescence (comptes.js) ; SUPPRIME 0.9.8 :
+        ancien tableau de l'étape 2, case « Parcours patient complet », choix d'une
+        personne dans les anciens formulaires (Administration, Comptes de l'équipe,
+        Organisation du parcours).
      Méthode : ajout par-dessus (chargé en dernier), le code d'origine n'est pas modifié.
      ========================================================= */
-  var VERSION = '0.9.7';   // MODIFIE 0.9.7 (avant : 0.9.6)
+  var VERSION = '0.9.8';   // MODIFIE 0.9.8 (avant : 0.9.7)
 
   /* ---------------------------------------------------------------- utilitaires */
   function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
@@ -9062,8 +8863,7 @@ function exportRetards(){
     return titre + (p.prenom ? p.prenom + ' ' : '') + p.nom;
   }
 
-  /* Personne choisie dans le fichier du personnel (création d'un compte par l'administrateur) */
-  var PID_CHOISI = null;
+  /* SUPPRIME 0.9.8 : PID_CHOISI (personne choisie dans les anciens formulaires) : la page Comptes donne directement c.pid */
   /* Données saisies dans l'assistant de création de l'hôpital (fonction, service, poste du parcours) */
   var CREATION = null;
   function infoCreation(c){
@@ -9100,7 +8900,7 @@ function exportRetards(){
       if(info && info.spec) c.spec = info.spec;
       var p = null;
       if(c.pid) p = S.personnel.find(function(x){ return x.id === c.pid; });
-      if(!p && PID_CHOISI) p = S.personnel.find(function(x){ return x.id === PID_CHOISI; });
+      // SUPPRIME 0.9.8 : if(!p && PID_CHOISI) … (anciens formulaires)
       if(!p && CREATION){ var d = decoupeNom(c.nom); p = S.personnel.find(function(x){ return x.creeAvecCompte && x.nom === d.nom && x.prenom === d.prenom; }); }   // même personne, plusieurs comptes
       if(!p) p = nouvelleFiche(c, info);
       c.pid = p.id;
@@ -9132,176 +8932,29 @@ function exportRetards(){
     if(n){ try{ save(); }catch(e){} }
   }
 
-  /* ---------------------------------------------------------------- création d'un compte par l'administrateur
-     Le champ « Nom complet » est remplacé par le choix d'une personne du fichier du personnel. */
-  function optionsPersonnes(){
-    var L = (S.personnel || []).filter(function(p){ return actif(p) !== false; }).slice().sort(function(a, b){ return (a.nom + a.prenom).localeCompare(b.nom + b.prenom); });
-    var avec = {}; (comptes() || []).forEach(function(c){ if(c.pid && c.actif !== false) avec[c.pid] = (avec[c.pid] || 0) + 1; });
-    return '<option value="">Choisir la personne…</option>' + L.map(function(p){
-      return '<option value="' + esc(p.id) + '">' + esc(p.nom + ' ' + p.prenom) + ' – ' + esc(p.fonction || '') + ' · ' + esc(svcNom(p.serviceId)) + (avec[p.id] ? ' (a déjà un compte)' : '') + '</option>';
-    }).join('');
-  }
-  // pfx : préfixe des champs du formulaire (ad = Administration, eq = Comptes de l'équipe, pp = parcours patient)
-  var CHAMPS = {ad:{nom:'ad_nom', sexe:'ad_sexe', svc:'ad_svc'}, eq:{nom:'eq_nom', sexe:'eq_sexe', svc:'eq_svc'}, pp:{nom:'pp_cn'}};
-  function decorer(){
-    Object.keys(CHAMPS).forEach(function(k){
-      var f = CHAMPS[k], champ = document.getElementById(f.nom);
-      if(!champ || document.getElementById(k + '_pers')) return;
-      var lab = champ.closest('label');
-      champ.type = 'hidden'; champ.value = '';
-      var nl = document.createElement('label'); nl.className = 'full';
-      nl.innerHTML = 'Personne (fichier du personnel)<select id="' + k + '_pers" onchange="ORG.choisir(\'' + k + '\')">' + optionsPersonnes() + '</select>' +
-        '<span class="mute" style="font-size:11px;font-weight:400">Un compte est toujours rattaché à une personne connue de la RH. Si elle n\'apparaît pas, la RH doit d\'abord créer sa fiche (onglet Personnel).</span>';
-      if(lab){ lab.style.display = 'none'; lab.parentNode.insertBefore(nl, lab); }
-    });
-  }
-  window.ORG = {
-    // liste des personnes remise à jour (fiche créée pendant que le formulaire est ouvert)
-    actualiser:function(){ Object.keys(CHAMPS).forEach(function(k){ var s = document.getElementById(k + '_pers'); if(s){ var v = s.value; s.innerHTML = optionsPersonnes(); s.value = v; } }); },
-    choisir:function(k){
-      var f = CHAMPS[k], id = (document.getElementById(k + '_pers') || {}).value;
-      var p = S.personnel.find(function(x){ return x.id === id; });
-      var n = document.getElementById(f.nom); if(n) n.value = p ? nomComplet(p) : '';
-      if(p && f.sexe){ var se = document.getElementById(f.sexe); if(se && p.sexe) se.value = p.sexe; }
-      if(p && f.svc){ var sc = document.getElementById(f.svc); if(sc && p.serviceId) sc.value = p.serviceId; }
-    }
-  };
-  function avecPersonne(k, fn){
-    return function(){
-      var sel = document.getElementById(k + '_pers');
-      if(sel && !sel.value) return toast("Choisissez la personne dans le fichier du personnel : un compte ne peut être créé que pour une personne connue de la RH.");
-      if(sel) ORG.choisir(k);
-      PID_CHOISI = sel ? sel.value : null;
-      var avant = (S.comptes || []).length;
-      try{ return fn.apply(this, arguments); }
-      finally{
-        // comptes qui ne passent pas par appliquerComptes (parcours patient) : rattachement direct
-        if(PID_CHOISI && S.comptes && S.comptes.length > avant){
-          var p = S.personnel.find(function(x){ return x.id === PID_CHOISI; });
-          S.comptes.slice(avant).forEach(function(c){ if(!c.pid){ c.pid = PID_CHOISI; } });
-          if(p) S.comptes.slice(avant).forEach(function(c){ if(POSTE_ROLE[c.role] && (!p.poste || p.poste === 'Agent')) p.poste = POSTE_ROLE[c.role]; });
-          try{ save(); }catch(e){}
-        }
-        PID_CHOISI = null;
-        setTimeout(decorer, 0);
-      }
-    };
-  }
-  if(window.VG && VG.ajouter) VG.ajouter = avecPersonne('ad', VG.ajouter);
-  if(typeof window.ajouterCompte === 'function') window.ajouterCompte = avecPersonne('eq', window.ajouterCompte);
-  if(window.PP && PP.creerCompte) PP.creerCompte = avecPersonne('pp', PP.creerCompte);
+  /* SUPPRIME 0.9.8 : optionsPersonnes, CHAMPS, decorer, ORG.actualiser, ORG.choisir, avecPersonne,
+     enveloppes de VG.ajouter / ajouterCompte / PP.creerCompte et surveillance des formulaires :
+     ces anciens formulaires de création n'existent plus. La page Comptes (comptes.js) choisit
+     elle-même la personne dans le fichier du personnel. */
+  window.ORG = {};   // MODIFIE 0.9.8 : fonctions utiles à comptes.js (voir plus bas)
 
-  // formulaires redessinés sans passer par render() (page Organisation du parcours) : on les surveille aussi
-  var attente = false;
-  try{ new MutationObserver(function(){ if(attente) return; attente = true; setTimeout(function(){ attente = false; try{ decorer(); }catch(e){} }, 0); })
-    .observe(document.body, {childList:true, subtree:true}); }catch(e){}
-  // après chaque affichage : mise à niveau des données et formulaires de création de compte
+  // après chaque affichage : mise à niveau des données
   var render0 = window.render;
   window.render = function(){
     try{ miseANiveau(); }catch(e){}
     var r = render0.apply(this, arguments);
-    try{ decorer(); }catch(e){}
+    // SUPPRIME 0.9.8 : try{ decorer(); }catch(e){}
     try{ majHeure(); }catch(e){}
     return r;
   };
 
   /* =========================================================
      4. CRÉATION DE L'HÔPITAL
+     SUPPRIME 0.9.8 : PARCOURS (comptes du « Parcours patient complet »), preparer, etape2,
+        etape3, ORG.w, ORG.p, ORG.retirer, ORG.ajouter, ORG.parcours et les enveloppes de
+        vCreer / wEtape : l'étape 2 présente maintenant les 3 grands comptes (comptes.js).
      ========================================================= */
-  /* Comptes du parcours patient créés si la case « Parcours patient complet » est cochée.
-     MODIFIE (02/12/2026) : le triage, la caisse / facturation et la sortie n'ont PAS de compte :
-     le triage est fait par l'accueil, la caisse / facturation et la sortie par l'admission. */
-  var PARCOURS = [
-    // AJOUTE : desc = ce que fait le poste, affiché sous son nom dans l'assistant (le nom reste simple)
-    {k:'accueil',       lib:'Accueil',             role:'accueil',    svc:'Accueil',                         login:'accueil',     desc:"Accueille le patient, crée sa fiche et fait le triage."},
-    {k:'admissions',    lib:'Admissions',            role:'admission',  svc:'Admissions',                      login:'admission',   desc:"Formalités, caisse et facturation, choix de la consultation, sortie du patient."},   // MODIFIE : libellés simples, sans préciser triage / caisse / sortie
-    // SUPPRIME : comptes « triage » (accueil), « caisse » et « sortie » (admission) : pas de compte propre
-    {k:'secretariat',   lib:'Secrétariat médical',   role:'secretaire', svc:'Secrétariat médical',             login:'secretariat', desc:"Suit la salle d'attente du médecin et appelle les patients."},
-    {k:'consultations', lib:'Consultations',         role:'medecin',    svc:'Consultations externes',          login:'dr',          desc:"Reçoit le patient, demande les examens, décide de la sortie ou de l'hospitalisation."},
-    {k:'laboratoire',   lib:'Laboratoire',           role:'examen',     svc:'Laboratoire',                     login:'labo',        ex:'labo', desc:'Réalise les analyses demandées puis renvoie le patient au médecin.'},
-    {k:'imagerie',      lib:'Imagerie',              role:'examen',     svc:'Imagerie médicale / Radiologie',  login:'imagerie',    ex:'img',  desc:'Réalise les examens d\'imagerie puis renvoie le patient au médecin.'},
-    {k:'pharmacie',     lib:'Pharmacie',             role:'pharma',     svc:'Pharmacie',                       login:'pharmacie',   desc:'Délivre les premiers médicaments.'},
-    {k:'hospitalisation', lib:'Hospitalisation',     role:'hospit',     svc:'Hospitalisation',                 login:'hospit',      desc:'Installe le patient dans un lit et suit les lits disponibles.'}
-  ];
-  function preparer(){
-    if(!W) return;
-    if(W.parcoursComplet === undefined) W.parcoursComplet = false;
-    if(!W.pp) W.pp = PARCOURS.map(function(x){ return Object.assign({nom:''}, x, {fn:x.fn || fonctionDuRole(x)}); });
-    W.comptes.forEach(function(c){ if(!c.fn || !METIER[c.fn]) c.fn = fonctionDuRole(c); });
-  }
-  function optsSvc(v){ return S.services.map(function(s){ return '<option ' + (s.nom === v ? 'selected' : '') + '>' + esc(s.nom) + '</option>'; }).join(''); }
-  function etape2(){
-    var box = document.querySelector('.wbox'), t = box && box.querySelector('table.wtab'); if(!t) return;
-    var btn = t.nextElementSibling; if(btn && btn.tagName === 'BUTTON') btn.remove();
-    var lignes = W.comptes.map(function(c, i){
-      var fixe = c.role === 'dg' || c.role === 'drh';
-      return '<tr><td>' + (c.role === 'dg' ? '<b>Directeur général</b>' : '<select onchange="ORG.w(' + i + ',\'role\',this.value,1)">' + [['drh', 'Directeur des RH'], ['chef', 'Chef de service'], ['major', 'Major (surveillant)']].map(function(o){ return '<option value="' + o[0] + '"' + (c.role === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') + '</td>' +
-        '<td><input value="' + esc(c.nom) + '" placeholder="Nom et prénom" oninput="ORG.w(' + i + ',\'nom\',this.value)"></td>' +
-        '<td>' + (fixe ? '<span class="mute">' + esc(serviceDuRole(c)) + '</span>' : '<select onchange="ORG.w(' + i + ',\'svc\',this.value,1)">' + optsSvc(c.svc) + '</select>') + '</td>' +
-        '<td><select onchange="ORG.w(' + i + ',\'fn\',this.value)">' + optionsFonctions(c.fn) + '</select></td>' +
-        '<td>' + (c.role === 'dg' ? '<span class="mute" style="font-size:12px">Obligatoire</span>' : '<button class="btn sm dan" onclick="ORG.retirer(' + i + ')">Retirer</button>') + '</td></tr>';
-    }).join('');
-    var adm = '<tr><td><b>Administrateur</b></td><td>' + esc(W.etab.admin || '') + ' <span class="mute">(vous)</span></td><td><span class="mute">Informatique</span></td><td><span class="mute">Informaticien</span></td><td><span class="mute" style="font-size:12px">Étape 1</span></td></tr>';
-    t.innerHTML = '<tr><th>Poste</th><th>Nom et prénom</th><th>Service</th><th>Fonction</th><th></th></tr>' + lignes + adm;
-    var pp = '<button class="btn" style="margin-top:10px" onclick="ORG.ajouter()">Ajouter un chef de service ou un major</button>' +
-      '<div class="note" style="margin-top:14px"><label style="display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" id="w_pp"' + (W.parcoursComplet ? ' checked' : '') + ' onchange="ORG.parcours(this.checked)"> Parcours patient complet</label>' +
-      '<div class="mute" style="font-size:12px;margin-top:4px">Cochée : VIGIE crée aussi les comptes du parcours patient : accueil, admissions, secrétariat médical, consultations, laboratoire, imagerie, pharmacie, hospitalisation. Chacun a sa fiche du personnel. Non cochée : ces comptes ne sont pas créés (vous pourrez les ajouter plus tard).</div></div>';
-    if(W.parcoursComplet){
-      // MODIFIE : sous le nom de chaque poste, sa description (ce qu'il fait)
-      pp += '<table class="wtab" id="w_pptab" style="margin-top:10px"><tr><th>Poste du parcours</th><th>Nom et prénom</th><th>Service</th><th>Fonction</th></tr>' + W.pp.map(function(x, i){
-        return '<tr><td><b>' + esc(x.lib) + '</b>' + (x.desc ? '<div class="mute" style="font-size:11px;font-weight:400;max-width:220px">' + esc(x.desc) + '</div>' : '') + '</td><td><input value="' + esc(x.nom) + '" placeholder="Nom et prénom" oninput="ORG.p(' + i + ',\'nom\',this.value)"></td><td><span class="mute">' + esc(x.svc) + '</span></td>' +
-          '<td><select onchange="ORG.p(' + i + ',\'fn\',this.value)">' + optionsFonctions(x.fn) + '</select></td></tr>';
-      }).join('') + '</table><div class="mute" style="font-size:12px;margin-top:6px">Une même personne peut tenir plusieurs postes : saisissez le même nom, elle n\'aura qu\'une seule fiche.</div>';
-    }
-    t.insertAdjacentHTML('afterend', '<div id="w_ppbox">' + pp + '</div>');
-  }
-  function etape3(){
-    var rec = document.querySelector('.wbox table.recap'); if(!rec) return;
-    var tous = W.comptes.filter(function(c){ return c.nom.trim(); }).map(function(c){ return {nom:c.nom, poste:POSTE_ROLE[c.role] || 'Agent', svc:(c.role === 'dg' || c.role === 'drh') ? serviceDuRole(c) : c.svc, fn:c.fn}; });
-    tous.push({nom:W.etab.admin || 'Administrateur', poste:'Administrateur du logiciel', svc:'Informatique', fn:'Informaticien'});
-    if(W.parcoursComplet) W.pp.forEach(function(x){ if(x.nom.trim()) tous.push({nom:x.nom, poste:'Agent', svc:x.svc, fn:x.fn, lib:x.lib}); });
-    rec.querySelectorAll('tr').forEach(function(tr){
-      var th = tr.querySelector('th');
-      if(th && th.textContent === 'Comptes'){
-        tr.querySelector('td').innerHTML = tous.map(function(x){ return '<b>' + esc(x.nom) + '</b> – ' + esc(x.lib ? 'Parcours patient : ' + x.lib : x.poste) + '<br><span class="mute" style="font-size:12px">Service : ' + esc(x.svc) + ' · Fonction : ' + esc(x.fn) + ' · Poste : ' + esc(x.poste) + '</span>'; }).join('<br>');
-      }
-    });
-    rec.insertAdjacentHTML('beforeend', '<tr><th>Parcours patient complet</th><td>' + (W.parcoursComplet ? 'Oui : ' + W.pp.filter(function(x){ return x.nom.trim(); }).length + ' compte(s) du parcours' : 'Non') + '</td></tr>');
-    var note = document.querySelector('.wbox .note');
-    if(note) note.textContent += ' Chaque compte est rattaché à une fiche du personnel (nom, service, fonction, poste) que la RH complétera (date de naissance, téléphones, visage, badge).';
-  }
-  ORG.w = function(i, k, v, redessiner){
-    var c = W.comptes[i]; if(!c) return; c[k] = v;
-    if(k === 'role' || k === 'svc') c.fn = fonctionDuRole(c);
-    if(redessiner) window.vCreer();
-  };
-  ORG.p = function(i, k, v){ if(W.pp[i]) W.pp[i][k] = v; };
-  ORG.retirer = function(i){ if(W.comptes[i] && W.comptes[i].role !== 'dg'){ W.comptes.splice(i, 1); window.vCreer(); } };
-  ORG.ajouter = function(){ var s = S.services[0] ? S.services[0].nom : ''; W.comptes.push({role:'chef', nom:'', svc:s, fn:fonctionDuRole({role:'chef', svc:s})}); window.vCreer(); };
-  ORG.parcours = function(on){ W.parcoursComplet = !!on; window.vCreer(); };
-
-  var vCreer0 = window.vCreer;
-  window.vCreer = function(){
-    if(W) preparer();
-    var r = vCreer0.apply(this, arguments);
-    if(W) preparer();
-    try{ if(W && W.step === 2) etape2(); if(W && W.step === 3) etape3(); }catch(e){ if(window.console) console.error(e); }
-    return r;
-  };
-  var wEtape0 = window.wEtape;
-  window.wEtape = function(d){
-    if(W && W.step === 2 && d > 0){
-      var err = document.getElementById('w_err');
-      var sansFn = W.comptes.filter(function(c){ return c.nom.trim() && !METIER[c.fn]; });
-      if(sansFn.length){ if(err) err.textContent = 'Choisissez la fonction de ' + sansFn[0].nom + '.'; return; }
-      if(W.parcoursComplet){
-        var vide = W.pp.filter(function(x){ return !x.nom.trim(); });
-        if(vide.length){ if(err) err.textContent = 'Parcours patient complet : indiquez le nom de la personne pour : ' + vide.map(function(x){ return x.lib; }).join(', ') + '.'; return; }
-      }
-    }
-    return wEtape0.apply(this, arguments);
-  };
-  // identifiant des comptes du parcours créés avec l'hôpital
+  // identifiant des comptes créés avec l'hôpital : choisi par comptes.js (login0)
   var identifiant0 = window.identifiant;
   window.identifiant = function(c){
     if(c && c.login0){
@@ -9313,18 +8966,16 @@ function exportRetards(){
   var wTerminer0 = window.wTerminer;
   window.wTerminer = function(){
     if(!W) return wTerminer0.apply(this, arguments);
-    preparer();
-    var ajout = W.parcoursComplet ? W.pp.filter(function(x){ return x.nom.trim(); }).map(function(x){
-      return {role:x.role, nom:x.nom.trim(), svc:x.svc, fn:x.fn, ex:x.ex, login0:x.login};
-    }) : [];
-    W.comptes = W.comptes.concat(ajout);
+    // MODIFIE 0.9.8 : plus de comptes « Parcours patient complet » ajoutés ici (SUPPRIME : W.parcoursComplet, W.pp)
     CREATION = W.comptes.filter(function(c){ return c.nom.trim(); }).map(function(c){
-      return {role:c.role, nom:c.nom.trim(), fn:c.fn, ex:c.ex, svc:(c.role === 'dg' || c.role === 'drh') ? serviceDuRole(c) : c.svc};
+      return {role:c.role, nom:c.nom.trim(), fn:c.fn, ex:c.ex, spec:c.spec, svc:c.svcFiche || ((c.role === 'dg' || c.role === 'drh') ? serviceDuRole(c) : c.svc)};   // MODIFIE 0.9.8 : svcFiche = service de la fiche quand le compte n'a pas de service (médecin)
     });
     CREATION.push({role:'admin', nom:(W.etab.admin || 'Administrateur').trim(), fn:'Informaticien', svc:'Informatique'});
     try{ return wTerminer0.apply(this, arguments); }
     finally{ CREATION = null; S_VU = null; }
   };
+  // AJOUTE 0.9.8 : fonctions partagées avec comptes.js
+  ORG.fonctionDuRole = fonctionDuRole; ORG.serviceDuRole = serviceDuRole; ORG.nomComplet = nomComplet; ORG.svOuCree = svOuCree; ORG.nouvelleFiche = nouvelleFiche;
 
   try{ var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION; }catch(e){}
 })();
@@ -9347,7 +8998,7 @@ function exportRetards(){
    ========================================================= */
 (function(){   // AJOUTE : module isolé (aucune variable globale sauf window.OF)
   'use strict';   // AJOUTE : mode strict
-  var VERSION = '0.9.7';   // MODIFIE 0.9.7 : numéro de version affiché (avant : 0.9.6)
+  var VERSION = '0.9.8';   // MODIFIE 0.9.8 : numéro de version affiché (avant : 0.9.7)
   var OF = window.OF = {};   // AJOUTE : fonctions appelées depuis les boutons
   function journal(txt){ S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:txt}); }   // AJOUTE : ajout au journal (jamais de mot de passe)
   function compteDe(login){ return (S.comptes || []).find(function(c){ return c.login === login; }); }   // AJOUTE : compte par identifiant
@@ -10099,6 +9750,431 @@ function exportRetards(){
     };
   }
   window.VIGIE_versionCharge = VERSION;   // AJOUTE : version visible
+})();
+
+</script>
+<script>
+(function(){
+  'use strict';
+  /* =========================================================
+     VIGIE 0.9.8 (12/12/2026) – COMPTES EN ARBORESCENCE
+     ERGI SYSTEMS NUMERIC
+     1. Trois grands comptes, chacun avec ses sous-comptes :
+        Administration (DG, RH, DAF, Autre), Parcours du patient (Bureau
+        d'enrôlement, Caisse, Médecin, Major, Infirmier, Labo, Hospitalisation,
+        Pharmacie, Ambulancier, Brancardier, Autre), Contrôle hygiène qualité
+        (DT, Technicien de surface, Électricien, Plomberie, Informaticien,
+        Frigoriste, Autre).
+     2. Une seule page Comptes (Paramètres > Gérer les comptes, ou Administration
+        > Ouvrir la création des comptes) : elle remplace les anciens formulaires
+        (Comptes de l'équipe, Organisation du parcours, Administration), supprimés.
+        Seul l'administrateur crée les comptes ; chaque compte est rattaché à une
+        personne du fichier du personnel.
+     3. Création de l'hôpital : l'étape 2 présente les 3 grands comptes (photos) ;
+        un clic ouvre les sous-comptes où l'on saisit les personnes. La liste des
+        mots de passe provisoires est rangée par grand compte. Plus de formule ni
+        de paiement : on entre directement dans l'hôpital.
+     4. Les comptes existants des anciens postes (chef de service, secrétariat
+        médical, accueil, admission) se connectent toujours ; on n'en crée plus.
+     Méthode : module ajouté, chargé en dernier (comme les versions précédentes).
+     ========================================================= */
+  var VERSION = '0.9.8';   // AJOUTE 0.9.8
+  var CPT = window.CPT = {};   // AJOUTE 0.9.8 : fonctions appelées depuis les boutons (et par les tests)
+
+  /* ---------------------------------------------------------------- 1. ARBORESCENCE */
+  // Labo : type d'examen -> [salle (labo / img), service de la fiche, fonction, identifiant]
+  var LABO = {
+    'Prise de sang':['labo', 'Laboratoire', 'Technicien de laboratoire', 'labo.sang'],
+    'Radiologie':['img', 'Imagerie médicale / Radiologie', 'Manipulateur en imagerie médicale', 'radiologie'],
+    'Scanner':['img', 'Imagerie médicale / Radiologie', 'Manipulateur en imagerie médicale', 'scanner'],
+    'IRM':['img', 'Imagerie médicale / Radiologie', 'Manipulateur en imagerie médicale', 'irm']
+  };
+  var GRADES = ['Professeur', 'Généraliste'];
+  var QP_DEFAUT = {Professeur:25000, 'Généraliste':15000};
+  /* Chaque sous-compte : k (clé), lib (nom affiché), titre (nom complet), role (rôle VIGIE), svc (service de la fiche),
+     fn (fonction de la fiche), login (début de l'identifiant), et ses informations propres :
+     unique (un seul compte actif), medecin, labo, svcOblig (service obligatoire), autre (intitulé saisi à la main) */
+  var ARBO = [
+    {g:'adm', nom:'Administration', img:2, txt:"Direction générale, ressources humaines, finances.", sous:[
+      {k:'dg', lib:'DG', titre:'Directeur général', role:'dg', svc:'Direction générale', fn:'Directeur général', login:'dg', unique:true},
+      {k:'rh', lib:'RH', titre:'Ressources humaines', role:'drh', svc:'Ressources humaines', fn:'Directeur des ressources humaines', login:'rh'},
+      {k:'daf', lib:'DAF', titre:'Directeur administratif et financier', role:'daf', svc:'Comptabilité / Finances', fn:'Directeur administratif et financier', login:'daf'},
+      {k:'adm_autre', lib:'Autre', titre:'Administration (autre poste)', role:'adm_autre', svc:'Direction générale', fn:'Comptable', login:'adm', autre:true}
+    ]},
+    {g:'pp', nom:'Parcours du patient', img:5, txt:"Du bureau d'enrôlement à la sortie : caisse, médecins, soins, examens, pharmacie.", sous:[
+      {k:'enrolement', lib:"Bureau d'enrôlement", titre:"Bureau d'enrôlement", role:'enrolement', svc:'Accueil', fn:"Agent d'accueil", login:'enrolement'},
+      {k:'caisse', lib:'Caisse', titre:'Caisse', role:'caisse', svc:'Caisse / Facturation', fn:'Caissier', login:'caisse'},
+      {k:'medecin', lib:'Médecin', titre:'Médecin', role:'medecin', svc:'Consultations externes', fn:'Médecin généraliste', login:'dr', medecin:true},
+      {k:'major', lib:'Major', titre:'Major (surveillant de service)', role:'major', svc:'', fn:"Infirmier diplômé d'État", login:'major', svcOblig:true},
+      {k:'infirmier', lib:'Infirmier', titre:'Infirmier', role:'infirmier', svc:'', fn:"Infirmier diplômé d'État", login:'infirmier', svcOblig:true},
+      {k:'labo', lib:'Labo', titre:'Laboratoire et imagerie', role:'examen', svc:'Laboratoire', fn:'Technicien de laboratoire', login:'labo', labo:true},
+      {k:'hospit', lib:'Hospitalisation', titre:'Hospitalisation', role:'hospit', svc:'Hospitalisation', fn:"Infirmier diplômé d'État", login:'hospit'},
+      {k:'pharma', lib:'Pharmacie', titre:'Pharmacie', role:'pharma', svc:'Pharmacie', fn:'Pharmacien', login:'pharmacie'},
+      {k:'ambulancier', lib:'Ambulancier', titre:'Ambulancier', role:'ambulancier', svc:'Ambulances', fn:'Ambulancier / chauffeur', login:'ambulancier'},
+      {k:'brancardier', lib:'Brancardier', titre:'Brancardier', role:'brancardier', svc:'Accueil', fn:'Brancardier', login:'brancardier'},
+      {k:'pp_autre', lib:'Autre', titre:'Parcours du patient (autre poste)', role:'pp_autre', svc:'Accueil', fn:"Agent d'accueil", login:'parcours', autre:true}
+    ]},
+    {g:'chq', nom:'Contrôle hygiène qualité', img:7, txt:"Hygiène, entretien et maintenance technique de l'établissement.", sous:[
+      {k:'chq_dt', lib:'DT', titre:'Directeur technique', role:'chq_dt', svc:'Maintenance biomédicale', fn:'Technicien biomédical', login:'dt'},
+      {k:'chq_surface', lib:'Technicien de surface', titre:'Technicien de surface', role:'chq_surface', svc:'Hygiène', fn:"Agent d'hygiène / d'entretien", login:'surface'},
+      {k:'chq_elec', lib:'Électricien', titre:'Électricien', role:'chq_elec', svc:'Maintenance biomédicale', fn:'Technicien biomédical', login:'electricien'},
+      {k:'chq_plomb', lib:'Plomberie', titre:'Plombier', role:'chq_plomb', svc:'Maintenance biomédicale', fn:'Technicien biomédical', login:'plombier'},
+      {k:'chq_info', lib:'Informaticien', titre:'Informaticien', role:'chq_info', svc:'Informatique', fn:'Informaticien', login:'informaticien'},
+      {k:'chq_froid', lib:'Frigoriste', titre:'Frigoriste', role:'chq_froid', svc:'Maintenance biomédicale', fn:'Technicien biomédical', login:'frigoriste'},
+      {k:'chq_autre', lib:'Autre', titre:'Contrôle hygiène qualité (autre poste)', role:'chq_autre', svc:'Hygiène', fn:"Agent d'hygiène / d'entretien", login:'chq', autre:true}
+    ]}
+  ];
+  CPT.ARBO = ARBO;   // AJOUTE 0.9.8 : utilisé par les tests
+  var ANCIENS_ROLES = ['chef', 'secretaire', 'accueil', 'admission'];   // AJOUTE 0.9.8 : on n'en crée plus ; ils se connectent toujours
+  function grand(g){ return ARBO.find(function(x){ return x.g === g; }); }
+  function sousDe(k){ var r = null; ARBO.forEach(function(g){ g.sous.forEach(function(x){ if(x.k === k) r = x; }); }); return r; }
+  function grandDeSous(k){ return ARBO.find(function(g){ return g.sous.some(function(x){ return x.k === k; }); }); }
+  /* Sous-compte d'un compte existant (comptes créés avant la 0.9.8 compris) */
+  function sousDuCompte(c){
+    if(c.sous && sousDe(c.sous)) return sousDe(c.sous);
+    var m = {dg:'dg', drh:'rh', medecin:'medecin', major:'major', examen:'labo', hospit:'hospit', pharma:'pharma'}[c.role];
+    if(m) return sousDe(m);
+    var r = null; ARBO.forEach(function(g){ g.sous.forEach(function(x){ if(x.role === c.role) r = x; }); }); return r;
+  }
+  /* Nom affiché du poste d'un compte : sous-compte + précisions (intitulé, grade, spécialité, type d'examen, service) */
+  function posteDe(c){
+    if(c.role === 'admin') return 'Administrateur VIGIE';
+    var x = sousDuCompte(c);
+    if(!x) return (window.ROLE_COURT && ROLE_COURT[c.role]) || (ROLES[c.role] && ROLES[c.role].nom) || c.role;
+    var t = x.autre ? (c.intitule || 'Autre') : x.titre;
+    if(x.medecin) t = 'Médecin' + (c.spec ? ' : ' + c.spec : '') + (c.grade ? ' (' + c.grade + ')' : '');
+    if(x.labo) t = 'Labo : ' + (c.labo || (c.ex === 'img' ? 'imagerie' : 'prise de sang'));
+    if(x.svcOblig && c.svc) t += ' · ' + c.svc;
+    return t;
+  }
+  CPT.posteDe = posteDe;   // AJOUTE 0.9.8
+
+  /* ---------------------------------------------------------------- 2. RÔLES ET DROITS */
+  ARBO.forEach(function(g){
+    g.sous.forEach(function(x){
+      // SÉCURITÉ : nouveaux rôles : connexion et messagerie seulement (DAF, Contrôle hygiène qualité, ambulancier, brancardier, autres),
+      // les rôles du parcours (enrôlement, caisse, infirmier) reçoivent en plus « Parcours patient » dans pp.js
+      if(!ROLES[x.role]) ROLES[x.role] = {nom:x.titre, menu:['msg']};
+      if(window.ROLE_COURT && !ROLE_COURT[x.role]) ROLE_COURT[x.role] = x.titre;   // AJOUTE 0.9.8 : nom dans l'Administration
+      if(window.ROLE_MSG && !ROLE_MSG[x.role]) ROLE_MSG[x.role] = x.titre;   // AJOUTE 0.9.8 : nom dans la messagerie
+    });
+  });
+  var descCompte0 = window.descCompte;   // AJOUTE 0.9.8 : description d'un compte (connexion, listes)
+  window.descCompte = function(c){
+    var x = c && sousDuCompte(c);
+    if(x && (x.autre || ['daf', 'enrolement', 'caisse', 'infirmier', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.k.indexOf('chq_') === 0)) return grandDeSous(x.k).nom + ' : ' + posteDe(c);
+    return descCompte0.apply(this, arguments);
+  };
+
+  /* ---------------------------------------------------------------- utilitaires */
+  function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ''); }
+  function journal(t){ S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:t}); }
+  function qpDefaut(grade){ var q = (S.settings && S.settings.quotePart) || {}; return +(q[grade] || QP_DEFAUT[grade] || 0); }
+  function specialites(){
+    // d'abord les consultations déjà organisées dans le parcours (salles d'attente existantes), puis les services de soins
+    var L = (window.PP && PP.specs ? PP.specs() : []).concat((typeof SERVICES !== 'undefined' ? SERVICES[0][1] : []).filter(function(s){ return ['Urgences', 'Consultations externes'].indexOf(s) < 0; }));
+    if(L.indexOf('Médecine générale') < 0) L.unshift('Médecine générale');
+    return L.filter(function(s, i){ return L.indexOf(s) === i; });
+  }
+  function servicesNoms(){ return (S.services || []).map(function(s){ return s.nom; }); }
+  function optsListe(L, v, vide){ return (vide ? '<option value="">' + vide + '</option>' : '') + L.map(function(n){ return '<option' + (n === v ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join(''); }
+  function fnMedecin(spec, grade){ return (ORG.fonctionDuRole ? ORG.fonctionDuRole({role:'chef', svc:spec || ''}) : 'Médecin généraliste'); }
+  /* Début d'identifiant d'un compte (avant numéro de doublon) */
+  function loginDe(x, d){
+    var mot = function(t){ return (String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/.*\(([^)]+)\).*/, '$1').split(/[^a-z0-9]+/).filter(Boolean)[0]) || ''; };
+    if(x.medecin){ var m = String(d.nom || '').replace(/^(dr|pr|docteur|professeur|mme|mlle|m)\.?\s+/i, '').split(/\s+/); return ('dr.' + (norm(m[m.length - 1]) || 'medecin')).slice(0, 30); }
+    if(x.labo) return (LABO[d.labo] || LABO['Prise de sang'])[3];
+    if(x.svcOblig) return (x.login + (mot(d.svc) ? '.' + mot(d.svc) : '')).slice(0, 30);
+    if(x.autre) return (x.login + (mot(d.intitule) ? '.' + mot(d.intitule) : '')).slice(0, 30);
+    return x.login;
+  }
+  /* Informations d'un compte selon son sous-compte (communes à la page Comptes et à la création de l'hôpital) */
+  function infosCompte(x, d){
+    var o = {role:x.role, branche:grandDeSous(x.k).g, sous:x.k, svcFiche:x.svc || d.svc || '', fn:x.fn};
+    if(x.medecin){ o.spec = d.spec; o.grade = d.grade; o.qp = +d.qp || qpDefaut(d.grade); o.fn = fnMedecin(d.spec, d.grade); }   // médecin : sans service (spécialité seulement)
+    if(x.labo){ var l = LABO[d.labo] || LABO['Prise de sang']; o.labo = LABO[d.labo] ? d.labo : 'Prise de sang'; o.ex = l[0]; o.svcFiche = l[1]; o.fn = l[2]; }
+    if(x.svcOblig){ o.svc = d.svc; o.svcFiche = d.svc; if(x.k === 'major' && ORG.fonctionDuRole) o.fn = ORG.fonctionDuRole({role:'major', svc:d.svc}); }
+    if(x.autre){ o.intitule = String(d.intitule || '').trim(); if(d.svc) o.svcFiche = d.svc; }
+    if(x.k === 'enrolement') o.postes = ['accueil', 'admission'];   // AJOUTE : salles tenues (voir pp.js mesSalles)
+    return o;
+  }
+  function erreurSaisie(x, d){
+    if(x.medecin && !d.spec) return 'Médecin : choisissez sa spécialité.';
+    if(x.medecin && GRADES.indexOf(d.grade) < 0) return 'Médecin : choisissez son grade (Professeur ou Généraliste).';
+    if(x.medecin && !(+d.qp > 0)) return 'Médecin : indiquez sa quote-part.';
+    if(x.svcOblig && !d.svc) return x.lib + ' : le service est obligatoire.';
+    if(x.autre && !String(d.intitule || '').trim()) return 'Autre : saisissez l\'intitulé du poste.';
+    return '';
+  }
+
+  /* ---------------------------------------------------------------- styles */
+  var css = document.createElement('style');
+  css.textContent =
+    '.cpt-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:6px 0 14px}' +
+    '@media(max-width:820px){.cpt-g{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:82%;overflow-x:auto;scroll-snap-type:x mandatory}.cpt-g>*{scroll-snap-align:start}}' +
+    '.cpt-c{position:relative;min-height:150px;border-radius:14px;overflow:hidden;cursor:pointer;color:#fff;text-align:left;border:2px solid transparent;padding:0;background:#12304a;font:inherit}' +
+    '.cpt-c .ph{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform .6s}.cpt-c:hover .ph{transform:scale(1.05)}' +
+    '.cpt-c .tx{position:relative;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-height:150px;padding:14px;background:linear-gradient(to top,rgba(7,26,61,.88),rgba(7,26,61,.15))}' +
+    '.cpt-c b{font-size:18px}.cpt-c small{opacity:.9;font-size:12px;line-height:1.35}.cpt-c .nb{position:absolute;top:10px;right:10px;background:rgba(255,255,255,.92);color:#12304a;border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700}' +
+    '.cpt-c.on{border-color:#1fc7b6;box-shadow:0 0 0 3px rgba(31,199,182,.35)}' +
+    '.cpt-s{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.cpt-s button{border:1px solid #c9d6e3;background:#fff;color:#12304a;border-radius:20px;padding:6px 12px;font:600 13px system-ui,sans-serif;cursor:pointer;min-height:36px}' +
+    '.cpt-s button.on{background:#12304a;color:#fff;border-color:#12304a}.cpt-s button i{font-style:normal;opacity:.7;margin-left:4px}' +
+    '.cpt-blk{border:1px solid #dbe3ec;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff}.cpt-blk h4{margin:0 0 2px;font-size:14px}' +
+    '.cpt-l{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}' +
+    '.cpt-l input,.cpt-l select{flex:1 1 140px;min-width:0;width:auto;margin:0;box-sizing:border-box}.cpt-l input:first-child{flex:2 1 200px}.cpt-l .btn,.cpt-l .mute{flex:0 0 auto}' +
+    '.cpt-gt{background:#eef3f8;font-weight:700;color:#12304a}';
+  document.head.appendChild(css);
+
+  /* =========================================================
+     3. PAGE « COMPTES » (administrateur) : remplace « Comptes de l'équipe »
+     ========================================================= */
+  var P = {g:'adm', k:'dg'};   // grand compte et sous-compte ouverts
+  function cartes(nb, sel, act){
+    return '<div class="cpt-g">' + ARBO.map(function(g){
+      return '<button type="button" class="cpt-c' + (sel === g.g ? ' on' : '') + '" onclick="' + act + '(\'' + g.g + '\')"><span class="ph" style="background-image:url(\'' + IMG(g.img) + '\')"></span>' +
+        '<span class="tx"><span class="nb">' + nb(g) + '</span><b>' + esc(g.nom) + '</b><small>' + esc(g.txt) + '</small><small style="margin-top:4px;opacity:.8">' + g.sous.map(function(x){ return esc(x.lib); }).join(' · ') + '</small></span></button>';
+    }).join('') + '</div>';
+  }
+  function comptesDuSous(x){ return (S.comptes || []).filter(function(c){ return c.role !== 'admin' && sousDuCompte(c) === x; }); }
+  function optionsPersonnes(){
+    var avec = {}; (S.comptes || []).forEach(function(c){ if(c.pid && c.actif !== false) avec[c.pid] = 1; });
+    var L = (S.personnel || []).filter(function(p){ return actif(p) !== false; }).slice().sort(function(a, b){ return (a.nom + a.prenom).localeCompare(b.nom + b.prenom); });
+    return '<option value="">Choisir la personne…</option>' + L.map(function(p){
+      return '<option value="' + esc(p.id) + '">' + esc(p.nom + ' ' + p.prenom) + ' – ' + esc(p.fonction || '') + ' · ' + esc(svcNom(p.serviceId)) + (avec[p.id] ? ' (a déjà un compte)' : '') + '</option>';
+    }).join('');
+  }
+  function champsPropres(x, pfx, d){
+    d = d || {};
+    var h = '';
+    if(x.medecin){
+      var gr = d.grade || 'Généraliste';
+      h += '<label>Grade<select id="' + pfx + 'grade" onchange="CPT.majQp(\'' + pfx + '\')">' + optsListe(GRADES, gr) + '</select></label>' +
+        '<label>Spécialité<select id="' + pfx + 'spec">' + optsListe(specialites(), d.spec || '', 'Choisir…') + '</select></label>' +
+        '<label>Quote-part (F CFA)<input id="' + pfx + 'qp" type="number" min="0" step="500" value="' + (d.qp || qpDefaut(gr)) + '"></label>';
+    }
+    if(x.labo) h += '<label>Type d\'examen<select id="' + pfx + 'labo">' + optsListe(Object.keys(LABO), d.labo || 'Prise de sang') + '</select></label>';
+    if(x.svcOblig) h += '<label>Service (obligatoire)<select id="' + pfx + 'svc">' + optsListe(servicesNoms(), d.svc || '', 'Choisir…') + '</select></label>';
+    if(x.autre) h += '<label class="full">Intitulé du poste<input id="' + pfx + 'int" placeholder="Ex. : Chargé de communication" value="' + esc(d.intitule || '') + '"></label>' +
+      '<label class="full">Service<select id="' + pfx + 'svc">' + optsListe(servicesNoms(), d.svc || '', 'Choisir…') + '</select></label>';
+    return h;
+  }
+  function lireChamps(x, pfx){
+    var v = function(k){ var e = document.getElementById(pfx + k); return e ? e.value.trim() : ''; };
+    return {grade:v('grade'), spec:v('spec'), qp:v('qp'), labo:v('labo'), svc:v('svc'), intitule:v('int')};
+  }
+  CPT.majQp = function(pfx){ var g = document.getElementById(pfx + 'grade'), q = document.getElementById(pfx + 'qp'); if(g && q) q.value = qpDefaut(g.value); };
+
+  window.vEquipe = function(){   // MODIFIE 0.9.8 : page « Comptes » (l'ancienne page « Comptes de l'équipe » est supprimée, patches_098.py)
+    if(!USER || USER.role !== 'admin') return go('dash');   // SÉCURITÉ : seul l'administrateur crée les comptes
+    if(!grand(P.g)) P.g = 'adm';
+    var g = grand(P.g); if(!g.sous.some(function(x){ return x.k === P.k; })) P.k = g.sous[0].k;
+    var x = sousDe(P.k);
+    var nbG = function(gg){ var n = (S.comptes || []).filter(function(c){ var s = c.role !== 'admin' && c.actif !== false && sousDuCompte(c); return s && grandDeSous(s.k) === gg; }).length; return n + ' compte' + (n > 1 ? 's' : ''); };
+    var puces = g.sous.map(function(s){ var n = comptesDuSous(s).filter(function(c){ return c.actif !== false; }).length; return '<button type="button" class="' + (s.k === P.k ? 'on' : '') + '" onclick="CPT.sous(\'' + s.k + '\')">' + esc(s.lib) + (n ? '<i>' + n + '</i>' : '') + '</button>'; }).join('');
+    var lignes = function(L){
+      return L.map(function(c){
+        var off = c.actif === false;
+        return '<tr><td><b>' + esc(c.nom) + '</b></td><td>' + esc(posteDe(c)) + '</td><td><code>' + esc(c.login) + '</code></td>' +
+          '<td>' + (off ? '<span class="pill" style="--c:#9aa5b1"><i></i>Désactivé</span>' : '<span class="pill" style="--c:#1f9d55"><i></i>Actif</span>') + '</td>' +
+          '<td style="text-align:right;white-space:nowrap"><button class="btn sm" onclick="VG.regenConfirmer(\'' + esc(c.login) + '\')">Nouveau mot de passe</button> <button class="btn sm" onclick="VG.basculer(\'' + esc(c.login) + '\')">' + (off ? 'Réactiver' : 'Désactiver') + '</button></td></tr>';
+      }).join('');
+    };
+    var duGrand = []; g.sous.forEach(function(s){ var L = comptesDuSous(s); if(L.length) duGrand.push('<tr class="cpt-gt"><td colspan="5">' + esc(s.lib) + '</td></tr>' + lignes(L)); });
+    var anciens = (S.comptes || []).filter(function(c){ return ANCIENS_ROLES.indexOf(c.role) > -1; });
+    var unique = x.unique && comptesDuSous(x).some(function(c){ return c.actif !== false; });
+    var qp = (S.settings && S.settings.quotePart) || {};
+    $('#view').innerHTML =
+      intro("créer les comptes de l'équipe, rangés en 3 grands comptes : Administration, Parcours du patient, Contrôle hygiène qualité. Cette page remplace les anciens formulaires de création.",
+            "choisir un grand compte puis un sous-compte, choisir la personne dans le fichier du personnel et créer son compte. Le mot de passe provisoire s'affiche une seule fois ; la personne le change à sa première connexion.") +
+      cartes(nbG, P.g, 'CPT.grand') +
+      '<div class="cpt-s" role="tablist" aria-label="Sous-comptes">' + puces + '</div>' +
+      '<div class="grid" style="grid-template-columns:2fr 1fr;align-items:start" id="cpt_grid">' +
+        '<div class="card"><h2>' + esc(g.nom) + ' : comptes</h2>' + (duGrand.length ? '<div style="overflow-x:auto"><table><tr><th>Nom</th><th>Poste</th><th>Identifiant</th><th>Statut</th><th></th></tr>' + duGrand.join('') + '</table></div>' : '<p class="mute">Aucun compte dans ce grand compte pour l\'instant.</p>') +
+          (P.g === 'pp' ? '<div class="note" style="margin-top:12px"><b>Quote-part par défaut des médecins</b><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:6px"><label style="margin:0">Professeur (F CFA)<input id="cpt_qpp" type="number" min="0" step="500" value="' + (qp.Professeur || QP_DEFAUT.Professeur) + '"></label><label style="margin:0">Généraliste (F CFA)<input id="cpt_qpg" type="number" min="0" step="500" value="' + (qp['Généraliste'] || QP_DEFAUT['Généraliste']) + '"></label><button class="btn" onclick="CPT.enregQp()">Enregistrer</button></div><div class="mute" style="font-size:12px;margin-top:4px">Proposée à la création d\'un compte Médecin ; modifiable pour chaque médecin.</div></div>' : '') +
+        '</div>' +
+        '<div class="card"><h2>Créer un compte : ' + esc(x.lib) + '</h2>' +
+          (unique ? '<p class="mute">Un compte ' + esc(x.titre) + ' actif existe déjà. Désactivez-le d\'abord pour en créer un autre.</p>' :
+          '<div class="form" style="grid-template-columns:minmax(0,1fr)"><label class="full">Personne (fichier du personnel)<select id="cpt_pers">' + optionsPersonnes() + '</select></label>' + champsPropres(x, 'cpt_') + '</div>' +
+          '<div class="mute" style="font-size:12px;margin:8px 0">Un compte est toujours rattaché à une personne connue de la RH. Si elle n\'apparaît pas, la RH doit d\'abord créer sa fiche (onglet Personnel).</div>' +
+          '<button class="btn pri" style="width:100%" onclick="CPT.creer()">Créer le compte</button>') +
+          (['daf', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.autre || x.k.indexOf('chq_') === 0 ? '<div class="mute" style="font-size:12px;margin-top:8px">Ce compte se connecte et a la messagerie ; ses fonctions propres viendront dans une prochaine version.</div>' : '') +
+        '</div>' +
+      '</div>' +
+      (anciens.length ? '<div class="card" style="margin-top:14px"><h2>Anciens postes</h2><p class="mute" style="font-size:13px;margin-top:0">Chefs de service, secrétariat médical, accueil, admission : on n\'en crée plus, mais ces comptes se connectent toujours.</p><div style="overflow-x:auto"><table><tr><th>Nom</th><th>Poste</th><th>Identifiant</th><th>Statut</th><th></th></tr>' + lignes(anciens) + '</table></div></div>' : '');
+    if(innerWidth < 900){ var gr = document.getElementById('cpt_grid'); if(gr) gr.style.gridTemplateColumns = '1fr'; }
+  };
+  CPT.grand = function(g){ if(!grand(g)) return; P.g = g; P.k = grand(g).sous[0].k; render(); };
+  CPT.sous = function(k){ var x = sousDe(k); if(!x) return; P.k = k; P.g = grandDeSous(k).g; render(); };
+  CPT.enregQp = function(){
+    if(!USER || USER.role !== 'admin') return;   // SÉCURITÉ : administrateur seulement
+    var a = +document.getElementById('cpt_qpp').value, b = +document.getElementById('cpt_qpg').value;
+    if(!(a > 0) || !(b > 0)) return toast('Indiquez les deux quotes-parts.');
+    S.settings.quotePart = {Professeur:a, 'Généraliste':b};
+    journal('Quotes-parts par défaut : Professeur ' + a + ' F, Généraliste ' + b + ' F, par ' + USER.nom); save(); render(); toast('Quotes-parts enregistrées.');
+  };
+  /* Création d'un compte pour une personne du fichier du personnel */
+  CPT.creer = function(pid, d){
+    if(!USER || USER.role !== 'admin') return toast('Seul l\'administrateur crée les comptes.');   // SÉCURITÉ : administrateur seulement
+    var x = sousDe(P.k); if(!x) return;
+    pid = pid || (document.getElementById('cpt_pers') || {}).value;
+    var p = (S.personnel || []).find(function(y){ return y.id === pid; });
+    if(!p) return toast('Choisissez la personne dans le fichier du personnel : un compte ne peut être créé que pour une personne connue de la RH.');
+    d = d || lireChamps(x, 'cpt_');
+    var pb = erreurSaisie(x, d); if(pb) return toast(pb);
+    if(x.unique && comptesDuSous(x).some(function(c){ return c.actif !== false; })) return toast('Un compte ' + x.titre + ' actif existe déjà. Désactivez-le d\'abord.');
+    var nom = ORG.nomComplet ? ORG.nomComplet(p) : (p.prenom + ' ' + p.nom);
+    var o = infosCompte(x, Object.assign({nom:nom}, d)); delete o.svcFiche; delete o.fn;   // la fiche existe déjà : la RH garde son service et sa fonction
+    var c = Object.assign({login:'', nom:nom, actif:true, pid:p.id}, o);
+    var liste = compteMod(), base = loginDe(x, Object.assign({nom:p.nom}, d)), id = base, n = 2;
+    while(liste.some(function(y){ return y.login === id; })) id = base + n++;
+    var mp = mdpProvisoire(); Object.assign(c, hacherMdp(mp)); c.login = id;
+    liste.push(c); appliquerComptes([c]);
+    if(x.medecin && window.PP && PP.ajouterSpec) PP.ajouterSpec(c.spec);
+    journal('Compte créé : ' + nom + ' (' + grandDeSous(x.k).nom + ' > ' + posteDe(c) + '), par ' + USER.nom);   // le journal ne contient jamais de mot de passe
+    save(); render();
+    modal('Compte créé', '<p><b>' + esc(nom) + '</b> peut maintenant se connecter : ' + esc(grandDeSous(x.k).nom) + ' > ' + esc(posteDe(c)) + '.</p><table><tr><th>Identifiant</th><td><code>' + esc(id) + '</code></td></tr><tr><th>Mot de passe provisoire</th><td><code>' + esc(mp) + '</code></td></tr></table>' +
+      '<p class="mute" style="font-size:13px">Notez ces accès : le mot de passe ne sera plus affiché. La personne choisira son propre mot de passe à sa première connexion.</p>',
+      '<button class="btn" onclick="window.print()">Imprimer</button><button class="btn pri" onclick="closeM()">J\'ai noté l\'accès</button>');
+    return id;
+  };
+
+  /* Administration : poste lisible de chaque compte (sous-compte, intitulé, grade…) */
+  var render0 = window.render;
+  window.render = function(){
+    var r = render0.apply(this, arguments);
+    try{
+      if(USER && VIEW === 'adm') document.querySelectorAll('#view table tr').forEach(function(tr){ var code = tr.querySelector('code'), c = code && (S.comptes || []).find(function(y){ return y.login === code.textContent; }); if(c && c.role !== 'admin' && tr.children[1]) tr.children[1].textContent = posteDe(c); });
+      var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION;
+    }catch(e){}
+    return r;
+  };
+
+  /* =========================================================
+     4. CRÉATION DE L'HÔPITAL : ÉTAPE 2 EN 3 GRANDS COMPTES
+     W.arbo : personnes saisies {id, k (sous-compte), nom, + informations propres}
+     ========================================================= */
+  function initArbo(){
+    if(!W) return;
+    if(!W.arbo) W.arbo = [];
+    if(!W.arbo.some(function(e){ return e.k === 'dg'; })) W.arbo.unshift({id:'e' + uid(), k:'dg', nom:W.etab.dg || ''});
+    var dg = W.arbo.find(function(e){ return e.k === 'dg'; }); if(!dg.nom && W.etab.dg) dg.nom = W.etab.dg;
+  }
+  function entrees(){ return (W.arbo || []).filter(function(e){ return String(e.nom || '').trim(); }); }
+  function dessinerW(){
+    var box = document.getElementById('cpt_w'); if(!box) return;
+    if(!W.wg){
+      var nb = function(g){ var n = entrees().filter(function(e){ return g.sous.some(function(x){ return x.k === e.k; }); }).length; return n + ' personne' + (n > 1 ? 's' : ''); };
+      box.innerHTML = cartes(nb, '', 'CPT.wGrand') + '<div class="mute" style="font-size:12px">Le compte du directeur général (Administration > DG) est obligatoire. Vous êtes l\'administrateur : votre compte est déjà créé (étape 1).</div>';
+      return;
+    }
+    var g = grand(W.wg);
+    box.innerHTML = '<div class="row" style="gap:10px;margin:4px 0 10px"><button class="btn" onclick="CPT.wGrand(\'\')">← Les 3 grands comptes</button><b style="font-size:16px">' + esc(g.nom) + '</b></div>' +
+      g.sous.map(function(x){
+        var L = W.arbo.filter(function(e){ return e.k === x.k; });
+        return '<div class="cpt-blk"><h4>' + esc(x.lib) + (x.lib !== x.titre && !x.autre ? ' <span class="mute" style="font-weight:400">· ' + esc(x.titre) + '</span>' : '') + '</h4>' +
+          L.map(function(e){
+            var i = W.arbo.indexOf(e), on = function(k){ return 'CPT.wSet(' + i + ',\'' + k + '\',this.value)'; };
+            var h = '<div class="cpt-l"><input value="' + esc(e.nom) + '" placeholder="Nom et prénom" oninput="' + on('nom') + '" aria-label="Nom et prénom">';
+            if(x.medecin) h += '<select onchange="' + on('grade') + ';CPT.wQp(' + i + ')" aria-label="Grade">' + optsListe(GRADES, e.grade) + '</select><select onchange="' + on('spec') + '" aria-label="Spécialité">' + optsListe(specialites(), e.spec || '', 'Spécialité…') + '</select><input type="number" min="0" step="500" value="' + (e.qp || '') + '" oninput="' + on('qp') + '" placeholder="Quote-part (F CFA)" aria-label="Quote-part (F CFA)" title="Quote-part (F CFA)"><span class="mute" style="font-size:12px">F CFA (quote-part)</span>';
+            if(x.labo) h += '<select onchange="' + on('labo') + '" aria-label="Type d\'examen">' + optsListe(Object.keys(LABO), e.labo || 'Prise de sang') + '</select>';
+            if(x.svcOblig || x.autre) h += '<select onchange="' + on('svc') + '" aria-label="Service">' + optsListe(servicesNoms(), e.svc || '', x.svcOblig ? 'Service (obligatoire)…' : 'Service…') + '</select>';
+            if(x.autre) h += '<input value="' + esc(e.intitule || '') + '" placeholder="Intitulé du poste" oninput="' + on('intitule') + '" aria-label="Intitulé du poste">';
+            h += (x.k === 'dg' ? '<span class="mute" style="font-size:12px">Obligatoire</span>' : '<button class="btn sm dan" onclick="CPT.wRetirer(' + i + ')">Retirer</button>') + '</div>';
+            return h;
+          }).join('') +
+          (x.unique && L.length ? '' : '<button class="btn sm" style="margin-top:8px" onclick="CPT.wAjouter(\'' + x.k + '\')">+ Ajouter une personne</button>') + '</div>';
+      }).join('') +
+      '<div class="mute" style="font-size:12px">Une même personne peut tenir plusieurs postes : saisissez le même nom, elle n\'aura qu\'une seule fiche du personnel.</div>';
+  }
+  CPT.wGrand = function(g){ if(!W) return; W.wg = g || ''; dessinerW(); };
+  CPT.wSet = function(i, k, v){ var e = W && W.arbo[i]; if(!e) return; e[k] = v; if(e.k === 'dg' && k === 'nom') W.etab.dg = String(v).trim(); };
+  CPT.wQp = function(i){ var e = W.arbo[i]; if(e){ e.qp = qpDefaut(e.grade || 'Généraliste'); dessinerW(); } };
+  CPT.wRetirer = function(i){ if(W && W.arbo[i] && W.arbo[i].k !== 'dg'){ W.arbo.splice(i, 1); dessinerW(); } };
+  /* Ajoute une personne à un sous-compte (aussi utilisé par les tests) : CPT.wAjouter('major', 'M. Paul OYONO', {svc:'Urgences'}) */
+  CPT.wAjouter = function(k, nom, info){
+    var x = sousDe(k); if(!W || !x) return;
+    initArbo();
+    if(x.unique && W.arbo.some(function(e){ return e.k === k; })){ if(nom) W.arbo.find(function(e){ return e.k === k; }).nom = nom; dessinerW(); return; }
+    var e = Object.assign({id:'e' + uid(), k:k, nom:nom || ''}, x.medecin ? {grade:'Généraliste', qp:qpDefaut('Généraliste')} : {}, x.labo ? {labo:'Prise de sang'} : {}, info || {});
+    if(x.medecin && info && info.grade && !info.qp) e.qp = qpDefaut(info.grade);
+    W.arbo.push(e); W.wg = grandDeSous(k).g; dessinerW();
+  };
+  function validerW(){
+    var dg = (W.arbo || []).find(function(e){ return e.k === 'dg'; });
+    if(!dg || !String(dg.nom || '').trim()) return 'Administration > DG : indiquez le nom du directeur général.';
+    var pb = ''; entrees().some(function(e){ var x = sousDe(e.k); pb = erreurSaisie(x, e); if(pb) pb = e.nom + ' – ' + pb; return !!pb; });
+    return pb;
+  }
+  /* W.comptes (utilisé par la création d'origine et par organisation.js) recalculé depuis l'arborescence */
+  function syncComptes(){
+    initArbo();
+    W.comptes = entrees().map(function(e){
+      var x = sousDe(e.k), o = infosCompte(x, e);
+      return Object.assign({nom:e.nom.trim(), login0:x.medecin ? 'dr' : loginDe(x, e)}, o, {svc:o.svc || null});
+    });
+    var i = W.comptes.findIndex(function(c){ return c.role === 'dg'; });
+    if(i > 0) W.comptes.unshift(W.comptes.splice(i, 1)[0]);
+  }
+  CPT.syncComptes = syncComptes;   // AJOUTE : utilisé par les tests
+  function recapW(){
+    var td = document.getElementById('cpt_recap'); if(!td) return;
+    syncComptes();
+    var h = ARBO.map(function(g){
+      var L = W.comptes.filter(function(c){ return c.branche === g.g; });
+      return '<div style="margin-bottom:8px"><b>' + esc(g.nom) + '</b> <span class="mute">(' + L.length + ')</span>' + (L.length ? '<br>' + L.map(function(c){ return esc(c.nom) + ' – ' + esc(posteDe(c)); }).join('<br>') : '<br><span class="mute">Aucun compte</span>') + '</div>';
+    }).join('');
+    td.innerHTML = h + '<div style="margin-top:4px"><b>Administrateur</b><br>' + esc(W.etab.admin || '') + ' <span class="mute">(vous, identifiant : admin)</span></div>';
+  }
+  var vCreer0 = window.vCreer;
+  window.vCreer = function(){
+    var r = vCreer0.apply(this, arguments);
+    try{ if(W){ initArbo(); if(W.step === 2) dessinerW(); if(W.step === 3) recapW(); } }catch(e){ if(window.console) console.error(e); }
+    return r;
+  };
+  var wEtape0 = window.wEtape;
+  window.wEtape = function(d){
+    if(W && W.step === 2){
+      if(d > 0){ var pb = validerW(); if(pb){ var er = document.getElementById('w_err'); if(er) er.textContent = pb; return; } }
+      syncComptes();
+    }
+    return wEtape0.apply(this, arguments);
+  };
+  var wTerminer0 = window.wTerminer;
+  window.wTerminer = function(){
+    if(!W) return wTerminer0.apply(this, arguments);
+    syncComptes();
+    var E = W.comptes.filter(function(c){ return c.nom.trim(); });   // même ordre que la création d'origine (et que MDP_PROVISOIRES)
+    var r = wTerminer0.apply(this, arguments);   // comptes, fiches du personnel, établissement (plus de formule : patches_098.py)
+    try{
+      E.forEach(function(e, i){
+        var m = MDP_PROVISOIRES[i], c = m && (S.comptes || []).find(function(y){ return y.login === m.login; }); if(!c) return;
+        ['branche', 'sous', 'spec', 'grade', 'qp', 'labo', 'ex', 'intitule', 'postes'].forEach(function(k){ if(e[k] !== undefined && e[k] !== '') c[k] = e[k]; });
+        if(!e.svc) delete c.svc;   // le médecin et les postes sans service n'ont pas de service sur leur compte
+        if(c.spec && window.PP && PP.ajouterSpec) PP.ajouterSpec(c.spec);
+        m.g = e.branche; m.poste = posteDe(c);
+      });
+      save();
+    }catch(x){ if(window.console) console.error(x); }
+    entrer();
+    return r;
+  };
+  /* Entrée directe dans l'hôpital, puis liste des accès rangée par grand compte */
+  function entrer(){
+    var L = (MDP_PROVISOIRES || []).slice();
+    entrerDG();
+    if(!L.length) return;
+    var adm = (S.comptes || []).find(function(c){ return c.role === 'admin'; }) || {};
+    var h = '<p>Bienvenue ' + esc(adm.nom || '') + '. Votre identifiant est <b>' + esc(adm.login || 'admin') + '</b>, avec le mot de passe que vous avez choisi.</p>' +
+      '<p>Voici les accès de votre équipe. <b>Notez-les maintenant</b> : les mots de passe provisoires ne seront plus affichés. Chacun choisira son propre mot de passe à sa première connexion.</p>' +
+      ARBO.map(function(g){
+        var G = L.filter(function(m){ return m.g === g.g; }); if(!G.length) return '';
+        return '<h3 style="margin:12px 0 4px">' + esc(g.nom) + '</h3><table><tr><th>Sous-compte</th><th>Nom</th><th>Identifiant</th><th>Mot de passe provisoire</th></tr>' +
+          G.map(function(m){ return '<tr><td>' + esc(m.poste || '') + '</td><td>' + esc(m.nom) + '</td><td><code>' + esc(m.login) + '</code></td><td><code>' + esc(m.mdp) + '</code></td></tr>'; }).join('') + '</table>';
+      }).join('');
+    modal('Accès de votre équipe', h, '<button class="btn" onclick="window.print()">Imprimer</button><button class="btn pri" onclick="MDP_PROVISOIRES=[];closeM()">J\'ai noté les accès</button>');
+  }
+
+  try{ var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION; }catch(e){}
 })();
 
 </script>

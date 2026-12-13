@@ -31,8 +31,8 @@ async function calme(page){
   // --- l'administrateur crée l'établissement
   const A = await H.ordinateur(browser, 'admin', url);
   await A.evaluate(h => { W = null; vCreer(); const v = (id, x) => { document.getElementById(id).value = x; }; v('w_nom', h); v('w_dg', 'Dr Paul MBA'); v('w_mdp', 'Secret-VIGIE-2026'); v('w_mdp2', 'Secret-VIGIE-2026'); v('w_adm', 'Mme Claire OBAME'); wEtape(1); }, HOP);
-  await A.waitForTimeout(300); await A.evaluate(() => { W.comptes.forEach(c => { if(/Urgences/.test(c.svc) && c.role === 'chef') c.nom = 'Dr Jean NDONG'; if(/Urgences/.test(c.svc) && c.role === 'major') c.nom = 'Mme Rita OYANE'; }); wEtape(1); }); await A.waitForTimeout(300);
-  await A.evaluate(() => { wTerminer(); choisirFormule('an1'); payer(); }); await A.waitForTimeout(2600);
+  await A.waitForTimeout(300); await A.evaluate(() => { CPT.wAjouter('major', 'Mme Rita OYANE', {svc:'Urgences'}); wEtape(1);   /* MODIFIE 0.9.8 : comptes en arborescence (plus de chef de service) */ }); await A.waitForTimeout(300);
+  await A.evaluate(() => { wTerminer();   /* MODIFIE 0.9.8 : plus de formule ni de paiement (SUPPRIME : choisirFormule('an1'); payer();) */ }); await A.waitForTimeout(2600);
   await A.evaluate(() => { entrerDG(); }); await A.waitForTimeout(1500); const mdpDG = await A.evaluate(() => (MDP_PROVISOIRES.find(x => x.login === 'dg') || {}).mdp), mdpMajor = await A.evaluate(() => MDP_PROVISOIRES.find(x => /^major/.test(x.login))); await A.evaluate(() => { MDP_PROVISOIRES = []; closeM(); }); await calme(A);
   // --- organisation du parcours
   await A.evaluate(() => go('parc')); await A.waitForTimeout(500);
@@ -43,24 +43,22 @@ async function calme(page){
   ok('Organisation enregistrée (3 consultations)', await A.evaluate(() => S.parcours && S.parcours.configure && S.parcours.specs.length === 3));
   await A.evaluate(() => PP.vue('org')); await A.waitForTimeout(300);
   const acces = {};
-  async function compte(nom, role, extra){
-    // 0.9.4 : la personne doit d'abord figurer dans le fichier du personnel (fiche RH), puis elle est choisie dans la liste
+  async function compte(nom, sous, extra, cle){   // MODIFIE 0.9.8 : création sur la page Comptes (sous-compte du « Parcours du patient »)
+    // la personne doit d'abord figurer dans le fichier du personnel (fiche RH), puis elle est choisie dans la liste
     const pid = await A.evaluate(n => { const d = decoupeNom(n); let p = S.personnel.find(x => x.nom === d.nom && x.prenom === d.prenom);
       if(!p){ p = {id:'t' + uid(), nom:d.nom, prenom:d.prenom, sexe:/^(Mme|Mlle)$/i.test(d.titre) ? 'F' : 'H', fonction:/^Dr$/i.test(d.titre) ? 'Médecin généraliste' : "Agent d'accueil", poste:'Agent', statutPro:'Titulaire', categorie:'medical', serviceId:S.services[0].id, matricule:'T-' + uid(), equipe:'eqA'}; S.personnel.push(p); save(); }
-      ORG.actualiser(); return p.id; }, nom);
-    await A.selectOption('#pp_pers', pid); await A.selectOption('#pp_cr', role);
-    if(extra && extra.spec) await A.selectOption('#pp_cs', extra.spec);
-    if(extra && extra.ex) await A.selectOption('#pp_ce', extra.ex);
-    await A.click('button:has-text("Créer le compte")'); await A.waitForTimeout(300);
+      return p.id; }, nom);
+    await A.evaluate(k => { closeM(); go('equipe'); CPT.sous(k); }, sous); await A.waitForTimeout(200);
+    await A.evaluate(a => CPT.creer(a[0], a[1]), [pid, extra || {}]); await A.waitForTimeout(300);
     const c = await A.$$eval('#modal code', e => e.map(x => x.textContent));
-    acces[role + (extra && extra.spec ? ':' + extra.spec : '')] = {login:c[0], mdp:c[1]};
+    acces[cle] = {login:c[0], mdp:c[1]};
     await A.evaluate(() => closeM());
   }
-  await compte('Mme Prisca OBAME', 'accueil');
-  await compte('M. Landry NZE', 'admission');
-  await compte('Dr Sylvie MINTSA', 'medecin', {spec:'Gynécologie'});
-  await compte('Mme Annick ELLA', 'examen', {ex:'labo'});
-  await compte('Mme Josiane MBA', 'hospit');
+  await compte('Mme Prisca OBAME', 'enrolement', {}, 'accueil');   // MODIFIE 0.9.8 : bureau d'enrôlement (salle d'accueil)
+  await compte('M. Landry NZE', 'caisse', {}, 'admission');   // MODIFIE 0.9.8 : caisse (salle d'admission)
+  await compte('Dr Sylvie MINTSA', 'medecin', {spec:'Gynécologie', grade:'Généraliste', qp:15000}, 'medecin:Gynécologie');   // MODIFIE 0.9.8 : grade et quote-part
+  await compte('Mme Annick ELLA', 'labo', {labo:'Prise de sang'}, 'examen');   // MODIFIE 0.9.8 : type d'examen
+  await compte('Mme Josiane MBA', 'hospit', {}, 'hospit');
   ok('5 comptes créés : ' + Object.values(acces).map(x => x.login).join(', '), Object.keys(acces).length === 5 && Object.values(acces).every(x => x.login && x.mdp));
   await A.waitForTimeout(2500); // envoi en ligne
   await A.screenshot({path: OUT + '/p_org.png', fullPage:true});
@@ -172,12 +170,12 @@ async function calme(page){
   ok('Accueil après actualisation : ' + await B.evaluate(() => USER ? USER.role + ' sur ' + VIEW : 'déconnecté'), await B.evaluate(() => USER && VIEW === 'parc' && document.querySelectorAll('.pp-tok').length >= 1));
   // --- nouveaux postes dans l'Administration
   await A.evaluate(() => go('adm')); await A.waitForTimeout(400);
-  ok('Administration : rôles lisibles', await A.locator('#view td:has-text("Médecin (consultation) : Gynécologie")').count() === 1);
+  ok('Administration : rôles lisibles', await A.locator('#view td:has-text("Médecin : Gynécologie (Généraliste)")').count() === 1);   // MODIFIE 0.9.8
   await A.evaluate(() => go('equipe')); await A.waitForTimeout(400);
-  ok('Comptes de l\'équipe : carte des comptes du parcours', await A.locator('#pp_comptes').count() === 1);
+  ok('Page Comptes : 3 grands comptes', await A.locator('#view .cpt-c').count() === 3);   // MODIFIE 0.9.8
   // --- deux postes d'accueil créent des patients en même temps : numéros uniques
   await A.evaluate(() => { PP.ST.vue = 'org'; go('parc'); }); await A.waitForTimeout(400);
-  await compte('M. Yannick BOUSSOUGOU', 'accueil');
+  await compte('M. Yannick BOUSSOUGOU', 'enrolement', {}, 'accueil');   // MODIFIE 0.9.8
   await A.waitForTimeout(2500);
   const G = await H.ordinateur(browser, 'accueil2', url);
   await connecter(G, HOP, acces.accueil.login, acces.accueil.mdp);
@@ -208,7 +206,7 @@ async function calme(page){
   ok('Le directeur ne voit aucun nom de patient', !(await DG.locator('#view').innerText()).match(/ESSONO|MOUKETOU|BEKALE|Patient B1/) && await DG.locator('.pp-tok').count() === 0);
   await DG.screenshot({path: OUT + '/p_dg_hist.png', fullPage:true});
   await DG.evaluate(() => go('equipe')); await DG.waitForTimeout(400);
-  ok('Le directeur ne crée pas les comptes du parcours', await DG.locator('#pp_comptes').count() === 0);
+  ok('Le directeur ne crée pas les comptes', await DG.locator('#view .cpt-c').count() === 0);   // MODIFIE 0.9.8
   // --- aide d'un poste
   await B.evaluate(() => aide()); await B.waitForTimeout(200);
   ok('Aide de l\'accueil', await B.locator('#modal summary:has-text("Créer un patient")').count() === 1);
