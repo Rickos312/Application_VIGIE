@@ -1,0 +1,52 @@
+# VIGIE · Environnement de test local
+
+<!-- AJOUTE 0.9.8 -->
+VIGIE tourne sur votre ordinateur, **sans Firebase ni serveur ERGI**. Une base imitée, gardée par un petit serveur, remplace Firebase : tous les onglets et tous les ordinateurs du réseau qui ouvrent l'adresse partagent les mêmes données, comme les postes d'un hôpital. Aucune donnée ne part sur Internet.
+
+> À utiliser pour les essais seulement, jamais en production.
+
+## Lancer
+
+Il faut **Node.js 18 ou plus** (https://nodejs.org). Aucun module à installer.
+
+| Système | Comment |
+|---|---|
+| Mac | Double-cliquez sur `lancer.command` (la première fois : clic droit > Ouvrir) |
+| Windows | Double-cliquez sur `lancer.bat` |
+| Terminal | `cd test-local && node serveur-test.js` |
+
+Le navigateur s'ouvre sur **http://localhost:8080/**. La fenêtre du serveur affiche aussi l'adresse à ouvrir depuis les autres ordinateurs du même réseau (par exemple `http://192.168.1.20:8080/`).
+
+- Autre port : `PORT=8090 node serveur-test.js`
+- Repartir d'une base vide : `node serveur-test.js --vider`
+- Arrêter : `Ctrl + C` dans la fenêtre du serveur
+
+La base est enregistrée dans `donnees-test.json` (dans ce dossier, jamais dans Git) : elle survit à un redémarrage.
+
+## Panneau de test
+
+**http://localhost:8080/__test** :
+- **État ERGI de l'hôpital** : Valider (actif), En attente, Suspendre. Cela remplace la console ERGI. En attente, seul l'administrateur entre ; suspendu, écran de blocage. Rechargez VIGIE après un changement.
+- **Effacer toute la base de test.**
+
+Un hôpital créé ici n'a pas d'état ERGI : il fonctionne comme un hôpital validé, tant que vous ne le mettez pas « En attente » dans le panneau.
+
+## Scénario de test de la 0.9.8 (comptes en arborescence)
+
+1. **Créer l'hôpital** : « Créer mon hôpital ». Étape 1 : nom, directeur, votre nom (administrateur) et votre mot de passe.
+2. **Étape 2** : cliquez sur chaque grand compte, ajoutez des personnes dans les sous-comptes. Essayez un Médecin (grade, spécialité, quote-part), un Labo (scanner), un Major (service obligatoire), un « Autre » (intitulé).
+3. **Étape 3** : vérifiez le récapitulatif, puis « Créer mon hôpital ». Vous entrez directement (pas de formule ni de paiement). **Imprimez ou notez** la liste des accès, rangée par grand compte.
+4. **Page Comptes** (Paramètres > Gérer les comptes) : créez un compte pour une personne du fichier du personnel. La personne doit d'abord avoir une fiche (onglet Personnel, compte RH).
+5. **Autre poste** : ouvrez une **fenêtre de navigation privée** (ou un autre navigateur, ou un autre ordinateur), connectez-vous avec un compte de la liste. VIGIE demande de choisir un mot de passe personnel.
+   - DAF, Contrôle hygiène qualité, ambulancier, brancardier : messagerie seulement.
+   - Bureau d'enrôlement, caisse, médecin, labo, hospitalisation, pharmacie : parcours patient.
+6. **Parcours patient** : l'administrateur organise le parcours (Parcours patient > Organisation), le bureau d'enrôlement crée un patient, la caisse le reçoit, etc.
+7. **Validation ERGI** : dans le panneau de test, mettez l'hôpital « En attente », rechargez : seul l'administrateur entre.
+
+## Bon à savoir
+
+- Deux comptes dans le même navigateur : utilisez une fenêtre privée ou un autre navigateur, sinon les sessions se mélangent.
+- **Caméra (borne)** : la reconnaissance faciale marche sur `http://localhost`. Depuis un autre ordinateur (adresse `http://192.168…`), le navigateur refuse la caméra hors HTTPS : la borne passe au QR code du badge.
+- **Mot de passe** : sans serveur ERGI, VIGIE vérifie le mot de passe sur le poste. Le blocage après plusieurs échecs reste actif.
+- **Remise à zéro complète** : effacez la base (panneau de test), puis les données du site dans chaque navigateur, car VIGIE garde une copie sur chaque poste.
+- L'application testée est `app/index.html`. Après une modification de `src/`, reconstruisez-la (`cd src && python3 build.py base-v0.5.html ../app/index.html`) puis rechargez la page.

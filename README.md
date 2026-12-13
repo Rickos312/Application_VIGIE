@@ -157,6 +157,7 @@ app/                Application assemblée (publiée par le conteneur vigie-web)
                     + pages et fichiers publics écrits à la main (03/12/2026) : mentions-legales.html, 404.html, robots.txt, sitemap.xml, icônes, apercu.jpg
 src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js ; 0.9.6 : patches_096.py, charge.js ; 0.9.7 : patches_097.py ; 0.9.8 : patches_098.py, comptes.js)
 tests/              Tests automatiques (Playwright) : non-régression, parcours, paie, synchronisation, XSS, sécurité
+test-local/         Environnement de test local : VIGIE sans Firebase, base imitée partagée entre postes, panneau de test (voir test-local/LISEZMOI.md) <!-- AJOUTE 0.9.8 -->
 console/            Console Admin ERGI et service d'authentification (voir console/README.md)
 deploiement/        Images Docker (web, serveur), Caddyfile de VIGIE, script deployer.sh
 docker-compose.yml  Les quatre conteneurs : vigie-caddy, vigie-web, vigie-auth, vigie-console
@@ -201,6 +202,11 @@ python3 build.py base-v0.5.html ../app/index.html
 ```
 
 `base-v0.5.html` est la version 0.5 figée : on ne le modifie jamais. Ses changements passent par `build.py` (SDK Firebase en local, configuration, envoi par transaction) et par les remplacements de `src/patches_094.py` à `src/patches_098.py`, chacun vérifié (le texte remplacé doit exister une seule fois) et commenté. Les modules `src/*.js` s'ajoutent ensuite, dans cet ordre : `pp.js`, `rh.js`, `accueil.js`, `secu.js`, `sync.js`, `organisation.js` (comptes rattachés au fichier du personnel), `officiel.js`, `charge.js`, puis `comptes.js` (comptes en arborescence), chargé en dernier. <!-- MODIFIE 0.9.8 -->
+
+## Essayer VIGIE sur son ordinateur
+
+<!-- AJOUTE 0.9.8 -->
+`cd test-local && node serveur-test.js`, puis ouvrir http://localhost:8080/. Base imitée (aucune donnée en ligne), partagée par tous les onglets et ordinateurs du réseau ; panneau de test sur http://localhost:8080/__test (validation ERGI, remise à zéro). Mode d'emploi et scénario de test : [test-local/LISEZMOI.md](test-local/LISEZMOI.md).
 
 ## Tests
 
