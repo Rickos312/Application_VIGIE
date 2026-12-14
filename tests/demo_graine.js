@@ -25,8 +25,11 @@ const log = m => console.log(m);
   // tarifs de la caisse (F CFA)
   await A.evaluate(() => { PP.ST.vue = 'org'; go('parc'); }); await A.waitForTimeout(500);
   await A.evaluate(() => {
-    const prix = {'Prise de sang':8000, 'Numération formule sanguine (NFS)':6000, 'Glycémie':3000, 'Goutte épaisse (paludisme)':3500, 'Radiographie':15000, 'Échographie':20000};
-    document.querySelectorAll('.ca_ex').forEach(e => { const n = e.dataset.n; e.value = prix[n] || (/radio|écho|scanner|irm/i.test(n) ? 25000 : 5000); });
+    // MODIFIE (14/12/2026) : deux tarifs par examen [sans CNAMGS, avec CNAMGS], tarifs donnés par Eric
+    const prix = {'Prise de sang':[10000, 5000], 'Radiographie':[20000, 12000], 'Échographie':[25000, 18000], 'Scanner':[35000, 26500], 'IRM':[45000, 38000],
+      'Numération formule sanguine (NFS)':[6000, 3500], 'Glycémie':[3000, 1500], 'Goutte épaisse (paludisme)':[3500, 2000]};
+    document.querySelectorAll('.ca_ex').forEach(e => { const n = e.dataset.n; e.value = (prix[n] || [5000])[0]; });
+    document.querySelectorAll('.ca_exc').forEach(e => { const n = e.dataset.n; e.value = (prix[n] || [5000, 3000])[1]; });   // AJOUTE : tarifs avec CNAMGS
     const v = (id, x) => { const e = document.getElementById(id); if(e) e.value = x; }; v('ca_ns', '20000'); v('ca_nv', '50000'); v('ca_so', '5000');
     CA.enregTarifs();
   });

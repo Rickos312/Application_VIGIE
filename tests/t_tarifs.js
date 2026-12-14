@@ -1,0 +1,113 @@
+// VIGIE 0.9.8 (14/12/2026) : deux tarifs par examen (sans / avec CNAMGS). Le médecin demande un examen, le patient
+// revient à la caisse ; la caisse voit l'examen demandé et le prescripteur, choisit le tarif ; le tarif est écrit dans
+// la facture du dossier, sur le reçu, à la clôture de caisse et sur la page du DAF (avec la part CNAMGS à réclamer).
+// Usage : node t_tarifs.js ../app [port]
+const H = require('./harness');
+const DIR = process.argv[2], PORT = +process.argv[3] || 8177;
+const log = [], ok = (t, v) => log.push((v ? 'OK   ' : 'ÉCHEC ') + t);
+const HOP = 'Clinique des Tarifs de Libreville';
+const attendre = async (page, fn, arg, ms) => { const t = Date.now(); for(;;){ let v = false; try{ v = await page.evaluate(fn, arg); }catch(e){} if(v) return v; if(Date.now() - t > (ms || 20000)) return v; await page.waitForTimeout(400); } };
+async function calme(page){ await page.evaluate(() => { try{ S.tutos = S.tutos || {}; if(USER) S.tutos[USER.login] = {vu:true, masquer:true}; }catch(e){} closeM(); }); await page.waitForTimeout(1200); await page.evaluate(() => closeM()); }
+async function connecter(page, login, mdp){
+  await page.evaluate(() => vLogin()); await page.waitForTimeout(200);
+  await page.evaluate(a => { document.getElementById('lg_h').value = a[0]; document.getElementById('lg_u').value = a[1]; document.getElementById('lg_p').value = a[2]; connexion(); }, [HOP, login, H.mdpActuel(mdp)]);
+  await page.waitForTimeout(2500);
+  const n = await H.mdpPerso(page); if(n) H.CHANGES[mdp] = n;
+  await calme(page);
+  await page.evaluate(() => { window.__print = ''; window.print = () => { window.__print = document.getElementById('printzone').innerHTML; }; });
+}
+const modalTxt = page => page.evaluate(() => (document.getElementById('modal') || {}).textContent || '');
+(async () => {
+  const srv = await H.serveur(DIR, PORT), url = 'http://localhost:' + PORT + '/';
+  const browser = await H.chromium.launch();
+  const A = await H.ordinateur(browser, 'admin', url);
+  // ---------- hôpital et comptes (pas d'infirmier : le patient va directement au médecin)
+  await A.evaluate(h => { W = null; vCreer(); const v = (id, x) => { document.getElementById(id).value = x; }; v('w_nom', h); v('w_dg', 'Dr Paul MBA'); v('w_mdp', 'Secret-VIGIE-2026'); v('w_mdp2', 'Secret-VIGIE-2026'); v('w_adm', 'Mme Claire OBAME'); wEtape(1); }, HOP);
+  await A.waitForTimeout(400);
+  await A.evaluate(() => { closeM(); CPT.wAjouter('enrolement', 'Mme Prisca OBAME'); CPT.wAjouter('caisse', 'M. Landry NZE'); CPT.wAjouter('medecin', 'Dr Sylvie MINTSA', {spec:'Médecine générale', grade:'Généraliste', ordre:'GAB-1234'});
+    CPT.wAjouter('labo', 'Mme Annick ELLA', {labo:'Prise de sang'}); CPT.wAjouter('daf', 'Mme Nadège MOUSSAVOU'); wEtape(1); });
+  await A.waitForTimeout(300); await A.evaluate(() => wTerminer()); await A.waitForTimeout(1500);
+  const PROV = await A.evaluate(() => MDP_PROVISOIRES.slice()); const mdp = l => (PROV.find(x => x.login === l) || {}).mdp;
+  const login = async nom => A.evaluate(n => S.comptes.find(c => c.nom === n).login, nom);
+  await A.evaluate(() => { MDP_PROVISOIRES = []; closeM(); }); await calme(A);
+  const LM = await login('Dr Sylvie MINTSA'), LD = await login('Mme Nadège MOUSSAVOU');
+
+  // ---------- Organisation : deux tarifs par examen, tarifs par défaut
+  await A.evaluate(() => { PP.ST.vue = 'org'; go('parc'); }); await A.waitForTimeout(400);
+  ok('Organisation : colonnes « Sans CNAMGS » et « Avec CNAMGS »', await A.evaluate(() => /Sans CNAMGS/.test(document.getElementById('view').textContent) && /Avec CNAMGS/.test(document.getElementById('view').textContent) && !!document.querySelector('.ca_exc[data-n="Prise de sang"]')));
+  const def = await A.evaluate(() => ['Prise de sang', 'Radiographie', 'Échographie', 'Scanner', 'IRM'].map(n => [n, +document.querySelector('.ca_ex[data-n="' + n + '"]').value, +document.querySelector('.ca_exc[data-n="' + n + '"]').value]));
+  ok('Tarifs proposés : ' + def.map(x => x[0] + ' ' + x[1] + '/' + x[2]).join(', '), JSON.stringify(def) === JSON.stringify([['Prise de sang', 10000, 5000], ['Radiographie', 20000, 12000], ['Échographie', 25000, 18000], ['Scanner', 35000, 26500], ['IRM', 45000, 38000]]));
+  await A.evaluate(() => { document.querySelector('.ca_exc[data-n="Échographie"]').value = '17500'; CA.enregTarifs(); });
+  ok('Tarifs enregistrés (sans et avec CNAMGS)', await A.evaluate(() => S.settings.tarifs.ex['Prise de sang'] === 10000 && S.settings.tarifs.exC['Prise de sang'] === 5000 && S.settings.tarifs.exC['Échographie'] === 17500 && S.settings.tarifs.exC['Scanner'] === 26500));
+  ok('Examen avec précision : « Radiographie du thorax » → tarifs de la Radiographie', await A.evaluate(() => { const t = CA.tarifsExamen('Radiographie du thorax'); return t.cle === 'Radiographie' && t.sans === 20000 && t.avec === 12000; }));
+  await A.waitForTimeout(3000);
+
+  // ---------- enrôlement (patient avec n° CNAMGS), caisse, médecin
+  const E = await H.ordinateur(browser, 'enrolement', url); await connecter(E, 'enrolement', mdp('enrolement'));
+  await E.evaluate(l => { EN.fiche(); document.querySelector('input[name="en_sexe"][value="01"]').checked = true; document.getElementById('en_nom').value = 'Nguema'; document.getElementById('en_prenom').value = 'Paul'; document.getElementById('en_naiss').value = '1997-03-08';
+    document.getElementById('en_cnamgs').value = '123456789'; document.getElementById('en_med').value = l; EN.majCout(); EN.enregistrer(); }, LM);
+  await E.waitForTimeout(1500);
+  const DID = await E.evaluate(() => Object.keys(S.dossiers)[0]), pid = await E.evaluate(() => Object.values(PP.ST.pts).find(p => p.dossier)?.id);
+  await E.evaluate(() => closeM()); await E.waitForTimeout(3500);
+  const C = await H.ordinateur(browser, 'caisse', url); await connecter(C, 'caisse', mdp('caisse'));
+  await attendre(C, id => PP.ST.pts[id] && PP.ST.pts[id].sal === 'caisse', pid);
+  await C.evaluate(id => { PP.ouvrir(id); document.getElementById('ca_mode').value = 'Espèces'; CA.encaisser(id); closeM(); PP.demander(id, DM.suiteMedecin(PP.ST.pts[id])); }, pid); await C.waitForTimeout(3000);
+  const M = await H.ordinateur(browser, 'medecin', url); await connecter(M, LM, mdp(LM));
+  await attendre(M, id => PP.ST.pts[id] && PP.ST.pts[id].sal === 'c:medecine-generale', pid);
+  await M.evaluate(id => { PP.prendre(id); closeM(); PP.demander(id, 'x:labo'); }, pid); await M.waitForTimeout(200);
+  await M.evaluate(id => { document.querySelector('input[name="pp_ex"][value="Prise de sang"]').checked = true; PP.examensOk(id, 'x:labo'); }, pid); await M.waitForTimeout(400);
+  const l0 = await M.evaluate(id => EN.venueDe(PP.ST.pts[id]).lignes.find(l => l.k === 'exam'), pid);
+  ok('Examen demandé : patient renvoyé à la caisse, ligne avec les deux tarifs, « sans CNAMGS » par défaut, prescripteur', await M.evaluate(id => PP.ST.pts[id].sal === 'caisse', pid) && l0 && l0.ts === 10000 && l0.ta === 5000 && l0.tarif === 'sans' && l0.mt === 10000 && l0.presc === 'Dr Sylvie MINTSA');
+  ok('Le médecin ne choisit pas le tarif (réservé à la caisse)', await M.evaluate(a => { CA.tarif(a[0], a[1], 'avec'); return EN.venueDe(PP.ST.pts[a[0]]).lignes.find(l => l.id === a[1]).tarif === 'sans'; }, [pid, l0.id]));
+  await M.waitForTimeout(3000);
+
+  // ---------- caisse : voit l'examen demandé et choisit le tarif avec CNAMGS
+  await attendre(C, id => { const v = EN.venueDe(PP.ST.pts[id]); return PP.ST.pts[id].sal === 'caisse' && v && v.lignes.some(l => l.k === 'exam'); }, pid);
+  await C.evaluate(id => PP.ouvrir(id), pid); await C.waitForTimeout(200);
+  const tc = await modalTxt(C);
+  ok('Caisse : examen demandé, prescripteur, n° CNAMGS du patient, choix du tarif', /Prise de sang/.test(tc) && /Demandé par Dr Sylvie MINTSA/.test(tc) && /n° CNAMGS du patient : 123456789/.test(tc) && await C.evaluate(() => { const s = document.querySelector('#modal select.ca-tarif'); return !!s && s.options.length === 2 && /Sans CNAMGS : 10\s000/.test(s.options[0].text) && /Avec CNAMGS : 5\s000/.test(s.options[1].text); }));
+  if(process.env.CAPTURES){ await C.evaluate(() => document.querySelector('#modal .ca-f').scrollIntoView()); await C.locator('#modal .ca-f').screenshot({path:process.env.CAPTURES + '/tarif_1_caisse.png'}); }
+  await C.evaluate(a => CA.tarif(a[0], a[1], 'avec'), [pid, l0.id]); await C.waitForTimeout(200);
+  const l1 = await C.evaluate(a => EN.venueDe(PP.ST.pts[a[0]]).lignes.find(l => l.id === a[1]), [pid, l0.id]);
+  ok('Tarif avec CNAMGS : 5 000 F à payer, part CNAMGS 5 000 F, écrit dans le dossier du patient', l1.tarif === 'avec' && l1.mt === 5000 && l1.partC === 5000 && await C.evaluate(a => S.dossiers[a[0]].venues[0].lignes.find(l => l.id === a[1]).tarif === 'avec', [DID, l0.id]));
+  ok('Facture : reste 5 000 F et part CNAMGS affichée', /Reste 5\s000/.test(await modalTxt(C)) && /Part CNAMGS des examens \(à réclamer à la CNAMGS\) : 5\s000/.test(await modalTxt(C)));
+  ok('Journal : choix du tarif', await C.evaluate(() => S.journal.some(j => /Tarif avec CNAMGS pour Prise de sang \(5\s000/.test(j.txt))));
+  await C.evaluate(id => { document.getElementById('ca_mode').value = 'Mobile money'; CA.encaisser(id); }, pid); await C.waitForTimeout(300);
+  const recu = await modalTxt(C);
+  ok('Reçu : examen « tarif CNAMGS », total payé 5 000 F, part CNAMGS 5 000 F', /Prise de sang \(tarif CNAMGS\)/.test(recu) && /Total payé5\s000/.test(recu.replace(/\s+F/g, ' F').replace('Total payé ', 'Total payé')) && /Part CNAMGS \(non payée par le patient\)/.test(recu));
+  ok('Reçu enregistré avec le tarif', await C.evaluate(() => { const r = S.caisse.recus[S.caisse.recus.length - 1], l = r.lignes.find(x => x.k === 'exam'); return l && l.tarif === 'avec' && l.partC === 5000 && l.ex === 'Prise de sang' && r.total === 5000; }));
+  await C.evaluate(id => { closeM(); PP.ouvrir(id); }, pid); await C.waitForTimeout(200);
+  ok('Ligne payée : tarif affiché, plus de choix possible', /Tarif avec CNAMGS \(part CNAMGS 5\s000/.test(await modalTxt(C)) && await C.evaluate(() => !document.querySelector('#modal select.ca-tarif')));
+  ok('Ligne payée : tarif non modifiable', await C.evaluate(a => { CA.tarif(a[0], a[1], 'sans'); return EN.venueDe(PP.ST.pts[a[0]]).lignes.find(l => l.id === a[1]).mt === 5000; }, [pid, l0.id]));
+  await C.evaluate(id => { closeM(); PP.demander(id, 'x:labo'); }, pid); await C.waitForTimeout(300);
+  ok('Caisse → laboratoire sans redemander l\'examen', await C.evaluate(id => PP.ST.pts[id].sal === 'x:labo', pid));
+
+  // ---------- clôture de caisse : bilan des examens
+  await C.evaluate(() => CA.cloture()); await C.waitForTimeout(200);
+  const tcl = await modalTxt(C);
+  ok('Clôture : tableau des examens (Prise de sang, avec CNAMGS, 1, 5 000 F, part 5 000 F)', /Examens/.test(tcl) && /Prise de sangAvec CNAMGS15\s000\sF5\s000/.test(tcl.replace(/ F/g, ' F')) || /Prise de sang.*Avec CNAMGS.*1.*5\s000.*5\s000/.test(tcl));
+  await C.evaluate(() => { document.getElementById('ca_esp').value = '15000'; CA.clotureOk(); }); await C.waitForTimeout(300);
+  ok('Clôture enregistrée avec le bilan des examens', await C.evaluate(() => { const k = S.caisse.clotures[0], x = (k.ex || [])[0]; return x && x.ex === 'Prise de sang' && x.tarif === 'avec' && x.nb === 1 && x.mt === 5000 && x.partC === 5000; }));
+  ok('Clôture imprimable : examens inclus', /Examens/.test(await modalTxt(C)) && /Part CNAMGS/.test(await modalTxt(C)));
+  await C.evaluate(() => closeM()); await C.waitForTimeout(3500);
+
+  // ---------- DAF : examens du jour, message de clôture
+  const DF = await H.ordinateur(browser, 'daf', url); await connecter(DF, LD, mdp(LD));
+  await attendre(DF, () => S.caisse && S.caisse.clotures && S.caisse.clotures.length > 0);
+  await DF.evaluate(() => render()); await DF.waitForTimeout(200);
+  const vd = await DF.evaluate(() => document.getElementById('view').textContent);
+  ok('DAF : « Examens payés aujourd\'hui » avec le tarif CNAMGS et la part à réclamer', /Examens payés aujourd'hui/.test(vd) && /Prise de sang/.test(vd) && /Avec CNAMGS/.test(vd) && /Part CNAMGS/.test(vd));
+  ok('DAF : clôture avec examens', await DF.evaluate(() => { CA.voirCloture(S.caisse.clotures[0].session); const t = document.getElementById('modal').textContent; closeM(); return /Examens/.test(t) && /Avec CNAMGS/.test(t); }));
+  ok('DAF prévenu à la clôture : examens et part CNAMGS', [...H.STORE.values()].some(d => JSON.stringify(d).includes('Examens : 1 payé(s)') && JSON.stringify(d).includes('part CNAMGS à réclamer')));
+
+  // ---------- annulation d'un examen payé : retirée du bilan
+  ok('Bilan : une annulation validée retire l\'examen', await DF.evaluate(() => { const R = [{lignes:[{k:'exam', ex:'Scanner', tarif:'avec', mt:26500, partC:8500}]}], A = [{k:'exam', ex:'Scanner', tarif:'avec', mt:26500, partC:8500}]; return CA.bilanExamens(R, A).length === 0 && CA.bilanExamens(R, []).length === 1; }));
+
+  const errs = [].concat(A.erreurs, E.erreurs, C.erreurs, M.erreurs, DF.erreurs).filter(x => !/Failed to load|net::|favicon/.test(x));
+  ok('Aucune erreur JavaScript (' + errs.slice(0, 3).join(' | ') + ')', errs.length === 0);
+  console.log(log.join('\n'));
+  const n = log.filter(l => l.startsWith('ÉCHEC')).length;
+  console.log('\n' + (log.length - n) + ' / ' + log.length + ' vérifications réussies');
+  await browser.close(); srv.close();
+  process.exit(n ? 1 : 0);
+})().catch(e => { console.error('ECHEC', e); process.exit(1); });

@@ -83,8 +83,9 @@ Modules `src/enrolement.js` et `src/caisse.js`, test `tests/t_patient.js` (circu
   3. **Clôturer la caisse** du jour : totaux par mode de paiement, annulations déduites, espèces attendues et comptées, écart ; nouvelle session.
   4. **Règle des nuits** (réglage) : une nuit à chaque minuit passé dans le lit, ou par tranche de 24 h commencée ; lit standard ou VIP ; une nuit n'est jamais facturée deux fois.
 - Le service concerné est prévenu à chaque paiement : « Payé » sur le patient dans sa salle et message automatique (médecin, laboratoire, imagerie, pharmacie, hospitalisation ; bureau d'enrôlement quand tout est payé avant la sortie). Sortie avec un reste à payer : renvoi à la caisse ou sortie avec reste dû enregistré.
-- Page **Caisse et recettes** du DAF (le DG la consulte) : annulations à valider, recettes du jour par service, session en cours, clôtures, derniers reçus, restes dus.
-- **Tarifs** (Parcours patient > Organisation, administrateur) : examens, nuit en lit standard et VIP, soin infirmier, règle des nuits, code de l'hôpital.
+- Page **Caisse et recettes** du DAF (le DG la consulte) : annulations à valider, recettes du jour par service, **examens payés du jour (sans / avec CNAMGS, part CNAMGS à réclamer)**, session en cours, clôtures, derniers reçus, restes dus.
+- **Tarifs** (Parcours patient > Organisation, administrateur) : examens (**deux tarifs : sans CNAMGS et avec CNAMGS**), nuit en lit standard et VIP, soin infirmier, règle des nuits, code de l'hôpital.
+- <!-- AJOUTE 14/12/2026 --> **Tarif des examens sans / avec CNAMGS** : quand le médecin demande un examen, le patient revient à la caisse. La caisse voit chaque examen demandé et le médecin qui l'a demandé, avec le n° CNAMGS du patient, et choisit le tarif (« sans CNAMGS » par défaut, « avec CNAMGS » sur présentation de la carte). Le tarif choisi est écrit sur la ligne de la facture (dossier du patient), sur le reçu (avec la part CNAMGS non payée par le patient), dans le journal, à la clôture de caisse (tableau Examens) et sur la page du DAF. Une ligne payée ne change plus de tarif ; une annulation validée retire l'examen du bilan. Tarifs proposés par défaut (F CFA, sans / avec) : prise de sang 10 000 / 5 000, radiographie 20 000 / 12 000, échographie 25 000 / 18 000, scanner 35 000 / 26 500, IRM 45 000 / 38 000. Test : `tests/t_tarifs.js`.
 
 **Données de santé** : le dossier (nom, naissance, n° CNAMGS) est enregistré avec les données de l'hôpital. Le nom est visible des services qui prennent en charge le patient (pas de la direction) ; date de naissance et n° CNAMGS, seulement de l'enrôlement, de la caisse et du médecin. Avant la mise en ligne : déclaration à la CNPDCP (à faire). Le journal des accès au dossier médical est en place depuis l'étape 2.
 
@@ -313,6 +314,7 @@ node t_charge.js    ../app       # montée en charge : 3 000 agents, morceaux, a
 node t_comptes.js   ../app       # comptes en arborescence : 3 grands comptes, sous-comptes, médecin, labo, droits, anciens formulaires supprimés (0.9.8)
 node t_patient.js   ../app       # enrôlement, identifiant, bracelet (code-barres relu), double scan, mode borne, trajet, caisse (reçu, annulation, clôture, nuits), DAF (0.9.8)
 node t_dossier.js   ../app       # dossier médical : paramètres, consultation, dictaphone, ordonnance, N° d'Ordre, résultats, pharmacie, droits (0.9.8 étape 2)
+node t_tarifs.js    ../app       # examens : tarif sans / avec CNAMGS choisi par la caisse, reçu, clôture, page du DAF (0.9.8)
 ```
 
 Firestore est imité dans les tests : aucune donnée réelle n'est utilisée.

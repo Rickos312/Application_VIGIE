@@ -15,7 +15,9 @@ Branche `vigie-0.9.8-comptes`, partie de `deploiement-vps-docker` (0.9.7, commit
 | 671f9f7 | Bracelet à code-barres Code 128 (`app/vendor/JsBarcode.code128.min.js`, `app/vendor/zxing.min.js`) ; double scan à chaque déplacement (1er = arrivée, 2e = prise en charge ; trajet compté depuis l'envoi) ; mode borne |
 | b2cb3eb | Démonstration en ligne Netlify (`demo-netlify/`, `outils/demo_netlify.py`, `tests/demo_graine.js`) |
 
-Tests : les 17 fichiers `tests/t_*.js` passent (`t_patient` 49, `t_dossier` 47 vérifications ; `t_parcours` sans erreur).
+| (Claude Code) | Deux tarifs par examen (sans / avec CNAMGS) choisis par la caisse ; tarif écrit dans la facture du dossier, le reçu, la clôture et la page du DAF, avec la part CNAMGS à réclamer (`src/caisse.js`, `tests/t_tarifs.js`) |
+
+Tests : les 18 fichiers `tests/t_*.js` passent (`t_tarifs` 23, `t_patient` 49, `t_dossier` 47 vérifications ; `t_parcours` sans erreur).
 
 ## Décisions d'Eric (à respecter)
 
@@ -26,6 +28,7 @@ Tests : les 17 fichiers `tests/t_*.js` passent (`t_patient` 49, `t_dossier` 47 v
 - Dictaphone : enregistrement audio joint au dossier, aucun service de transcription extérieur.
 - Pièces jointes de résultats : 2 Mo au plus, pas de DICOM.
 - Ne jamais changer la maquette (disposition, couleurs) sans demande.
+- Examens : deux tarifs (sans / avec CNAMGS), choisis par la caisse à chaque examen ; « sans CNAMGS » par défaut.
 
 ## Démonstration en ligne
 

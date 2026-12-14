@@ -10,7 +10,7 @@ import GRAINE from "./graine.json";
 import COMPTES from "./comptes-demo.json";
 
 const magasin = () => getStore({ name: "vigie-demo", consistency: "strong" });
-const INIT = "__init-0.9.8";
+const INIT = "__init-0.9.8-tarifs-cnamgs";   // MODIFIE (14/12/2026) : nouvelle base de départ (tarifs sans / avec CNAMGS) chargée une fois au déploiement
 let pret = false;
 
 const isObj = v => v && typeof v === "object" && !Array.isArray(v);
