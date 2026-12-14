@@ -1,0 +1,28 @@
+# VIGIE 0.9.8 - démonstration en ligne (ERGI SYSTEMS NUMERIC)
+# site/ : application assemblée (outils/demo_netlify.py), Firebase remplacé par la base de démonstration
+# netlify/functions/fs.mjs : base de démonstration partagée entre les postes (Netlify Blobs), page /__demo
+[build]
+  publish = "site"
+  functions = "netlify/functions"
+  command = "echo 'VIGIE demo : rien a assembler'"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(self), microphone=(self), geolocation=(self), payment=()"
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/vendor/firebase/*"
+  [headers.values]
+    Cache-Control = "no-cache"

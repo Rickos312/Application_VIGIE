@@ -1,0 +1,78 @@
+{
+ "hopital": "Clinique VIGIE Démo",
+ "mdp": "VigieDemo2026",
+ "comptes": [
+  {
+   "login": "admin",
+   "nom": "Mme Claire OBAME",
+   "role": "admin",
+   "ordre": ""
+  },
+  {
+   "login": "dg",
+   "nom": "Dr Paul MBA",
+   "role": "dg",
+   "ordre": ""
+  },
+  {
+   "login": "enrolement",
+   "nom": "Mme Prisca OBAME",
+   "role": "enrolement",
+   "ordre": ""
+  },
+  {
+   "login": "caisse",
+   "nom": "M. Landry NZE",
+   "role": "caisse",
+   "ordre": ""
+  },
+  {
+   "login": "dr.mintsa",
+   "nom": "Dr Sylvie MINTSA",
+   "role": "medecin",
+   "ordre": "GAB-1234"
+  },
+  {
+   "login": "dr.nze",
+   "nom": "Pr Alain NZE",
+   "role": "medecin",
+   "ordre": "GAB-0042"
+  },
+  {
+   "login": "infirmier",
+   "nom": "Mme Rose ONDO",
+   "role": "infirmier",
+   "ordre": ""
+  },
+  {
+   "login": "labo.sang",
+   "nom": "Mme Annick ELLA",
+   "role": "examen",
+   "ordre": ""
+  },
+  {
+   "login": "radiologie",
+   "nom": "M. Serge MOUELE",
+   "role": "examen",
+   "ordre": ""
+  },
+  {
+   "login": "hospit",
+   "nom": "M. Rodrigue MBOUMBA",
+   "role": "hospit",
+   "ordre": ""
+  },
+  {
+   "login": "pharmacie",
+   "nom": "M. Joël BIYOGHE",
+   "role": "pharma",
+   "ordre": ""
+  },
+  {
+   "login": "daf",
+   "nom": "Mme Nadège MOUSSAVOU",
+   "role": "daf",
+   "ordre": ""
+  }
+ ]
+}

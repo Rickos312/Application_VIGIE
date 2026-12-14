@@ -1,0 +1,70 @@
+// VIGIE 0.9.8 : fabrique la base de la démonstration en ligne (Netlify) : un hôpital fictif, tous ses comptes,
+// un mot de passe de démonstration commun, les tarifs de la caisse. Écrit demo-netlify/netlify/functions/graine.json
+// Usage : node demo_graine.js ../app [port]
+const H = require('./harness'), fs = require('fs'), path = require('path');
+const DIR = process.argv[2], PORT = +process.argv[3] || 8790;
+const HOP = 'Clinique VIGIE Démo', MDP = 'VigieDemo2026';
+const COMPTES = [
+  ['enrolement', 'Mme Prisca OBAME'], ['caisse', 'M. Landry NZE'],
+  ['medecin', 'Dr Sylvie MINTSA', {spec:'Médecine générale', grade:'Généraliste', ordre:'GAB-1234'}],
+  ['medecin', 'Pr Alain NZE', {spec:'Cardiologie', grade:'Professeur', ordre:'GAB-0042'}],
+  ['infirmier', 'Mme Rose ONDO'], ['labo', 'Mme Annick ELLA', {labo:'Prise de sang'}], ['labo', 'M. Serge MOUELE', {labo:'Radiologie'}],
+  ['hospit', 'M. Rodrigue MBOUMBA'], ['pharma', 'M. Joël BIYOGHE'], ['daf', 'Mme Nadège MOUSSAVOU']
+];
+const log = m => console.log(m);
+(async () => {
+  const srv = await H.serveur(DIR, PORT), url = 'http://localhost:' + PORT + '/';
+  const browser = await H.chromium.launch();
+  const A = await H.ordinateur(browser, 'admin', url);
+  await A.evaluate(a => { W = null; vCreer(); const v = (id, x) => { document.getElementById(id).value = x; }; v('w_nom', a[0]); v('w_dg', 'Dr Paul MBA'); v('w_mdp', a[1]); v('w_mdp2', a[1]); v('w_adm', 'Mme Claire OBAME'); wEtape(1); }, [HOP, MDP]);
+  await A.waitForTimeout(400);
+  await A.evaluate(L => { closeM(); L.forEach(x => CPT.wAjouter(x[0], x[1], x[2])); wEtape(1); }, COMPTES);
+  await A.waitForTimeout(300); await A.evaluate(() => wTerminer()); await A.waitForTimeout(1500);
+  const PROV = await A.evaluate(() => MDP_PROVISOIRES.slice());
+  await A.evaluate(() => { MDP_PROVISOIRES = []; closeM(); });
+  // tarifs de la caisse (F CFA)
+  await A.evaluate(() => { PP.ST.vue = 'org'; go('parc'); }); await A.waitForTimeout(500);
+  await A.evaluate(() => {
+    const prix = {'Prise de sang':8000, 'Numération formule sanguine (NFS)':6000, 'Glycémie':3000, 'Goutte épaisse (paludisme)':3500, 'Radiographie':15000, 'Échographie':20000};
+    document.querySelectorAll('.ca_ex').forEach(e => { const n = e.dataset.n; e.value = prix[n] || (/radio|écho|scanner|irm/i.test(n) ? 25000 : 5000); });
+    const v = (id, x) => { const e = document.getElementById(id); if(e) e.value = x; }; v('ca_ns', '20000'); v('ca_nv', '50000'); v('ca_so', '5000');
+    CA.enregTarifs();
+  });
+  await A.waitForTimeout(2500);
+  // chaque compte choisit le mot de passe de démonstration (écran « Choisissez votre mot de passe »)
+  const comptes = await A.evaluate(() => S.comptes.map(c => ({login:c.login, nom:c.nom, role:c.role, ordre:c.ordre || ''})));
+  for(const c of comptes){
+    const pv = PROV.find(x => x.login === c.login); if(!pv) continue;
+    const P = await H.ordinateur(browser, c.login, url);
+    await P.evaluate(() => vLogin()); await P.waitForTimeout(200);
+    await P.evaluate(a => { document.getElementById('lg_h').value = a[0]; document.getElementById('lg_u').value = a[1]; document.getElementById('lg_p').value = a[2]; connexion(); }, [HOP, c.login, pv.mdp]);
+    await P.waitForTimeout(2500);
+    const ok = await P.evaluate(m => { if(!document.getElementById('of_m1')) return 'pas d\'écran'; document.getElementById('of_m1').value = m; document.getElementById('of_m2').value = m; OF.validerMdp(true); return 'ok'; }, MDP);
+    await P.waitForTimeout(4500);   // enregistrement en ligne du nouveau mot de passe
+    log(c.login + ' : ' + ok);
+    await P.context().close();
+  }
+  await A.waitForTimeout(2000);
+  // vérification : chaque compte entre avec le mot de passe de démonstration
+  let bons = 0;
+  for(const c of comptes){
+    const V = await H.ordinateur(browser, 'verif-' + c.login, url);
+    await V.evaluate(() => vLogin()); await V.waitForTimeout(200);
+    await V.evaluate(a => { document.getElementById('lg_h').value = a[0]; document.getElementById('lg_u').value = a[1]; document.getElementById('lg_p').value = a[2]; connexion(); }, [HOP, c.login, MDP]);
+    await V.waitForTimeout(1800);
+    const u = await V.evaluate(() => USER && USER.login); if(u === c.login){ bons++; } else log('ÉCHEC connexion ' + c.login);
+    const ecran = await V.evaluate(() => !!document.getElementById('of_m1'));
+    if(ecran) log('  (écran de changement de mot de passe encore affiché pour ' + c.login + ')');
+    await V.context().close();
+  }
+  log('Connexions vérifiées : ' + bons + ' / ' + comptes.length);
+  const out = {};
+  for(const [k, v] of H.STORE.entries()) out[k] = v;
+  const dest = path.join(__dirname, '..', 'demo-netlify', 'netlify', 'functions', 'graine.json');
+  fs.mkdirSync(path.dirname(dest), {recursive:true});
+  fs.writeFileSync(dest, JSON.stringify(out));
+  fs.writeFileSync(path.join(__dirname, '..', 'demo-netlify', 'netlify', 'functions', 'comptes-demo.json'), JSON.stringify({hopital:HOP, mdp:MDP, comptes}, null, 1));
+  log('Graine : ' + Object.keys(out).length + ' documents, ' + Math.round(fs.statSync(dest).size / 1024) + ' Ko');
+  log(JSON.stringify(comptes.map(c => [c.role, c.login, c.nom])));
+  await browser.close(); srv.close(); process.exit(bons === comptes.length ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

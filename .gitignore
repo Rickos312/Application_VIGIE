@@ -37,3 +37,9 @@ cle-service.json
 
 # AJOUTE 0.9.8 : base de l environnement de test local (jamais dans Git)
 test-local/donnees-test.json
+
+# 0.9.8 : démonstration Netlify (site/ est assemblé par outils/demo_netlify.py)
+demo-netlify/site/
+demo-netlify/node_modules/
+.netlify/
+demo-netlify/.netlify/

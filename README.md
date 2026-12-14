@@ -44,7 +44,7 @@ Une seule page **Comptes** (Paramètres > Gérer les comptes, ou Administration 
 
 **Anciens postes** : on ne crée plus de chef de service, de secrétariat médical, d'accueil ni d'admission. Les comptes existants de ces postes se connectent toujours ; la page Comptes les liste à part.
 
-### Étape 1 (14 décembre 2026) : enrôlement, caisse, trajet par badge
+### Étape 1 (14 décembre 2026) : enrôlement, caisse, bracelet et double scan
 
 <!-- AJOUTE 0.9.8 -->
 Modules `src/enrolement.js` et `src/caisse.js`, test `tests/t_patient.js` (circuit complet sur 6 postes).
@@ -53,7 +53,8 @@ Modules `src/enrolement.js` et `src/caisse.js`, test `tests/t_patient.js` (circu
 
 **Fiche patient** (bouton « Nouveau patient (fiche) » dans la case Enrôlement)
 - Fiche patient : sexe, nom, prénom, date et lieu de naissance, profession, n° CNAMGS, téléphone, e-mail, type de consultation (Généraliste ou Professeur), médecin attribué avec le coût de sa prestation (quote-part).
-- « Enregistrer et générer le QR code » : identifiant patient, imprimé en QR code sur le badge ; **le patient part aussitôt à la caisse**.
+- « Enregistrer et générer le QR code » : VIGIE crée à la fois **le bonhomme**, **le bracelet** (code-barres de l'identifiant, nom, date de naissance) et **le parcours** ; **le patient part aussitôt à la caisse**.
+- Bracelet : code-barres Code 128, lisible par toutes les douchettes et par la caméra des téléphones et tablettes ; impression au format bracelet (200 × 25 mm).
 
   | 01 | 03 97 | CHUL | 14 12 26 | 001 |
   |---|---|---|---|---|
@@ -66,11 +67,13 @@ Modules `src/enrolement.js` et `src/caisse.js`, test `tests/t_patient.js` (circu
 
 **Le dossier suit le bonhomme** : chaque déplacement est noté dans la venue du patient (trajet).
 
-**Trajet par badge** (« Scanner un badge » : caméra, lecteur QR en USB ou saisie)
-- Badge à la sortie d'un service : le compteur de marche démarre.
-- Badge à l'entrée du service de destination : la marche s'arrête, l'attente commence.
-- « Prendre en charge » : l'attente s'arrête. Arrivée non badgée : comptée à la prise en charge.
-- Le dossier garde, pour chaque service : heure d'envoi, temps de marche, heure d'arrivée, attente, prise en charge.
+**Double scan du bracelet, à chaque déplacement** (demande du 14/12/2026)
+- Le **trajet** commence quand le service précédent envoie le bonhomme (plus de scan « à la sortie »).
+- **1er scan** sur la borne du service suivant : **arrivée** (fin du trajet, début de l'attente).
+- **2e scan** : **prise en charge** (fin de l'attente). Le bouton « Prendre en charge » reste en secours ; une arrivée sans scan est alors comptée à la prise en charge.
+- Même principe pour la caisse, les paramètres, la consultation, le laboratoire, l'imagerie, l'hospitalisation, la pharmacie et le retour à l'enrôlement pour la sortie.
+- **Mode borne** (bouton du parcours) : écran plein laissé ouvert dans le bureau du service, avec une douchette USB ou la caméra d'une tablette ou d'un téléphone. Chaque scan est traité tout seul (couleur et son : arrivée, prise en charge, déjà pris en charge, pas pour ce service, bracelet inconnu) ; listes « En route vers vous » et « Arrivés, en attente ».
+- Le dossier garde, pour chaque service : heure d'envoi, trajet, heure d'arrivée (scan), attente, prise en charge.
 
 **Caisse** (nouvelle case Caisse du parcours)
 - Facture de la venue : consultation (enrôlement), examens (le médecin coche « le patient passe d'abord à la caisse », puis la caisse l'envoie au labo sans redemander les examens), médicaments (chiffrés par la pharmacie, remis seulement après paiement), nuits et soins d'hospitalisation. Tarif vide : « tarif à fixer ».
@@ -84,6 +87,17 @@ Modules `src/enrolement.js` et `src/caisse.js`, test `tests/t_patient.js` (circu
 - **Tarifs** (Parcours patient > Organisation, administrateur) : examens, nuit en lit standard et VIP, soin infirmier, règle des nuits, code de l'hôpital.
 
 **Données de santé** : le dossier (nom, naissance, n° CNAMGS) est enregistré avec les données de l'hôpital. Le nom est visible des services qui prennent en charge le patient (pas de la direction) ; date de naissance et n° CNAMGS, seulement de l'enrôlement, de la caisse et du médecin. Avant la mise en ligne : déclaration à la CNPDCP (à faire). Le journal des accès au dossier médical est en place depuis l'étape 2.
+
+### Démonstration en ligne (Netlify)
+
+<!-- AJOUTE 0.9.8 -->
+Dossier `demo-netlify/` : la même application, avec une base de démonstration partagée entre les postes (fonction Netlify `netlify/functions/fs.mjs`, stockage Netlify Blobs) à la place de Firebase. Hôpital fictif « Clinique VIGIE Démo », 12 comptes, mot de passe commun ; page `/__demo` (comptes, parcours à tester, remise à zéro). Données fictives seulement.
+
+```bash
+python3 outils/demo_netlify.py                       # assemble demo-netlify/site depuis app/
+cd tests && node demo_graine.js ../app && cd ..      # base de départ (hôpital fictif, comptes, tarifs)
+cd demo-netlify && npx netlify-cli deploy --prod     # mise en ligne (compte Netlify d'ERGI)
+```
 
 ### Étape 2 (14 décembre 2026) : dossier médical
 
@@ -208,7 +222,7 @@ Compatibilité : les hôpitaux enregistrés avant la 0.9.6 sont lus tels quels e
 | Pointage | Borne avec reconnaissance du visage (empreinte chiffrée, aucune photo conservée), puis QR code du badge |
 | Présence | Tableau de bord en direct : présents, retards, heures sup, relèves, sous-effectifs par service |
 | Absences et rapports RH | Registre pour la paie, retards, absents récurrents, exports CSV |
-| Parcours patient | Enrôlement (fiche, identifiant, badge QR), caisse, consultation, examens, hospitalisation, pharmacie, sortie ; trajet par badge (marche, attente) ; temps d'attente avec alertes |
+| Parcours patient | Enrôlement (fiche, identifiant, bracelet à code-barres), caisse, consultation, examens, hospitalisation, pharmacie, sortie ; double scan du bracelet (trajet, attente) et mode borne ; temps d'attente avec alertes |
 | Dossier médical | Paramètres (infirmier, avant le médecin), antécédents et allergies, consultation structurée (CIM-10), dictaphone joint au dossier, ordonnance imprimable avec en-tête et N° d'Ordre, résultats du laboratoire et de l'imagerie (comptes rendus, fichiers de 2 Mo au plus) envoyés au médecin prescripteur |
 | Caisse | Facture, reçus, annulations validées par le DAF, clôture de caisse, règle des nuits, tarifs, page Caisse et recettes |
 | Lits | Chaque service déclare ses lits, le major confirme ; libres en vert, occupés en rouge |
@@ -297,7 +311,7 @@ node t_legal.js     ../app       # légal, Google, page 404 (0.9.5, 03/12/2026)
 node t_097.js       ../app       # reconnaissance faciale : un visage illisible ne bloque plus la borne (0.9.7)
 node t_charge.js    ../app       # montée en charge : 3 000 agents, morceaux, archives, IndexedDB (0.9.6) ; VIGIE_N=5000 pour 5 000 agents
 node t_comptes.js   ../app       # comptes en arborescence : 3 grands comptes, sous-comptes, médecin, labo, droits, anciens formulaires supprimés (0.9.8)
-node t_patient.js   ../app       # enrôlement, identifiant, badge, trajet, caisse (reçu, annulation, clôture, nuits), DAF (0.9.8)
+node t_patient.js   ../app       # enrôlement, identifiant, bracelet (code-barres relu), double scan, mode borne, trajet, caisse (reçu, annulation, clôture, nuits), DAF (0.9.8)
 node t_dossier.js   ../app       # dossier médical : paramètres, consultation, dictaphone, ordonnance, N° d'Ordre, résultats, pharmacie, droits (0.9.8 étape 2)
 ```
 
