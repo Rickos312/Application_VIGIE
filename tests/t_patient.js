@@ -1,4 +1,4 @@
-// VIGIE 0.9.8 : bureau d'enrôlement (fiche, identifiant, badge QR), trajet par badge, caisse (reçu, annulation validée par le DAF,
+// VIGIE 0.9.8 : bureau d'enrôlement (fiche, identifiant, bracelet à code-barres), trajet par double scan (arrivée, prise en charge), mode borne, caisse (reçu, annulation validée par le DAF,
 // clôture, règle des nuits), information des services, droits de lecture de l'identité
 const H = require('./harness');
 const DIR = process.argv[2], PORT = +process.argv[3] || 8166;
@@ -35,7 +35,7 @@ async function connecter(page, login, mdp){
 
   // ---------- enrôlement
   const E = await H.ordinateur(browser, 'enrolement', url); await connecter(E, 'enrolement', mdp('enrolement'));
-  ok('Enrôlement : boutons Nouveau patient (fiche), Scanner un badge, Rechercher un patient ; saisie rapide sans fiche', await E.evaluate(() => /Nouveau patient \(fiche\)/.test(document.getElementById('view').textContent) && /Scanner un badge/.test(document.getElementById('view').textContent) && /Rechercher un patient/.test(document.getElementById('view').textContent) && !!document.getElementById('pp_nom')));
+  ok('Enrôlement : boutons Nouveau patient (fiche), Scanner un bracelet, Rechercher un patient ; saisie rapide sans fiche', await E.evaluate(() => /Nouveau patient \(fiche\)/.test(document.getElementById('view').textContent) && /Scanner un bracelet/.test(document.getElementById('view').textContent) && /Rechercher un patient/.test(document.getElementById('view').textContent) && !!document.getElementById('pp_nom')));
   await E.evaluate(() => EN.fiche()); await E.waitForTimeout(200);
   ok('Fiche : médecins généralistes avec coût', await E.evaluate(() => /Dr Sylvie MINTSA — Médecine générale — 15 000 F/.test(document.getElementById('en_med').innerHTML)));
   await E.evaluate(() => { document.getElementById('en_type').value = 'Professeur'; EN.majMedecins(); });
@@ -45,10 +45,25 @@ async function connecter(page, login, mdp){
   await E.evaluate(() => { document.querySelector('input[name="en_sexe"][value="01"]').checked = true; document.getElementById('en_lieu').value = 'Oyem'; document.getElementById('en_prof').value = 'Enseignant'; document.getElementById('en_cnamgs').value = '123456789'; document.getElementById('en_tel').value = '077 12 34 56';
     document.getElementById('en_med').value = S.comptes.find(c => c.nom === 'Dr Sylvie MINTSA').login; EN.majCout(); EN.enregistrer(); });
   await E.waitForTimeout(1500);
-  const dos = await E.evaluate(() => { const k = Object.keys(S.dossiers)[0], d = S.dossiers[k]; return {k, nom:d.nom, l:d.venues[0].lignes, qr:!!document.querySelector('#modal .enqr svg'), txt:document.getElementById('modal').textContent}; });
+  const dos = await E.evaluate(() => { const k = Object.keys(S.dossiers)[0], d = S.dossiers[k]; return {k, nom:d.nom, l:d.venues[0].lignes, qr:!!document.querySelector('#modal .brac svg.encb'), txt:document.getElementById('modal').textContent}; });
+  await E.screenshot({path:'/tmp/sh_brac.png'});
   const jj = new Date(), dd = String(jj.getDate()).padStart(2, '0') + String(jj.getMonth() + 1).padStart(2, '0') + String(jj.getFullYear()).slice(2);
   ok('Identifiant ' + dos.k + ' = 01 0397 CHUL ' + dd + ' 001', dos.k === '010397CHUL' + dd + '001');
-  ok('Badge avec QR code et identifiant lisible', dos.qr && dos.txt.includes('01 0397 CHUL ' + dd + ' 001'));
+  ok('Bracelet avec code-barres et identifiant lisible', dos.qr && dos.txt.includes('01 0397 CHUL ' + dd + ' 001'));
+  // le code-barres imprimé se relit (ZXing, comme une caméra de téléphone) et donne l'identifiant
+  const relu = await E.evaluate(async () => {
+    await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'vendor/zxing.min.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
+    const svg = document.querySelector('#modal .brac svg.encb'), vb = svg.viewBox.baseVal, c = document.createElement('canvas'); c.width = vb.width * 2 + 40; c.height = vb.height * 2 + 40;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    const im = new Image(); const src = new XMLSerializer().serializeToString(svg).replace('<svg', '<svg width="' + vb.width * 2 + '" height="' + vb.height * 2 + '"');
+    await new Promise(ok => { im.onload = ok; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src); });
+    x.drawImage(im, 20, 20);
+    const r = new ZXing.MultiFormatReader(), h = new Map(); h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128]); r.setHints(h);
+    try{ return r.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText(); }catch(e){ return 'illisible : ' + e; }
+  });
+  ok('Code-barres du bracelet relu : ' + relu, relu === dos.k);
+  await E.evaluate(k => { window.__print = ''; window.print = () => { window.__print = document.getElementById('printzone').innerHTML; }; EN.imprimerBadge(k); }, dos.k);
+  ok('Impression du bracelet (200 x 25 mm, code-barres, nom, identifiant)', await E.evaluate(() => /class="pbrac"/.test(window.__print) && /encb/.test(window.__print) && /NGUEMA Paul/.test(window.__print) && /01 0397 CHUL/.test(window.__print)));
   ok('Facture : consultation 15 000 F à payer', dos.l.length === 1 && dos.l[0].mt === 15000 && dos.l[0].etat === 'du');
   await E.evaluate(() => { EN.fiche(); }); await E.waitForTimeout(100);
   await E.evaluate(() => { document.querySelector('input[name="en_sexe"][value="01"]').checked = true; document.getElementById('en_nom').value = 'NGUEMA'; document.getElementById('en_prenom').value = 'Paul'; document.getElementById('en_naiss').value = '1997-03-08'; document.getElementById('en_med').value = S.comptes.find(c => c.nom === 'Dr Sylvie MINTSA').login; EN.enregistrer(); });
@@ -56,9 +71,9 @@ async function connecter(page, login, mdp){
   await E.evaluate(() => closeM());
   const pid = await E.evaluate(() => Object.values(PP.ST.pts).find(p => p.dossier)?.id);
   ok('Enregistrement : le patient part aussitôt à la caisse (choix a)', await E.evaluate(id => PP.ST.pts[id].sal === 'caisse', pid) && /envoyé à la caisse/.test(dos.txt)); await E.waitForTimeout(300);
-  // badge de sortie à l'enrôlement : marche vers la caisse
-  await E.evaluate(k => EN.badgeLu(k), dos.k); await E.waitForTimeout(300);
-  ok('Badge à la sortie de l\'enrôlement : compteur de marche lancé', await E.evaluate(id => { const p = PP.ST.pts[id]; return !!p.etapes[p.etapes.length - 1].so; }, pid));
+  // MODIFIE 0.9.8 : plus de scan à la sortie ; le trajet compte depuis l'envoi. Scanner à l'enrôlement ne change rien.
+  ok('Scan à l\'enrôlement après l\'envoi : « attendu en Caisse », rien n\'est enregistré', await E.evaluate(k => { const r = EN.traiterScan(k), e = PP.ST.pts[Object.values(PP.ST.pts).find(p => p.dossier === k).id].etapes.slice(-1)[0]; return r.type === 'ailleurs' && /attendu en Caisse/.test(r.msg) && !e.ar && !e.so; }, dos.k));
+  ok('Enrôlement : boutons « Mode borne » et « Scanner un bracelet »', await E.evaluate(() => /Mode borne/.test(document.getElementById('view').textContent) && /Scanner un bracelet/.test(document.getElementById('view').textContent)));
   await E.waitForTimeout(3500);
 
   // ---------- caisse
@@ -67,8 +82,12 @@ async function connecter(page, login, mdp){
   ok('Caisse : patient dans la salle, « À payer 15 000 F »', await C.evaluate(() => /À payer 15 000 F/.test(document.getElementById('view').textContent)));
   ok('Caisse : voit le nom du patient', await C.evaluate(() => /NGUEMA Paul/.test(document.getElementById('view').textContent)));
   await C.evaluate(k => EN.badgeLu(k), dos.k); await C.waitForTimeout(300);
-  const mar = await C.evaluate(id => { const e = PP.ST.pts[id].etapes.slice(-1)[0]; return {ar:e.ar, so:e.so}; }, pid);
-  ok('Badge à l\'entrée de la caisse : arrivée enregistrée (marche arrêtée)', !!mar.ar && mar.ar >= mar.so);
+  const mar = await C.evaluate(id => { const e = PP.ST.pts[id].etapes.slice(-1)[0]; return {ar:e.ar, t0:e.t0, pc:e.pc}; }, pid);
+  ok('1er scan à la caisse : arrivée (trajet depuis l\'envoi), pas encore prise en charge', !!mar.ar && mar.ar >= mar.t0 && !mar.pc);
+  await C.waitForTimeout(400);
+  await C.evaluate(k => EN.badgeLu(k), dos.k); await C.waitForTimeout(300);
+  const pc1 = await C.evaluate(id => { const e = PP.ST.pts[id].etapes.slice(-1)[0]; return {ar:e.ar, pc:e.pc, par:e.par}; }, pid);
+  ok('2e scan à la caisse : prise en charge (fin de l\'attente)', !!pc1.pc && pc1.pc >= pc1.ar && pc1.par === 'M. Landry NZE');
   await C.evaluate(id => PP.ouvrir(id), pid); await C.waitForTimeout(200);
   ok('Facture dans la fiche du patient', await C.evaluate(() => /Facture/.test(document.getElementById('modal').textContent) && !!document.querySelector('input[name="ca_l"]')));
   await C.evaluate(id => { document.getElementById('ca_mode').value = 'Mobile money'; CA.encaisser(id); }, pid); await C.waitForTimeout(400);
@@ -86,8 +105,20 @@ async function connecter(page, login, mdp){
   const M = await H.ordinateur(browser, 'medecin', url); await connecter(M, PROV.find(x => /mintsa/.test(x.login)).login, PROV.find(x => /mintsa/.test(x.login)).mdp);
   await attendre(M, id => PP.ST.pts[id] && PP.ST.pts[id].sal === 'c:medecine-generale', pid);
   ok('Médecin : « Payé » sur le patient', await M.evaluate(() => /Payé/.test(document.querySelector('.pp-salle.mine').textContent)));
-  await M.evaluate(k => EN.badgeLu(k), dos.k); await M.waitForTimeout(200);
-  await M.evaluate(id => { closeM(); PP.prendre(id); }, pid); await M.waitForTimeout(300);
+  // borne du médecin : 1er scan arrivée, 2e scan prise en charge, 3e scan « déjà pris en charge »
+  await M.evaluate(() => EN.borne()); await M.waitForTimeout(300);
+  ok('Mode borne : écran plein « Scannez le bracelet du patient »', await M.evaluate(() => !!document.getElementById('en_borne') && /Scannez le bracelet du patient/.test(document.getElementById('b_zone').textContent) && document.activeElement && document.activeElement.id === 'b_in'));
+  ok('Borne : le patient est « en route vers vous »', await M.evaluate(() => /En route vers vous \(1\)/.test(document.getElementById('b_liste').textContent)));
+  await M.evaluate(k => { const i = document.getElementById('b_in'); i.value = k; i.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true})); }, dos.k); await M.waitForTimeout(300);
+  ok('Borne, 1er scan (douchette) : « Arrivée enregistrée », trajet affiché', await M.evaluate(() => { const z = document.getElementById('b_zone'); return z.classList.contains('b-arrivee') && /Arrivée enregistrée/.test(z.textContent) && /Trajet/.test(z.textContent) && /NGUEMA Paul/.test(z.textContent); }));
+  await M.waitForTimeout(400);
+  await M.evaluate(k => EN.borneScan(k), dos.k); await M.waitForTimeout(300);
+  ok('Borne, 2e scan : « Prise en charge », attente affichée', await M.evaluate(() => { const z = document.getElementById('b_zone'); return z.classList.contains('b-pec') && /Attente/.test(z.textContent); }) && await M.evaluate(id => !!PP.ST.pts[id].etapes.slice(-1)[0].pc, pid));
+  ok('Borne, 3e scan : « Déjà pris en charge »', await M.evaluate(k => EN.borneScan(k).type === 'deja', dos.k));
+  ok('Borne : bracelet inconnu signalé', await M.evaluate(() => EN.borneScan('019999XXXX010101999').type === 'inconnu' && document.getElementById('b_zone').classList.contains('b-inconnu')));
+  await M.screenshot({path:'/tmp/sh_borne.png'});
+  await M.evaluate(() => EN.quitterBorne()); await M.waitForTimeout(200);
+  ok('Quitter la borne', await M.evaluate(() => !document.getElementById('en_borne')));
   const tr = await M.evaluate(id => { const p = PP.ST.pts[id], v = EN.venueDe(p); return v && v.trajet; }, pid);
   ok('Trajet dans le dossier : ' + (tr || []).map(e => e.nom + (e.mar != null ? ' marche ' + e.mar + ' ms' : '') + (e.att != null ? ' attente ' + e.att + ' ms' : '')).join(' | '), tr && tr.length === 3 && tr[1].mar != null && tr[2].mar != null && tr[2].att != null);
   await M.evaluate(id => PP.demander(id, 'x:labo'), pid); await M.waitForTimeout(200);

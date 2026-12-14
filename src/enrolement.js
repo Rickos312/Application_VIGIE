@@ -6,7 +6,8 @@
      1. Fiche patient : sexe, nom, prénom, date et lieu de naissance, profession,
         n° CNAMGS, téléphone, e-mail, type de consultation (Généraliste ou
         Professeur), médecin attribué avec le coût de sa prestation (quote-part).
-     2. Identifiant patient, imprimé en QR code sur le badge :
+     2. Identifiant patient, imprimé en CODE-BARRES (Code 128) sur le BRACELET du patient
+        (MODIFIE 0.9.8, 14/12/2026 : avant, QR code sur un badge) :
         sexe (01 masculin, 02 féminin) + mois et année de naissance (MMAA) + code
         de l'hôpital + date d'enregistrement (JJMMAA) + numéro du jour (001…).
         Exemple : 01 0397 CHUL 141226 001. Le numéro du jour vient du compteur
@@ -14,10 +15,12 @@
      3. Le dossier patient suit le bonhomme : chaque déplacement est enregistré dans
         le dossier (trajet). Recherche par identifiant, n° CNAMGS, téléphone ou nom ;
         nouvelle venue d'un patient déjà connu.
-     4. Badge : à la sortie d'un service, le badge lancé démarre le compteur de
-        marche ; à l'entrée du service de destination, il l'arrête et lance
-        l'attente ; « Prendre en charge » arrête l'attente. Lecture par la caméra
-        ou par un lecteur QR branché en USB.
+     4. Bracelet (MODIFIE 0.9.8, demande d'Eric du 14/12/2026) : le trajet commence quand le
+        service précédent envoie le bonhomme ; dans le service suivant, 1er scan du bracelet
+        sur la borne = ARRIVÉE (fin du trajet, début de l'attente), 2e scan = PRISE EN
+        CHARGE (fin de l'attente). Même principe pour chaque déplacement. Lecture par une
+        douchette (USB), ou par la caméra d'un téléphone ou d'une tablette. « Mode borne » :
+        écran plein laissé ouvert dans le bureau, chaque scan est traité tout seul.
      5. SÉCURITÉ (données de santé) : nom, naissance, n° CNAMGS ne sont visibles que
         du bureau d'enrôlement, de la caisse et du médecin du patient ; les autres
         services ne voient que l'identifiant.
@@ -40,6 +43,21 @@
   function idPatient(sexe, naiss, t, n){ var d = new Date(t); return sexe + naiss.slice(5, 7) + naiss.slice(2, 4) + codeHop() + p2(d.getDate()) + p2(d.getMonth() + 1) + String(d.getFullYear()).slice(2) + String(n).padStart(3, '0'); }
   function idLisible(id){ var m = /^(0[12])(\d{4})([A-Z0-9]+?)(\d{6})(\d{3,})$/.exec(id || ''); return m ? [m[1], m[2], m[3], m[4], m[5]].join(' ') : (id || ''); }
   function normId(t){ return String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  /* AJOUTE 0.9.8 : bracelet à code-barres Code 128 (JsBarcode, licence MIT), lisible par toutes les douchettes
+     et par la caméra des téléphones et tablettes (BarcodeDetector, sinon ZXing, licence Apache 2.0) */
+  function chargerScript(src, pret){ return pret() ? Promise.resolve() : new Promise(function(ok, ko){ var x = document.createElement('script'); x.src = src; x.onload = function(){ ok(); }; x.onerror = function(){ ko(new Error('script ' + src)); }; document.head.appendChild(x); }); }
+  var pretCB = chargerScript('vendor/JsBarcode.code128.min.js', function(){ return !!window.JsBarcode; }).catch(function(){});
+  function codeBarres(id, h){
+    if(!window.JsBarcode) return '<span class="en-id">' + esc(idLisible(id)) + '</span>';
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    try{ JsBarcode(s, id, {format:'CODE128', width:2, height:h || 70, displayValue:false, margin:12, background:'#ffffff', lineColor:'#000000'}); }catch(e){ return '<span class="en-id">' + esc(id) + '</span>'; }
+    var w = parseFloat(s.getAttribute('width')) || 300, hh = parseFloat(s.getAttribute('height')) || 90;
+    s.removeAttribute('width'); s.removeAttribute('height'); s.removeAttribute('style');
+    s.setAttribute('viewBox', '0 0 ' + w + ' ' + hh); s.setAttribute('preserveAspectRatio', 'none'); s.setAttribute('class', 'encb'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Code-barres ' + id);
+    return s.outerHTML;
+  }
+  EN.codeBarres = codeBarres;
+  EN.pretCB = function(){ return pretCB; };
   function age(naiss){ if(!naiss) return 99; var d = new Date(naiss + 'T00:00:00'), n = new Date(), a = n.getFullYear() - d.getFullYear(); if(n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--; return a; }
   function catPour(sexe, naiss){ var enf = age(naiss) < 15; return sexe === '02' ? (enf ? 'L' : 'F') : (enf ? 'G' : 'H'); }
   function nomComplet(d){ return d ? (String(d.nom || '').toUpperCase() + ' ' + (d.prenom || '')).trim() : ''; }
@@ -92,6 +110,8 @@
     '.en-tr td,.en-tr th{font-size:12.5px;padding:5px 6px}.en-mar{color:#b45309;font-weight:600}' +
     '.chip.mar{background:#fff4e0;color:#9a5b00}.chip.idt{background:#eef2f7;color:#24323f}' +
     '.en-scan video{width:100%;max-height:260px;background:#0c1a26;border-radius:10px}.en-res{border-top:1px solid #e3eaf2;padding:8px 0}' +
+    '.brac{display:flex;align-items:center;gap:14px;border:1px solid #c9d3de;border-radius:16px;padding:10px 16px;background:#fff;color:#111;max-width:680px;flex-wrap:wrap}.brac .bt{flex:1;min-width:180px;font-size:13px;line-height:1.35}.brac .bt small{display:block;color:#555;font-size:11px}.brac .bt b{display:block;font-size:16px}.brac .bc{text-align:center}.brac .encb{width:300px;height:64px;display:block}.brac .bid{font:700 14px ui-monospace,Menlo,monospace;letter-spacing:.06em}' +   // AJOUTE 0.9.8 : bracelet
+    '.pbrac{font-family:Arial,Helvetica,sans-serif;color:#000;width:200mm;height:25mm;box-sizing:border-box;border:1px dashed #999;border-radius:12mm;padding:2mm 10mm;display:flex;align-items:center;gap:6mm}.pbrac .bt{flex:1;font-size:9pt;line-height:1.25}.pbrac .bt b{font-size:11pt;display:block}.pbrac .encb{width:78mm;height:13mm;display:block}.pbrac .bid{font:700 8.5pt monospace;text-align:center;letter-spacing:.05em}' +   // AJOUTE 0.9.8 : impression du bracelet (200 x 25 mm)
     '.pbadge{font-family:system-ui,sans-serif;border:1px solid #000;border-radius:8px;padding:10px;width:85mm;display:flex;gap:10px;align-items:center}.pbadge svg{width:32mm;height:32mm}.pbadge b{display:block;font-size:13px}.pbadge .id{font:700 12px monospace}';
   document.head.appendChild(css);
 
@@ -198,27 +218,35 @@
   }
   EN.versCaisse = versCaisse;
 
-  /* ---------------------------------------------------------------- 2. badge (QR code) */
-  EN.badge = function(id, pid, parti){
+  /* ---------------------------------------------------------------- 2. bracelet (code-barres) — MODIFIE 0.9.8 : avant, badge à QR code */
+  function nomHop(){ return (S.settings && S.settings.hopital) || (S.etab && S.etab.nom) || ''; }
+  function braceletHTML(d, classe){
+    return '<div class="' + (classe || 'brac') + '"><div class="bt"><small>' + esc(nomHop()) + '</small><b>' + esc(nomComplet(d)) + '</b>' + (d.sexe === '01' ? 'Masculin' : 'Féminin') + ' · né(e) le ' + esc(dateFr(d.naiss)) + ' (' + age(d.naiss) + ' ans)</div>' +
+      '<div class="bc">' + codeBarres(d.id) + '<div class="bid">' + esc(idLisible(d.id)) + '</div></div></div>';
+  }
+  EN.badge = function(id, pid, parti){   // nom gardé pour les appels existants : affiche le BRACELET
     var d = D()[id]; if(!d) return;
+    if(!window.JsBarcode){ pretCB.then(function(){ EN.badge(id, pid, parti); }); return; }
     var p = pid ? I.ST.pts[pid] : ppDuDossier(id), v = p && venueDe(p), l = v && v.lignes.find(function(x){ return x.k === 'consult'; });
-    modal('Badge du patient',
-      '<div class="en-badge"><div class="enqr">' + qrSvg(id, 5) + '</div><div><div class="en-id">' + esc(idLisible(id)) + '</div>' +
-      '<div style="margin-top:6px"><b>' + esc(nomComplet(d)) + '</b><br><span class="mute">' + (d.sexe === '01' ? 'Masculin' : 'Féminin') + ' · né(e) le ' + esc(dateFr(d.naiss)) + (d.cnamgs ? ' · CNAMGS ' + esc(d.cnamgs) : '') + '</span></div>' +
-      (v ? '<div class="en-cout" style="margin-top:8px">' + esc(v.medNom) + ' · ' + esc(v.spec) + (l ? ' : <b>' + F(l.mt) + '</b> à payer à la caisse' : '') + '</div>' : '') +
-      '<div class="mute" style="font-size:12px;margin-top:6px">Identifiant : sexe · mois et année de naissance · code de l\'hôpital · date d\'enregistrement · numéro du jour.</div></div></div>' +
-      (parti ? '<div class="pp-note" style="margin-top:10px">Le patient est envoyé à la caisse. Imprimez son badge et remettez-le-lui.</div>' : ''),   // AJOUTE 0.9.8 (refonte)
-      '<button class="btn" onclick="EN.imprimerBadge(\'' + id + '\')">Imprimer le badge</button>' + (p && I.peutAgir(p) && p.sal !== 'caisse' && I.salle('caisse') ? '<button class="btn pri" onclick="closeM();PP.deplacer(\'' + p.id + '\',\'caisse\')">Envoyer à la caisse</button>' : '') + '<button class="btn" onclick="closeM()">Fermer</button>');
+    modal('Bracelet du patient',
+      '<p class="mute" style="margin-top:0;font-size:13px">Dossier créé : le bonhomme est dans le parcours, son bracelet porte le code-barres de son identifiant.</p>' +
+      braceletHTML(d) +
+      (v ? '<div class="en-cout" style="margin-top:10px">' + esc(v.medNom) + ' · ' + esc(v.spec) + (l ? ' : <b>' + F(l.mt) + '</b> à payer à la caisse' : '') + '</div>' : '') +
+      '<div class="mute" style="font-size:12px;margin-top:6px">Identifiant : sexe · mois et année de naissance · code de l\'hôpital · date d\'enregistrement · numéro du jour.</div>' +
+      (parti ? '<div class="pp-note" style="margin-top:10px">Le patient est envoyé à la caisse : imprimez son bracelet et attachez-le à son poignet. À la caisse, son bracelet est scanné à l\'arrivée, puis à la prise en charge.</div>' : ''),
+      '<button class="btn pri" onclick="EN.imprimerBadge(\'' + id + '\')">Imprimer le bracelet</button>' + (p && I.peutAgir(p) && p.sal !== 'caisse' && I.salle('caisse') ? '<button class="btn" onclick="closeM();PP.deplacer(\'' + p.id + '\',\'caisse\')">Envoyer à la caisse</button>' : '') + '<button class="btn" onclick="closeM()">Fermer</button>');
   };
-  EN.imprimerBadge = function(id){
+  EN.imprimerBadge = function(id){   // imprime le BRACELET (200 x 25 mm)
     var d = D()[id]; if(!d) return;
-    imprimer('<div class="pbadge">' + qrSvg(id, 3) + '<div><b>' + esc((S.settings && S.settings.hopital) || (S.etab && S.etab.nom) || '') + '</b><span class="id">' + esc(idLisible(id)) + '</span><br>' + esc(nomComplet(d)) + '<br><small>Né(e) le ' + esc(dateFr(d.naiss)) + '</small></div></div>');
+    if(!window.JsBarcode){ pretCB.then(function(){ EN.imprimerBadge(id); }); return; }
+    imprimer(braceletHTML(d, 'pbrac'));
   };
+  EN.braceletHTML = function(id){ var d = D()[id]; return d ? braceletHTML(d) : ''; };
 
   /* ---------------------------------------------------------------- 3. recherche et dossier */
   EN.recherche = function(q){
     modal('Rechercher un patient', '<div class="row" style="gap:8px"><input id="en_q" style="flex:1" placeholder="Identifiant, n° CNAMGS, téléphone ou nom" value="' + esc(q || '') + '" onkeydown="if(event.key===\'Enter\')EN.chercher()"><button class="btn pri" onclick="EN.chercher()">Chercher</button></div><div id="en_rs" style="margin-top:10px"></div>',
-      '<button class="btn" onclick="EN.scanner()">Scanner le badge</button><button class="btn" onclick="closeM()">Fermer</button>');
+      '<button class="btn" onclick="EN.scanner()">Scanner le bracelet</button><button class="btn" onclick="closeM()">Fermer</button>');
     setTimeout(function(){ var i = document.getElementById('en_q'); if(i){ i.focus(); if(q) EN.chercher(); } }, 50);
   };
   EN.chercher = function(){
@@ -232,9 +260,9 @@
   };
   function trajetHTML(tr){
     if(!tr || !tr.length) return '<p class="mute" style="font-size:12px">Pas encore de déplacement.</p>';
-    return '<div style="overflow-x:auto"><table class="en-tr"><tr><th>Service</th><th>Envoyé</th><th>Marche</th><th>Arrivée</th><th>Attente</th><th>Pris en charge</th><th>Par</th></tr>' + tr.map(function(e){
+    return '<div style="overflow-x:auto"><table class="en-tr"><tr><th>Service</th><th>Envoyé</th><th>Trajet</th><th>Arrivée (scan)</th><th>Attente</th><th>Pris en charge</th><th>Par</th></tr>' + tr.map(function(e){
       return '<tr><td>' + esc(e.nom) + '</td><td>' + (e.t0 ? I.heure(e.t0) : '') + '</td><td>' + (e.mar != null ? '<span class="en-mar">' + I.duree(e.mar) + '</span>' : (e.enRoute ? '<span class="en-mar">en route</span>' : '—')) + '</td><td>' + (e.ar ? I.heure(e.ar) + (e.arAuto ? ' *' : '') : '—') + '</td><td>' + (e.att != null ? I.duree(e.att) : '—') + '</td><td>' + (e.pc ? I.heure(e.pc) : '—') + '</td><td>' + esc(e.par || '') + '</td></tr>';
-    }).join('') + '</table></div><div class="mute" style="font-size:11px">* arrivée non badgée : comptée à la prise en charge.</div>';
+    }).join('') + '</table></div><div class="mute" style="font-size:11px">* arrivée sans scan du bracelet : comptée à la prise en charge.</div>';
   }
   EN.trajetHTML = trajetHTML;
   EN.dossier = function(id){
@@ -243,22 +271,26 @@
     if(!voit) return toast('Le dossier complet est réservé au bureau d\'enrôlement, à la caisse et au médecin du patient.');   // SÉCURITÉ
     var vs = (d.venues || []).slice().reverse();
     modal('Dossier patient',
-      '<div class="en-badge"><div class="enqr" style="width:110px">' + qrSvg(id, 3) + '</div><div><div class="en-id" style="font-size:18px">' + esc(idLisible(id)) + '</div><b>' + esc(nomComplet(d)) + '</b><div class="mute" style="font-size:13px">' + (d.sexe === '01' ? 'Masculin' : 'Féminin') + ' · né(e) le ' + esc(dateFr(d.naiss)) + (d.lieu ? ' à ' + esc(d.lieu) : '') + ' (' + age(d.naiss) + ' ans)' + (d.prof ? ' · ' + esc(d.prof) : '') + '<br>' + (d.cnamgs ? 'CNAMGS ' + esc(d.cnamgs) + ' · ' : '') + esc(d.tel || '') + (d.mail ? ' · ' + esc(d.mail) : '') + '</div></div></div>' +
+      '<div class="en-badge"><div style="width:220px;background:#fff;padding:4px;border-radius:8px">' + codeBarres(id, 50) + '</div><div><div class="en-id" style="font-size:18px">' + esc(idLisible(id)) + '</div><b>' + esc(nomComplet(d)) + '</b><div class="mute" style="font-size:13px">' + (d.sexe === '01' ? 'Masculin' : 'Féminin') + ' · né(e) le ' + esc(dateFr(d.naiss)) + (d.lieu ? ' à ' + esc(d.lieu) : '') + ' (' + age(d.naiss) + ' ans)' + (d.prof ? ' · ' + esc(d.prof) : '') + '<br>' + (d.cnamgs ? 'CNAMGS ' + esc(d.cnamgs) + ' · ' : '') + esc(d.tel || '') + (d.mail ? ' · ' + esc(d.mail) : '') + '</div></div></div>' +
       vs.map(function(v){ var tot = v.lignes.reduce(function(a, l){ return a + l.mt; }, 0), du = v.lignes.filter(function(l){ return l.etat === 'du'; }).reduce(function(a, l){ return a + l.mt; }, 0);
         return '<div class="card" style="margin-top:10px;padding:10px"><b>Venue du ' + esc(new Date(v.debut).toLocaleDateString('fr-FR')) + '</b> · n° ' + esc(v.num) + ' · ' + esc(v.medNom) + ' (' + esc(v.spec) + ')' + (v.fin ? ' · sorti à ' + I.heure(v.fin) : ' · <b>en cours</b>') +
           '<div class="mute" style="font-size:12px">Facture : ' + F(tot) + (du ? ' · <b style="color:#b42318">reste ' + F(du) + '</b>' : ' · payée') + '</div>' + trajetHTML(v.trajet) + (window.DM && !DM.droits(id, v.id).aucun && DM.droits(id, v.id).tout ? '<button class="btn sm pri" style="margin-top:6px" onclick="DM.consult(\'' + id + '\',\'' + v.id + '\')">Dossier médical</button>' : '') + '</div>'; }).join('') +   // MODIFIE 0.9.8 étape 2 : accès au dossier médical (médecin du patient)
       (!p && estEnrolement() ? '<div class="card" style="margin-top:10px;padding:10px"><b>Nouvelle venue dans le parcours</b><div class="row" style="gap:8px;margin-top:6px"><select id="en_rv" style="flex:1">' + optMedecins('') + '</select><button class="btn pri" onclick="EN.nouvelleVenue(\'' + id + '\')">Enregistrer la venue</button></div></div>' : ''),
-      '<button class="btn" onclick="EN.imprimerBadge(\'' + id + '\')">Imprimer le badge</button><button class="btn pri" onclick="closeM()">Fermer</button>');
+      '<button class="btn" onclick="EN.imprimerBadge(\'' + id + '\')">Imprimer le bracelet</button><button class="btn pri" onclick="closeM()">Fermer</button>');   // MODIFIE 0.9.8 : bracelet
   };
 
   /* =========================================================
-     4. TRAJET : badge à la sortie (marche), à l'entrée (arrivée), prise en charge
+     4. TRAJET ET BRACELET (MODIFIE 0.9.8, demande d'Eric du 14/12/2026)
+     Le trajet commence quand le service précédent envoie le bonhomme. Dans le service suivant :
+     1er scan du bracelet = ARRIVÉE (fin du trajet, début de l'attente) ;
+     2e scan = PRISE EN CHARGE (fin de l'attente). Même principe à chaque déplacement.
+     (SUPPRIME 0.9.8 : scan « à la sortie » du service précédent ; le trajet compte depuis l'envoi.)
      ========================================================= */
   function resumeTrajet(p){
     var t = maint();
     return (p.etapes || []).map(function(e, i){
       var r = {s:e.s, nom:I.nomSalle(e.s), t0:e.t0, ar:e.ar || 0, arAuto:!!e.arAuto, pc:e.pc || 0, par:e.par || ''};
-      if(i > 0){ var dep = e.so || e.t0; if(e.ar) r.mar = e.ar - dep; else if(!e.pc && !e.t1 && !p.fin) r.enRoute = true; }
+      if(i > 0){ if(e.ar) r.mar = e.ar - e.t0; else if(!e.pc && !e.t1 && !p.fin) r.enRoute = true; }   // MODIFIE 0.9.8 : trajet depuis l'envoi
       var debutAtt = e.ar || e.t0; if(e.pc) r.att = Math.max(0, e.pc - debutAtt); else if(e.ar && !e.t1) r.att = t - e.ar;
       return r;
     });
@@ -276,73 +308,188 @@
   var prendre0 = H.avantPrendre;
   H.avantPrendre = function(p, e){
     if(prendre0) prendre0(p, e);
-    if((p.etapes || []).length > 1 && !e.ar){ e.ar = e.pc; e.arAuto = true; }   // arrivée non badgée : comptée à la prise en charge
+    if((p.etapes || []).length > 1 && !e.ar){ e.ar = e.pc; e.arAuto = true; }   // arrivée non scannée (bouton « Prendre en charge ») : comptée à la prise en charge
     setTimeout(function(){ if(p.dossier){ traceTrajet(p); save(); } }, 0);
   };
-  /* Lecture d'un badge (caméra ou lecteur USB) */
-  EN.badgeLu = function(code){
-    var id = normId(code); if(!id) return;
+  /* Un scan de bracelet : arrivée (1er scan) ou prise en charge (2e scan) dans le service de l'agent.
+     Rend {type, msg, p, id} : arrivee | pec | deja | ailleurs | termine | inconnu | vide */
+  EN.traiterScan = function(code){
+    var id = normId(code); if(!id) return {type:'vide', msg:'Code vide.'};
     var p = ppDuDossier(id), d = D()[id], t = maint();
-    if(!p){
-      if(d && estEnrolement()) return EN.dossier(id);
-      return toast(d ? 'Ce patient n\'a pas de parcours en cours.' : 'Badge inconnu : ' + idLisible(id));
+    if(!p) return d ? {type:'termine', id:id, msg:'Ce patient n\'a pas de parcours en cours.'} : {type:'inconnu', id:id, msg:'Bracelet inconnu : ' + idLisible(id)};
+    var e = I.etapeCourante(p), salle = I.nomSalle(p.sal);
+    if(I.mesSalles().indexOf(p.sal) < 0 || !I.peutAgir(p)) return {type:'ailleurs', id:id, p:p, msg:'Ce patient est attendu en ' + salle + ', pas ici.'};
+    if((p.etapes || []).length > 1 && !e.ar && !e.pc){
+      e.ar = t; e.arPar = USER.nom; I.ecrire(p); traceTrajet(p); save(); I.redessiner();
+      journalPP('Arrivée scannée : ' + idLisible(id) + ' en ' + salle);
+      return {type:'arrivee', id:id, p:p, duree:t - e.t0, msg:'Arrivée en ' + salle + ' : trajet ' + I.duree(t - e.t0) + '. L\'attente commence.'};
     }
-    var mes = I.mesSalles(), e = I.etapeCourante(p), prev = (p.etapes || [])[(p.etapes || []).length - 2];
-    if(mes.indexOf(p.sal) > -1){
-      if(prev && !e.ar && !e.pc){
-        e.ar = t; e.arPar = USER.nom; I.ecrire(p); traceTrajet(p); save(); closeM(); I.redessiner();
-        toast('Arrivée enregistrée en ' + I.nomSalle(p.sal) + ' : marche ' + I.duree(t - (e.so || e.t0)) + '. L\'attente commence.');
-        return;
-      }
-      closeM(); return PP.ouvrir(p.id);   // patient de ma salle : l'envoyer ou le prendre en charge
+    if(!e.pc){
+      var att = t - (e.ar || e.t0);
+      PP.prendre(p.id);
+      journalPP('Prise en charge scannée : ' + idLisible(id) + ' en ' + salle);
+      return {type:'pec', id:id, p:p, duree:att, msg:'Prise en charge en ' + salle + ' : attente ' + I.duree(att) + '.'};
     }
-    if(prev && mes.indexOf(prev.s) > -1 && !e.so && !e.ar && !e.pc){
-      e.so = t; I.ecrire(p); traceTrajet(p); save(); closeM(); I.redessiner();
-      toast('Sortie enregistrée : le patient part vers ' + I.nomSalle(p.sal) + '. Le compteur de marche démarre.');
-      return;
-    }
-    closeM(); toast('Ce patient est attendu en ' + I.nomSalle(p.sal) + '.');
-    if(voitIdentite(p) || I.gestion()) PP.ouvrir(p.id);
+    return {type:'deja', id:id, p:p, msg:'Déjà pris en charge en ' + salle + ' depuis ' + I.heure(e.pc) + '.'};
   };
-  var FLUX = null, BOUCLE = null;
-  function arreter(){ clearTimeout(BOUCLE); BOUCLE = null; if(FLUX){ FLUX.getTracks().forEach(function(x){ x.stop(); }); FLUX = null; } }
-  function chargerJsQR(){ return window.jsQR ? Promise.resolve() : new Promise(function(ok, ko){ var s = document.createElement('script'); s.src = 'vendor/jsQR.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
+  function journalPP(t){ try{ I.journalPP(t); }catch(e){} }
+  /* Lecture d'un bracelet hors borne (bouton « Scanner un bracelet ») */
+  EN.badgeLu = function(code){
+    var r = EN.traiterScan(code);
+    if(r.type === 'vide') return;
+    if(r.type === 'termine' && estEnrolement()){ closeM(); return EN.dossier(r.id); }
+    if(r.type === 'deja'){ closeM(); return PP.ouvrir(r.p.id); }
+    closeM(); toast(r.msg);
+    if(r.type === 'ailleurs' && r.p && (voitIdentite(r.p) || I.gestion())) PP.ouvrir(r.p.id);
+  };
+  /* Caméra : BarcodeDetector (Chrome, Android) sinon ZXing (iPhone, iPad, autres) ; code-barres Code 128 (et anciens QR) */
+  var LECT = null;
+  function arreterLecteur(seulModal){
+    if(!LECT || (seulModal && !LECT.modal)) return;
+    LECT.stop = true; clearTimeout(LECT.t); if(LECT.flux) LECT.flux.getTracks().forEach(function(x){ x.stop(); }); LECT = null;
+  }
+  async function lecteur(video, surCode, surEtat, modalLie){
+    arreterLecteur();
+    var L = LECT = {stop:false, modal:!!modalLie, dernier:'', tDernier:0};
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ surEtat('Caméra indisponible : utilisez une douchette ou saisissez l\'identifiant.'); LECT = null; return; }
+    try{ L.flux = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment', width:{ideal:1280}, height:{ideal:720}}, audio:false}); }
+    catch(e){ surEtat('Caméra refusée ou absente : utilisez une douchette ou saisissez l\'identifiant.'); if(LECT === L) LECT = null; return; }
+    if(L.stop || LECT !== L){ L.flux.getTracks().forEach(function(x){ x.stop(); }); return; }
+    video.srcObject = L.flux; video.play().catch(function(){});
+    var det = null, zx = null;
+    if('BarcodeDetector' in window){ try{ var f = await BarcodeDetector.getSupportedFormats(); if(f.indexOf('code_128') > -1) det = new BarcodeDetector({formats:f.indexOf('qr_code') > -1 ? ['code_128', 'qr_code'] : ['code_128']}); }catch(e){} }
+    if(!det){
+      try{ await chargerScript('vendor/zxing.min.js', function(){ return !!window.ZXing; }); var hi = new Map(); hi.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.QR_CODE]); hi.set(ZXing.DecodeHintType.TRY_HARDER, true); zx = new ZXing.MultiFormatReader(); zx.setHints(hi); }
+      catch(e){ surEtat('Lecture par caméra indisponible : utilisez une douchette ou saisissez l\'identifiant.'); return; }
+    }
+    surEtat('Présentez le code-barres du bracelet à la caméra.');
+    var cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently:true});
+    var lu = function(txt){ var n = normId(txt), t = maint(); if(!n || (n === L.dernier && t - L.tDernier < 3000)) return; L.dernier = n; L.tDernier = t; surCode(n); };
+    var tour = async function(){
+      if(L.stop || LECT !== L) return;
+      try{
+        if(video.videoWidth){
+          if(det){ var r = await det.detect(video); if(r && r.length && r[0].rawValue) lu(r[0].rawValue); }
+          else { cv.width = video.videoWidth; cv.height = video.videoHeight; cx.drawImage(video, 0, 0); try{ var res = zx.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv)))); if(res) lu(res.getText()); }catch(e){} }
+        }
+      }catch(e){}
+      if(!L.stop && LECT === L) L.t = setTimeout(tour, 200);
+    };
+    tour();
+  }
+  EN.lecteur = lecteur; EN.arreterLecteur = arreterLecteur;
   EN.scanner = function(){
-    arreter();
-    modal('Scanner un badge', '<div class="en-scan"><video id="en_v" playsinline muted></video><div class="mute" id="en_vl" style="font-size:13px;margin:6px 0">Démarrage de la caméra…</div>' +
-      '<label style="font-size:13px;font-weight:600">Ou lecteur QR / saisie de l\'identifiant<input id="en_code" autocomplete="off" placeholder="Identifiant du patient" style="width:100%;margin-top:4px" onkeydown="if(event.key===\'Enter\'){EN.badgeLu(this.value);}"></label></div>',
+    modal('Scanner un bracelet', '<div class="en-scan"><video id="en_v" playsinline muted></video><div class="mute" id="en_vl" style="font-size:13px;margin:6px 0">Démarrage de la caméra…</div>' +
+      '<label style="font-size:13px;font-weight:600">Ou douchette / saisie de l\'identifiant<input id="en_code" autocomplete="off" placeholder="Identifiant du patient" style="width:100%;margin-top:4px" onkeydown="if(event.key===\'Enter\'){EN.badgeLu(this.value);}"></label>' +
+      '<div class="mute" style="font-size:12px;margin-top:6px">1er scan : arrivée du patient · 2e scan : prise en charge.</div></div>',
       '<button class="btn" onclick="EN.badgeLu(document.getElementById(\'en_code\').value)">Valider</button><button class="btn" onclick="closeM()">Fermer</button>');
     setTimeout(function(){ var i = document.getElementById('en_code'); if(i) i.focus(); }, 60);
     var v = document.getElementById('en_v'), lbl = document.getElementById('en_vl');
-    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ if(lbl) lbl.textContent = 'Caméra indisponible : utilisez un lecteur QR ou saisissez l\'identifiant.'; return; }
-    navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false}).then(function(f){
-      if(!document.getElementById('en_v')){ f.getTracks().forEach(function(x){ x.stop(); }); return; }
-      FLUX = f; v.srcObject = f; v.play().catch(function(){});
-      return chargerJsQR().then(function(){
-        if(lbl) lbl.textContent = 'Présentez le QR code du badge à la caméra.';
-        var cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently:true});
-        var tour = function(){
-          if(!FLUX || !document.getElementById('en_v')) return arreter();
-          try{ if(v.videoWidth){ cv.width = v.videoWidth; cv.height = v.videoHeight; cx.drawImage(v, 0, 0); var im = cx.getImageData(0, 0, cv.width, cv.height), c = jsQR(im.data, im.width, im.height, {inversionAttempts:'attemptBoth'}); if(c && c.data){ arreter(); return EN.badgeLu(c.data); } } }catch(e){}
-          BOUCLE = setTimeout(tour, 250);
-        };
-        tour();
-      });
-    }).catch(function(){ if(lbl) lbl.textContent = 'Caméra refusée ou absente : utilisez un lecteur QR ou saisissez l\'identifiant.'; });
+    lecteur(v, function(code){ arreterLecteur(); EN.badgeLu(code); }, function(t){ if(lbl) lbl.textContent = t; }, true);
   };
   var closeM0 = window.closeM;
-  window.closeM = function(){ arreter(); return closeM0.apply(this, arguments); };
+  window.closeM = function(){ arreterLecteur(true); return closeM0.apply(this, arguments); };   // la caméra de la borne reste allumée
+
+  /* =========================================================
+     5. MODE BORNE (AJOUTE 0.9.8, demande d'Eric du 14/12/2026)
+     Écran plein laissé ouvert dans le bureau d'un service (ordinateur avec douchette USB,
+     ou tablette / téléphone avec sa caméra). Chaque scan de bracelet est traité tout seul :
+     1er scan = arrivée, 2e scan = prise en charge. Le compte connecté décide du service.
+     ========================================================= */
+  var BO = null;   // {log:[], minuteur, retour}
+  function bip(type){
+    try{
+      var A = window.AudioContext || window.webkitAudioContext; if(!A) return;
+      var c = BO && BO.audio || new A(); if(BO) BO.audio = c;
+      var f = {arrivee:[880], pec:[660, 990], deja:[520], ailleurs:[300, 250], inconnu:[220], termine:[300]}[type] || [440];
+      f.forEach(function(hz, i){ var o = c.createOscillator(), g = c.createGain(); o.frequency.value = hz; o.connect(g); g.connect(c.destination); var t0 = c.currentTime + i * 0.16; g.gain.setValueAtTime(0.18, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.14); o.start(t0); o.stop(t0 + 0.15); });
+    }catch(e){}
+  }
+  function nomVu(p){ var d = p && p.dossier && D()[p.dossier]; return d && voitNom(p) ? nomComplet(d) : ''; }
+  function listeBorne(){
+    var mes = I.mesSalles();
+    var L = patientsActifs().filter(function(p){ return mes.indexOf(p.sal) > -1 && p.dossier; }).map(function(p){ var e = I.etapeCourante(p); return {p:p, e:e}; }).filter(function(x){ return x.e && !x.e.pc; });
+    var t = maint();
+    var route = L.filter(function(x){ return (x.p.etapes || []).length > 1 && !x.e.ar; }), att = L.filter(function(x){ return x.e.ar || (x.p.etapes || []).length < 2; });
+    var lg = function(x, txt){ return '<div class="b-l"><span class="en-id">' + esc(idLisible(x.p.dossier)) + '</span>' + (nomVu(x.p) ? ' · ' + esc(nomVu(x.p)) : '') + '<br><small>' + txt + '</small></div>'; };
+    return '<h3>En route vers vous (' + route.length + ')</h3>' + (route.map(function(x){ return lg(x, 'envoyé à ' + I.heure(x.e.t0) + ' · trajet ' + I.duree(t - x.e.t0)); }).join('') || '<div class="mute">Personne.</div>') +
+      '<h3>Arrivés, en attente (' + att.length + ')</h3>' + (att.map(function(x){ return lg(x, 'arrivé à ' + I.heure(x.e.ar || x.e.t0) + ' · attente ' + I.duree(t - (x.e.ar || x.e.t0))); }).join('') || '<div class="mute">Personne.</div>');
+  }
+  function majBorne(){ if(!BO) return; var z = document.getElementById('b_liste'); if(z) z.innerHTML = listeBorne(); var j = document.getElementById('b_log'); if(j) j.innerHTML = BO.log.slice(0, 8).map(function(x){ return '<div class="b-l ' + x.type + '"><b>' + esc(x.h) + '</b> · ' + esc(x.txt) + '</div>'; }).join('') || '<div class="mute">Aucun scan pour l\'instant.</div>'; }
+  function zoneRepos(){
+    var z = document.getElementById('b_zone'); if(!z) return;
+    z.className = 'b-zone';
+    z.innerHTML = '<div class="b-ico">▌▍▌▌▍▌▍▍▌</div><div class="b-t">Scannez le bracelet du patient</div><div class="b-s">1er scan : arrivée (fin du trajet) · 2e scan : prise en charge (fin de l\'attente)</div>';
+  }
+  EN.borneScan = function(code){
+    if(!BO) return null;
+    var r = EN.traiterScan(code), z = document.getElementById('b_zone'); if(r.type === 'vide') return r;
+    var nom = r.p ? nomVu(r.p) : '';
+    var titre = {arrivee:'Arrivée enregistrée', pec:'Prise en charge', deja:'Déjà pris en charge', ailleurs:'Pas pour ce service', termine:'Parcours terminé', inconnu:'Bracelet inconnu'}[r.type] || '';
+    var sous = r.type === 'arrivee' ? 'Trajet : ' + I.duree(r.duree) + ' · l\'attente commence' : r.type === 'pec' ? 'Attente : ' + I.duree(r.duree) : r.msg;
+    if(z){ z.className = 'b-zone b-' + r.type; z.innerHTML = '<div class="b-t">' + esc(titre) + '</div><div class="b-id">' + esc(idLisible(r.id || '')) + '</div>' + (nom ? '<div class="b-nom">' + esc(nom) + '</div>' : '') + '<div class="b-s">' + esc(sous) + '</div>'; }
+    bip(r.type);
+    BO.log.unshift({h:I.heure(maint()), type:r.type, txt:idLisible(r.id || '') + (nom ? ' ' + nom : '') + ' : ' + titre.toLowerCase() + (r.type === 'arrivee' || r.type === 'pec' ? ' (' + sous.split(' · ')[0].toLowerCase() + ')' : '')});
+    if(BO.log.length > 30) BO.log.length = 30;
+    clearTimeout(BO.retour); BO.retour = setTimeout(zoneRepos, 5000);
+    majBorne();
+    return r;
+  };
+  EN.borne = function(){
+    if(!USER || !I.mesSalles().length) return toast('La borne sert aux services du parcours patient.');
+    EN.quitterBorne(true);
+    closeM();
+    BO = {log:[]};
+    var noms = I.mesSalles().map(function(s){ return I.nomSalle(s); }).filter(function(x, i, a){ return a.indexOf(x) === i; }).join(', ');
+    var b = document.createElement('div'); b.id = 'en_borne'; b.className = 'borne';
+    b.innerHTML = '<div class="b-h"><div><b>VIGIE · Borne</b> <span>' + esc(noms) + '</span><br><small>' + esc(nomHop()) + ' · ' + esc(USER.nom) + '</small></div><div class="row" style="gap:8px"><button class="btn" id="b_cam" onclick="EN.borneCamera()">Caméra</button><button class="btn" onclick="EN.quitterBorne()">Quitter la borne</button></div></div>' +
+      '<div class="b-c"><div><div id="b_zone"></div><video id="b_v" playsinline muted hidden></video><div class="mute" id="b_vl" style="font-size:13px;margin-top:6px"></div>' +
+      '<label class="b-in">Douchette ou saisie de l\'identifiant<input id="b_in" autocomplete="off" inputmode="none" placeholder="Le scan s\'écrit ici tout seul" onkeydown="if(event.key===\'Enter\'){event.preventDefault();EN.borneScan(this.value);this.value=\'\';}"></label>' +
+      '<h3>Derniers scans</h3><div id="b_log"></div></div><div class="b-side" id="b_liste"></div></div>';
+    document.body.appendChild(b);
+    zoneRepos(); majBorne();
+    var garder = function(){ if(!BO) return; var i = document.getElementById('b_in'), m = document.getElementById('modal'); if(i && !m && document.activeElement !== i) i.focus(); };
+    BO.focus = setInterval(garder, 700); garder();
+    BO.minuteur = setInterval(majBorne, 5000);
+  };
+  EN.borneCamera = function(){
+    if(!BO) return;
+    var v = document.getElementById('b_v'), l = document.getElementById('b_vl'), bt = document.getElementById('b_cam');
+    if(BO.cam){ BO.cam = false; arreterLecteur(); v.hidden = true; if(l) l.textContent = ''; if(bt) bt.textContent = 'Caméra'; return; }
+    BO.cam = true; v.hidden = false; if(bt) bt.textContent = 'Arrêter la caméra';
+    lecteur(v, function(code){ EN.borneScan(code); }, function(t){ if(l) l.textContent = t; }, false);
+  };
+  EN.quitterBorne = function(silence){
+    if(!BO) return;
+    clearInterval(BO.focus); clearInterval(BO.minuteur); clearTimeout(BO.retour);
+    if(BO.cam) arreterLecteur();
+    try{ if(BO.audio) BO.audio.close(); }catch(e){}
+    var b = document.getElementById('en_borne'); if(b) b.remove();
+    BO = null;
+    if(!silence) I.redessiner();
+  };
+  var cssB = document.createElement('style');
+  cssB.textContent = '.borne{position:fixed;inset:0;z-index:45;background:#eef3f8;display:flex;flex-direction:column;font-size:15px}.borne .b-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#12304a;color:#fff;padding:12px 20px}.borne .b-h span{color:#7fe3d8;font-weight:600}.borne .b-h small{opacity:.8}' +
+    '.borne .b-c{flex:1;overflow:auto;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:18px;padding:18px 20px}@media(max-width:760px){.borne .b-c{grid-template-columns:minmax(0,1fr)}}' +
+    '.borne .b-zone{border-radius:20px;background:#fff;border:3px dashed #9fb3c8;padding:34px 20px;text-align:center;min-height:200px;display:flex;flex-direction:column;justify-content:center;gap:8px;transition:background .2s}' +
+    '.borne .b-ico{font:700 44px/1 monospace;letter-spacing:-2px;color:#12304a}.borne .b-t{font-size:26px;font-weight:800;color:#12304a}.borne .b-s{font-size:16px;color:#35516b}.borne .b-id{font:700 24px ui-monospace,Menlo,monospace;letter-spacing:.05em}.borne .b-nom{font-size:20px;font-weight:700}' +
+    '.borne .b-arrivee{background:#e6f0ff;border:3px solid #2f6fd6}.borne .b-pec{background:#e3f7ee;border:3px solid #16a34a}.borne .b-deja{background:#f1f4f8;border:3px solid #8aa0b6}.borne .b-ailleurs,.borne .b-termine{background:#fff4e0;border:3px solid #e08a00}.borne .b-inconnu{background:#fdecec;border:3px solid #d14343}' +
+    '.borne video{width:100%;max-height:240px;background:#0c1a26;border-radius:12px;margin-top:12px}.borne .b-in{display:block;margin-top:12px;font-size:13px;font-weight:600}.borne .b-in input{width:100%;margin-top:4px;font-size:16px}' +
+    '.borne h3{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:#12304a;margin:16px 0 6px}.borne .b-side{background:#fff;border-radius:16px;padding:6px 14px 14px;border:1px solid #d5dfea}.borne .b-l{padding:6px 0;border-bottom:1px solid #e6edf3;font-size:14px}.borne .b-l small{color:#5a6f84}' +
+    '.borne .b-l.arrivee b{color:#2f6fd6}.borne .b-l.pec b{color:#16a34a}.borne .b-l.ailleurs b,.borne .b-l.inconnu b{color:#d14343}';
+  document.head.appendChild(cssB);
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && BO && !document.getElementById('modal')) EN.quitterBorne(); });
 
   /* ---------------------------------------------------------------- affichage dans le parcours */
   var barre0 = H.barreExtra;
-  H.barreExtra = function(){ return (barre0 ? barre0() : '') + (I.mesSalles().length ? ' <button class="btn sm" onclick="EN.scanner()">Scanner un badge</button>' : '') + (estEnrolement() || (USER && USER.role === 'caisse') ? ' <button class="btn sm" onclick="EN.recherche()">Rechercher un patient</button>' : ''); };   // MODIFIE 0.9.8 (refonte) : « Nouveau patient (fiche) » passé dans la case Enrôlement
+  H.barreExtra = function(){ return (barre0 ? barre0() : '') + (I.mesSalles().length ? ' <button class="btn sm pri" onclick="EN.borne()">Mode borne</button> <button class="btn sm" onclick="EN.scanner()">Scanner un bracelet</button>' : '') + (estEnrolement() || (USER && USER.role === 'caisse') ? ' <button class="btn sm" onclick="EN.recherche()">Rechercher un patient</button>' : ''); };   // MODIFIE 0.9.8 (refonte) : « Nouveau patient (fiche) » passé dans la case Enrôlement   // MODIFIE 0.9.8 : + « Mode borne », bracelet
   var jeton0 = H.jetonExtra;
   H.jetonExtra = function(p){
     var h = jeton0 ? jeton0(p) : '';
     if(!p.dossier) return h;
     var d = D()[p.dossier], e = I.etapeCourante(p);
     if(d && voitNom(p)) h += '<span class="chip idt">' + esc(nomComplet(d)) + '</span>';
-    if(!p.fin && e && (p.etapes || []).length > 1 && !e.ar && !e.pc) h += '<span class="chip mar">' + (e.so ? 'En route ' + I.duree(maint() - e.so) : 'Envoyé, pas encore badgé') + '</span>';
+    if(!p.fin && e && (p.etapes || []).length > 1 && !e.ar && !e.pc) h += '<span class="chip mar">' + 'En route ' + I.duree(maint() - e.t0) + ' · bracelet à scanner' + '</span>';
     return h;
   };
   var ouvrir0 = H.ouvrirExtra;
@@ -356,9 +503,9 @@
         (v ? '<div class="mute" style="font-size:12px;margin-top:2px">Médecin attribué : ' + esc(v.medNom) + ' (' + esc(v.spec) + ')</div>' : '') +
         '<div style="margin-top:6px"><b style="font-size:13px">Trajet de service en service</b>' + trajetHTML(resumeTrajet(p)) + '</div></div>';
       if(d && (voitIdentite(p) || estEnrolement())) a += '<button class="btn" onclick="EN.dossier(\'' + p.dossier + '\')">Dossier complet</button>';
-      if(estEnrolement()) a += '<button class="btn" onclick="EN.badge(\'' + p.dossier + '\',\'' + p.id + '\')">Badge</button>';
+      if(estEnrolement()) a += '<button class="btn" onclick="EN.badge(\'' + p.dossier + '\',\'' + p.id + '\')">Bracelet</button>';   // MODIFIE 0.9.8 : bracelet
     } else if(!p.fin && estEnrolement()){
-      c += '<div class="pp-warn" style="margin-top:10px">Patient sans fiche : complétez sa fiche pour lui donner un identifiant, un badge et une facture.</div>';
+      c += '<div class="pp-warn" style="margin-top:10px">Patient sans fiche : complétez sa fiche pour lui donner un identifiant, un bracelet et une facture.</div>';
       a += '<button class="btn pri" onclick="EN.fiche(\'' + p.id + '\')">Compléter sa fiche</button>';
     }
     return {corps:(r.corps || '') + c, acts:(r.acts || '') + a, avant:r.avant || ''};
