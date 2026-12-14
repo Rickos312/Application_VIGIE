@@ -316,6 +316,7 @@ node t_comptes.js   ../app       # comptes en arborescence : 3 grands comptes, s
 node t_patient.js   ../app       # enrôlement, identifiant, bracelet (code-barres relu), double scan, mode borne, trajet, caisse (reçu, annulation, clôture, nuits), DAF (0.9.8)
 node t_dossier.js   ../app       # dossier médical : paramètres, consultation, dictaphone, ordonnance, N° d'Ordre, résultats, pharmacie, droits (0.9.8 étape 2)
 node t_tarifs.js    ../app       # examens : tarif sans / avec CNAMGS choisi par la caisse, reçu, clôture, page du DAF (0.9.8)
+node t_global.js    ../app 8199 compte_rendu.json   # AJOUTE 14/12/2026 : test global des 3 grands comptes (24 comptes, 18 ordinateurs, 3 patients, messagerie) ; compte rendu : outils/compte_rendu_global.py
 ```
 
 Firestore est imité dans les tests : aucune donnée réelle n'est utilisée.

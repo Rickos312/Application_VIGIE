@@ -18,6 +18,7 @@ Branche `vigie-0.9.8-comptes`, partie de `deploiement-vps-docker` (0.9.7, commit
 | (Claude Code) | Deux tarifs par examen (sans / avec CNAMGS) choisis par la caisse ; tarif écrit dans la facture du dossier, le reçu, la clôture et la page du DAF, avec la part CNAMGS à réclamer (`src/caisse.js`, `tests/t_tarifs.js`) |
 
 | (Claude Code) | Page Comptes : chaque compte est créé en saisissant la personne (fiche du personnel créée avec le compte ; même prénom et même nom : rattaché à la fiche existante) ; choix « Déjà dans le Personnel » supprimé ; cartes des grands comptes : photo sans texte, texte sous la photo (`src/comptes.js`, `tests/t_comptes.js`) |
+| (Claude Code) | <!-- AJOUTE 14/12/2026 --> Test global des 3 grands comptes : `tests/t_global.js` (24 comptes imaginaires, 18 ordinateurs, 3 patients, messagerie entre services), 86/86 ; compte rendu commenté `docs/TEST_GLOBAL_COMPTE_RENDU.md` (outil `outils/compte_rendu_global.py`). Observations : prix des nuits sans valeur par défaut (0 F si non saisi) ; quelques secondes de délai avant que la dernière ligne de facture arrive à la caisse |
 
 Tests : les 18 fichiers `tests/t_*.js` passent (`t_comptes` 48, `t_tarifs` 23, `t_patient` 49, `t_dossier` 47 vérifications ; `t_parcours` sans erreur).
 
