@@ -1,0 +1,41 @@
+# VIGIE 0.9.8 – état du projet au 14/12/2026
+
+Branche `vigie-0.9.8-comptes`, partie de `deploiement-vps-docker` (0.9.7, commit d411a39, étiquette `sauvegarde-0.9.7-avant-0.9.8`). Les commits de cette branche ne sont **pas encore sur GitHub**.
+
+## Fait dans la 0.9.8
+
+| Commit | Contenu |
+|---|---|
+| 5a064ad | Comptes en arborescence : Administration, Parcours du patient, Contrôle hygiène qualité (`src/comptes.js`, `src/patches_098.py`) |
+| 0b96dfe | Environnement de test local (`test-local/`) |
+| 81de76f | Étape 1 : fiche patient, identifiant (sexe + MMAA + code hôpital + JJMMAA + n° du jour), caisse (reçu, annulation validée par le DAF, clôture, règle des nuits), information des services (`src/enrolement.js`, `src/caisse.js`) |
+| 9c1b0b1 | Étape 2 : dossier médical (paramètres infirmiers, consultation structurée, dictaphone joint au dossier, ordonnance avec en-tête et N° d'Ordre, résultats labo/imagerie 2 Mo sans DICOM) (`src/dossier.js`) |
+| 2a2c600 | Nom du patient visible des services qui le prennent en charge (pas de la direction) ; texte de l'encadré du parcours ; défilement automatique pendant le glisser |
+| eeead64 | Refonte : un seul poste et une seule case « Enrôlement » (accueil + bureau d'admission) ; formulaire dans la case ; envoi automatique à la caisse |
+| 671f9f7 | Bracelet à code-barres Code 128 (`app/vendor/JsBarcode.code128.min.js`, `app/vendor/zxing.min.js`) ; double scan à chaque déplacement (1er = arrivée, 2e = prise en charge ; trajet compté depuis l'envoi) ; mode borne |
+| b2cb3eb | Démonstration en ligne Netlify (`demo-netlify/`, `outils/demo_netlify.py`, `tests/demo_graine.js`) |
+
+Tests : les 17 fichiers `tests/t_*.js` passent (`t_patient` 49, `t_dossier` 47 vérifications ; `t_parcours` sans erreur).
+
+## Décisions d'Eric (à respecter)
+
+- Enrôlement = accueil + bureau d'admission, une seule case ; il crée le dossier (bonhomme + bracelet + parcours) et envoie le patient à la caisse dès l'enregistrement.
+- Bracelet : code-barres seul (pas de QR), lisible par douchette et caméra de téléphone ou tablette.
+- Chaque déplacement : trajet depuis l'envoi ; 1er scan sur la borne = arrivée ; 2e scan = prise en charge. Pas de scan à la sortie.
+- Nom du patient visible de tous les services qui le prennent en charge ; date de naissance et n° CNAMGS : enrôlement, caisse et médecin seulement ; contenu médical selon les 5 étapes de l'encadré du parcours.
+- Dictaphone : enregistrement audio joint au dossier, aucun service de transcription extérieur.
+- Pièces jointes de résultats : 2 Mo au plus, pas de DICOM.
+- Ne jamais changer la maquette (disposition, couleurs) sans demande.
+
+## Démonstration en ligne
+
+- Site Netlify `vigie-demo-ergi` (équipe ergi-systems-numeric-pme) : https://vigie-demo-ergi.netlify.app/__demo
+- Établissement « Clinique VIGIE Démo », mot de passe commun `VigieDemo2026`, comptes dans `demo-netlify/netlify/functions/comptes-demo.json`.
+- Remise en ligne après une modification de `src/` : `python3 outils/demo_netlify.py`, puis `node tests/demo_graine.js app` si la base de départ doit changer, puis déploiement du dossier `demo-netlify/`.
+
+## Reste à faire
+
+1. Pousser la branche `vigie-0.9.8-comptes` sur GitHub et la fusionner selon DEPLOIEMENT.md.
+2. Avant de vrais patients : ranger les dossiers patients et les fichiers médicaux dans des documents séparés, lisibles seulement par les rôles soignants (règles Firestore par rôle) ; déclaration CNPDCP (voir SECURITY.md, « Reste à faire »).
+3. Déploiement VPS : `deploiement/web/entetes-securite.conf` autorise désormais le micro (`microphone=(self)`) ; vérifier l'en-tête après déploiement (DEPLOIEMENT.md, étape 5 du passage à la 0.9.8).
+4. Vérifier sur appareils réels : lecture du bracelet par douchette USB, par caméra d'iPhone (ZXing) et d'Android (BarcodeDetector) ; impression sur imprimante à bracelets.
