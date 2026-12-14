@@ -211,6 +211,15 @@
     if(ppDuDossier(id)) return toast('Ce patient a déjà un parcours en cours.');
     try{ var p = await nouvelleVenue(d, m.value), parti = versCaisse(p); closeM(); EN.badge(id, p.id, parti); }catch(e){ toast('Venue impossible : ' + e.message); }   // MODIFIE 0.9.8 (refonte) : envoi automatique à la caisse
   };
+  /* AJOUTE (cahier des charges §3.1, rendez-vous) : nouvelle venue d'un patient connu avec le médecin du rendez-vous ;
+     renvoie le patient du parcours (ou null). Mêmes règles que EN.nouvelleVenue : enrôlement seulement, pas de 2e parcours. */
+  EN.venueAvec = async function(id, medLogin){   // AJOUTE
+    if(!estEnrolement()) { toast('Seul le bureau d\'enrôlement enregistre l\'arrivée du patient.'); return null; }   // SÉCURITÉ (AJOUTE)
+    var d = D()[id]; if(!d) { toast('Dossier introuvable.'); return null; }   // AJOUTE
+    if(ppDuDossier(id)) { toast('Ce patient a déjà un parcours en cours.'); return null; }   // AJOUTE
+    try{ var p = await nouvelleVenue(d, medLogin), parti = versCaisse(p); closeM(); EN.badge(id, p.id, parti); return p; }catch(e){ toast('Venue impossible : ' + e.message); return null; }   // AJOUTE : même suite qu'une venue normale (caisse, bracelet)
+  };
+  EN.estEnrolement = function(){ return estEnrolement(); };   // AJOUTE (cahier des charges §3.1) : utilisé par les rendez-vous
 
   /* AJOUTE 0.9.8 (refonte, choix a) : dès l'enregistrement de la fiche, le patient part à la caisse */
   function versCaisse(p){
