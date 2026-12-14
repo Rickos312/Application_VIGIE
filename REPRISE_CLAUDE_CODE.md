@@ -17,7 +17,9 @@ Branche `vigie-0.9.8-comptes`, partie de `deploiement-vps-docker` (0.9.7, commit
 
 | (Claude Code) | Deux tarifs par examen (sans / avec CNAMGS) choisis par la caisse ; tarif écrit dans la facture du dossier, le reçu, la clôture et la page du DAF, avec la part CNAMGS à réclamer (`src/caisse.js`, `tests/t_tarifs.js`) |
 
-Tests : les 18 fichiers `tests/t_*.js` passent (`t_tarifs` 23, `t_patient` 49, `t_dossier` 47 vérifications ; `t_parcours` sans erreur).
+| (Claude Code) | Page Comptes : création du compte d'une nouvelle personne (fiche du personnel créée avec le compte, homonyme refusé) ; cartes des grands comptes : photo sans texte, texte sous la photo (`src/comptes.js`, `tests/t_comptes.js`) |
+
+Tests : les 18 fichiers `tests/t_*.js` passent (`t_comptes` 48, `t_tarifs` 23, `t_patient` 49, `t_dossier` 47 vérifications ; `t_parcours` sans erreur).
 
 ## Décisions d'Eric (à respecter)
 
@@ -29,6 +31,8 @@ Tests : les 18 fichiers `tests/t_*.js` passent (`t_tarifs` 23, `t_patient` 49, `
 - Pièces jointes de résultats : 2 Mo au plus, pas de DICOM.
 - Ne jamais changer la maquette (disposition, couleurs) sans demande.
 - Examens : deux tarifs (sans / avec CNAMGS), choisis par la caisse à chaque examen ; « sans CNAMGS » par défaut.
+- Comptes : l'administrateur peut créer le compte d'une nouvelle personne (la fiche du personnel est créée avec le compte) ; il n'est plus obligé de passer d'abord par le Personnel.
+- Version : rester en 0.9.8 tant qu'Eric n'a pas fini ses vérifications sur la démo.
 
 ## Démonstration en ligne
 

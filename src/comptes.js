@@ -20,6 +20,13 @@
         de paiement : on entre directement dans l'hôpital.
      4. Les comptes existants des anciens postes (chef de service, secrétariat
         médical, accueil, admission) se connectent toujours ; on n'en crée plus.
+     5. AJOUTE (14/12/2026, demande d'Eric) : l'administrateur peut créer le compte
+        d'une NOUVELLE personne (civilité, prénom, nom) : sa fiche du personnel est
+        créée en même temps (service et fonction du sous-compte). Une personne déjà
+        dans le Personnel se choisit toujours dans la liste ; un homonyme exact est
+        refusé (il faut alors la choisir dans la liste, pas la recréer).
+     6. MODIFIE (14/12/2026) : cartes des 3 grands comptes : la photo n'a plus de
+        texte par-dessus ; titre, description et sous-comptes sont sous la photo.
      Méthode : module ajouté, chargé en dernier (comme les versions précédentes).
      ========================================================= */
   var VERSION = '0.9.8';   // AJOUTE 0.9.8
@@ -157,10 +164,12 @@
   css.textContent =
     '.cpt-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:6px 0 14px}' +
     '@media(max-width:820px){.cpt-g{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:82%;overflow-x:auto;scroll-snap-type:x mandatory}.cpt-g>*{scroll-snap-align:start}}' +
-    '.cpt-c{position:relative;min-height:150px;border-radius:14px;overflow:hidden;cursor:pointer;color:#fff;text-align:left;border:2px solid transparent;padding:0;background:#12304a;font:inherit}' +
-    '.cpt-c .ph{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform .6s}.cpt-c:hover .ph{transform:scale(1.05)}' +
-    '.cpt-c .tx{position:relative;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-height:150px;padding:14px;background:linear-gradient(to top,rgba(7,26,61,.88),rgba(7,26,61,.15))}' +
-    '.cpt-c b{font-size:18px}.cpt-c small{opacity:.9;font-size:12px;line-height:1.35}.cpt-c .nb{position:absolute;top:10px;right:10px;background:rgba(255,255,255,.92);color:#12304a;border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700}' +
+    // MODIFIE (14/12/2026) : photo seule en haut (aucun texte dessus), texte dans un bandeau sous la photo
+    '.cpt-c{position:relative;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;cursor:pointer;color:#fff;text-align:left;border:2px solid transparent;padding:0;background:#12304a;font:inherit}' +
+    '.cpt-c .phb{display:block;position:relative;height:120px;overflow:hidden;flex:0 0 auto}.cpt-c .ph{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform .6s}.cpt-c:hover .ph{transform:scale(1.05)}' +
+    '.cpt-c .tx{display:flex;flex-direction:column;gap:2px;flex:1 1 auto;padding:10px 14px 12px;background:#12304a}' +
+    '.cpt-c .hd{display:flex;align-items:center;justify-content:space-between;gap:8px}.cpt-c b{font-size:17px}.cpt-c small{opacity:.9;font-size:12px;line-height:1.35}.cpt-c .nb{flex:0 0 auto;background:rgba(255,255,255,.92);color:#12304a;border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700}' +
+    '.cpt-mode{display:flex;gap:6px;margin-bottom:8px}.cpt-mode label{flex:1;display:flex;gap:6px;align-items:center;border:1px solid #c9d6e3;border-radius:10px;padding:8px;font-size:13px;cursor:pointer;margin:0}.cpt-mode label.on{border-color:#12304a;background:#eef3f8;font-weight:600}' +   // AJOUTE : nouvelle personne / personne du Personnel
     '.cpt-c.on{border-color:#1fc7b6;box-shadow:0 0 0 3px rgba(31,199,182,.35)}' +
     '.cpt-s{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.cpt-s button{border:1px solid #c9d6e3;background:#fff;color:#12304a;border-radius:20px;padding:6px 12px;font:600 13px system-ui,sans-serif;cursor:pointer;min-height:36px}' +
     '.cpt-s button.on{background:#12304a;color:#fff;border-color:#12304a}.cpt-s button i{font-style:normal;opacity:.7;margin-left:4px}' +
@@ -176,8 +185,8 @@
   var P = {g:'adm', k:'dg'};   // grand compte et sous-compte ouverts
   function cartes(nb, sel, act){
     return '<div class="cpt-g">' + ARBO.map(function(g){
-      return '<button type="button" class="cpt-c' + (sel === g.g ? ' on' : '') + '" onclick="' + act + '(\'' + g.g + '\')"><span class="ph" style="background-image:url(\'' + IMG(g.img) + '\')"></span>' +
-        '<span class="tx"><span class="nb">' + nb(g) + '</span><b>' + esc(g.nom) + '</b><small>' + esc(g.txt) + '</small><small style="margin-top:4px;opacity:.8">' + g.sous.map(function(x){ return esc(x.lib); }).join(' · ') + '</small></span></button>';
+      return '<button type="button" class="cpt-c' + (sel === g.g ? ' on' : '') + '" onclick="' + act + '(\'' + g.g + '\')"><span class="phb"><span class="ph" style="background-image:url(\'' + IMG(g.img) + '\')"></span></span>' +   // MODIFIE : photo sans texte
+        '<span class="tx"><span class="hd"><b>' + esc(g.nom) + '</b><span class="nb">' + nb(g) + '</span></span><small>' + esc(g.txt) + '</small><small style="margin-top:4px;opacity:.8">' + g.sous.map(function(x){ return esc(x.lib); }).join(' · ') + '</small></span></button>';   // MODIFIE : texte sous la photo
     }).join('') + '</div>';
   }
   function comptesDuSous(x){ return (S.comptes || []).filter(function(c){ return c.role !== 'admin' && sousDuCompte(c) === x; }); }
@@ -188,6 +197,29 @@
       return '<option value="' + esc(p.id) + '">' + esc(p.nom + ' ' + p.prenom) + ' – ' + esc(p.fonction || '') + ' · ' + esc(svcNom(p.serviceId)) + (avec[p.id] ? ' (a déjà un compte)' : '') + '</option>';
     }).join('');
   }
+  /* AJOUTE (14/12/2026) : choix « Nouvelle personne » (créée avec le compte) ou « Personne du Personnel » */
+  var MODE = 'nouv';
+  function formPersonne(x){
+    var civ = x.medecin ? ['Dr', 'Pr'] : ['M.', 'Mme', 'Mlle', 'Dr'], nv = MODE !== 'pers';
+    return '<div class="cpt-mode" role="radiogroup" aria-label="Personne"><label class="' + (nv ? 'on' : '') + '"><input type="radio" name="cpt_mode" value="nouv"' + (nv ? ' checked' : '') + ' onchange="CPT.mode(\'nouv\')"> Nouvelle personne</label>' +
+      '<label class="' + (nv ? '' : 'on') + '"><input type="radio" name="cpt_mode" value="pers"' + (nv ? '' : ' checked') + ' onchange="CPT.mode(\'pers\')"> Déjà dans le Personnel</label></div>' +
+      '<div class="form" id="cpt_nouv" style="grid-template-columns:90px minmax(0,1fr) minmax(0,1fr);' + (nv ? '' : 'display:none') + '"><label>Civilité<select id="cpt_civ">' + civ.map(function(c){ return '<option>' + c + '</option>'; }).join('') + '</select></label>' +
+      '<label>Prénom<input id="cpt_prenom" maxlength="40" autocomplete="off"></label><label>Nom<input id="cpt_nom" maxlength="40" autocomplete="off"></label></div>' +
+      '<div class="form" id="cpt_exist" style="grid-template-columns:minmax(0,1fr);' + (nv ? 'display:none' : '') + '"><label class="full">Personne (fichier du personnel)<select id="cpt_pers">' + optionsPersonnes() + '</select></label></div>';
+  }
+  CPT.mode = function(m){   // AJOUTE
+    MODE = m === 'pers' ? 'pers' : 'nouv';
+    var a = document.getElementById('cpt_nouv'), b = document.getElementById('cpt_exist'), sel = document.getElementById('cpt_pers');
+    if(a) a.style.display = MODE === 'nouv' ? '' : 'none'; if(b) b.style.display = MODE === 'pers' ? '' : 'none';
+    if(MODE === 'nouv' && sel) sel.value = '';
+    document.querySelectorAll('.cpt-mode label').forEach(function(l){ var r = l.querySelector('input'); l.classList.toggle('on', !!r && r.value === MODE); });
+  };
+  function lireNouvelle(){   // AJOUTE : {civ, prenom, nom} saisis pour une nouvelle personne
+    var v = function(k){ var e = document.getElementById(k); return e ? String(e.value || '').trim().replace(/\s+/g, ' ') : ''; };
+    var pr = v('cpt_prenom'), no = v('cpt_nom');
+    return {civ:v('cpt_civ'), prenom:pr ? pr.charAt(0).toUpperCase() + pr.slice(1) : '', nom:no.toUpperCase()};
+  }
+  CPT.lireNouvelle = lireNouvelle;   // AJOUTE (tests)
   function champsPropres(x, pfx, d){
     d = d || {};
     var h = '';
@@ -231,7 +263,7 @@
     var qp = (S.settings && S.settings.quotePart) || {};
     $('#view').innerHTML =
       intro("créer les comptes de l'équipe, rangés en 3 grands comptes : Administration, Parcours du patient, Contrôle hygiène qualité. Cette page remplace les anciens formulaires de création.",
-            "choisir un grand compte puis un sous-compte, choisir la personne dans le fichier du personnel et créer son compte. Le mot de passe provisoire s'affiche une seule fois ; la personne le change à sa première connexion.") +
+            "choisir un grand compte puis un sous-compte, saisir une nouvelle personne (sa fiche du personnel est créée avec le compte) ou choisir une personne déjà dans le Personnel, puis créer son compte. Le mot de passe provisoire s'affiche une seule fois ; la personne le change à sa première connexion.") +   // MODIFIE (14/12/2026) : + nouvelle personne
       cartes(nbG, P.g, 'CPT.grand') +
       '<div class="cpt-s" role="tablist" aria-label="Sous-comptes">' + puces + '</div>' +
       '<div class="grid" style="grid-template-columns:2fr 1fr;align-items:start" id="cpt_grid">' +
@@ -240,8 +272,9 @@
         '</div>' +
         '<div class="card"><h2>Créer un compte : ' + esc(x.lib) + '</h2>' +
           (unique ? '<p class="mute">Un compte ' + esc(x.titre) + ' actif existe déjà. Désactivez-le d\'abord pour en créer un autre.</p>' :
-          '<div class="form" style="grid-template-columns:minmax(0,1fr)"><label class="full">Personne (fichier du personnel)<select id="cpt_pers">' + optionsPersonnes() + '</select></label>' + champsPropres(x, 'cpt_') + '</div>' +
-          '<div class="mute" style="font-size:12px;margin:8px 0">Un compte est toujours rattaché à une personne connue de la RH. Si elle n\'apparaît pas, la RH doit d\'abord créer sa fiche (onglet Personnel).</div>' +
+          formPersonne(x) +   // MODIFIE (14/12/2026) : nouvelle personne (fiche créée avec le compte) ou personne du Personnel
+          '<div class="form" style="grid-template-columns:minmax(0,1fr)">' + champsPropres(x, 'cpt_') + '</div>' +
+          '<div class="mute" style="font-size:12px;margin:8px 0">Nouvelle personne : sa fiche du personnel est créée en même temps que son compte (service et fonction du poste ; la RH la complète ensuite). Personne déjà enregistrée : choisissez-la dans la liste.</div>' +   // MODIFIE
           '<button class="btn pri" style="width:100%" onclick="CPT.creer()">Créer le compte</button>') +
           (['daf', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.autre || x.k.indexOf('chq_') === 0 ? '<div class="mute" style="font-size:12px;margin-top:8px">Ce compte se connecte et a la messagerie ; ses fonctions propres viendront dans une prochaine version.</div>' : '') +
         '</div>' +
@@ -277,22 +310,30 @@
     if(!USER || USER.role !== 'admin') return toast('Seul l\'administrateur crée les comptes.');   // SÉCURITÉ : administrateur seulement
     var x = sousDe(P.k); if(!x) return;
     pid = pid || (document.getElementById('cpt_pers') || {}).value;
-    var p = (S.personnel || []).find(function(y){ return y.id === pid; });
-    if(!p) return toast('Choisissez la personne dans le fichier du personnel : un compte ne peut être créé que pour une personne connue de la RH.');
+    var p = (S.personnel || []).find(function(y){ return y.id === pid; }), nv = null;   // MODIFIE : nv = nouvelle personne
+    if(!p && !pid){   // AJOUTE (14/12/2026) : nouvelle personne saisie (civilité, prénom, nom)
+      nv = lireNouvelle();
+      if(!nv.prenom || !nv.nom) return toast('Saisissez le prénom et le nom de la nouvelle personne, ou choisissez « Déjà dans le Personnel ».');
+      var deja = (S.personnel || []).find(function(y){ return norm(y.nom) === norm(nv.nom) && norm(y.prenom) === norm(nv.prenom); });
+      if(deja) return toast(nv.prenom + ' ' + nv.nom + ' existe déjà dans le Personnel : choisissez « Déjà dans le Personnel » puis cette personne dans la liste.');   // pas de doublon de fiche
+    }
+    if(!p && !nv) return toast('Choisissez la personne dans le fichier du personnel : un compte ne peut être créé que pour une personne connue de la RH.');   // MODIFIE : identifiant de fiche inconnu
     d = d || lireChamps(x, 'cpt_');
     var pb = erreurSaisie(x, d); if(pb) return toast(pb);
     if(x.unique && comptesDuSous(x).some(function(c){ return c.actif !== false; })) return toast('Un compte ' + x.titre + ' actif existe déjà. Désactivez-le d\'abord.');
-    var nom = ORG.nomComplet ? ORG.nomComplet(p) : (p.prenom + ' ' + p.nom);
-    var o = infosCompte(x, Object.assign({nom:nom}, d)); delete o.svcFiche; delete o.fn;   // la fiche existe déjà : la RH garde son service et sa fonction
+    var nom = nv ? ((nv.civ ? nv.civ + ' ' : '') + nv.prenom + ' ' + nv.nom) : ORG.nomComplet ? ORG.nomComplet(p) : (p.prenom + ' ' + p.nom);   // MODIFIE : + nouvelle personne
+    var o = infosCompte(x, Object.assign({nom:nom}, d)), svcF = o.svcFiche, fnF = o.fn; delete o.svcFiche; delete o.fn;   // MODIFIE : fiche existante : la RH garde son service et sa fonction
+    if(nv){ p = ORG.nouvelleFiche({nom:nom, role:x.role, svc:o.svc}, {svc:svcF, fn:fnF}); p.creeParCompte = true; }   // AJOUTE : fiche du personnel créée avec le compte (service et fonction du poste)
     var c = Object.assign({login:'', nom:nom, actif:true, pid:p.id}, o);
     var liste = compteMod(), base = loginDe(x, Object.assign({nom:p.nom}, d)), id = base, n = 2;
     while(liste.some(function(y){ return y.login === id; })) id = base + n++;
     var mp = mdpProvisoire(); Object.assign(c, hacherMdp(mp)); c.login = id;
     liste.push(c); appliquerComptes([c]);
     if(x.medecin && window.PP && PP.ajouterSpec) PP.ajouterSpec(c.spec);
-    journal('Compte créé : ' + nom + ' (' + grandDeSous(x.k).nom + ' > ' + posteDe(c) + '), par ' + USER.nom);   // le journal ne contient jamais de mot de passe
+    journal('Compte créé : ' + nom + ' (' + grandDeSous(x.k).nom + ' > ' + posteDe(c) + ')' + (nv ? ', fiche du personnel créée' : '') + ', par ' + USER.nom);   // MODIFIE : + fiche créée   // le journal ne contient jamais de mot de passe
     save(); render();
-    modal('Compte créé', '<p><b>' + esc(nom) + '</b> peut maintenant se connecter : ' + esc(grandDeSous(x.k).nom) + ' > ' + esc(posteDe(c)) + '.</p><table><tr><th>Identifiant</th><td><code>' + esc(id) + '</code></td></tr><tr><th>Mot de passe provisoire</th><td><code>' + esc(mp) + '</code></td></tr></table>' +
+    MODE = 'nouv';   // AJOUTE : formulaire suivant : nouvelle personne
+    modal('Compte créé', '<p><b>' + esc(nom) + '</b> peut maintenant se connecter : ' + esc(grandDeSous(x.k).nom) + ' > ' + esc(posteDe(c)) + '.' + (nv ? ' Sa fiche du personnel a été créée (la RH peut la compléter).' : '') + '</p><table><tr><th>Identifiant</th><td><code>' + esc(id) + '</code></td></tr><tr><th>Mot de passe provisoire</th><td><code>' + esc(mp) + '</code></td></tr></table>' +
       '<p class="mute" style="font-size:13px">Notez ces accès : le mot de passe ne sera plus affiché. La personne choisira son propre mot de passe à sa première connexion.</p>',
       '<button class="btn" onclick="window.print()">Imprimer</button><button class="btn pri" onclick="closeM()">J\'ai noté l\'accès</button>');
     return id;
