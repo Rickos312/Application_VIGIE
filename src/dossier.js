@@ -193,6 +193,7 @@
     if(imc(m)) t.push('IMC ' + String(imc(m)).replace('.', ',')); if(m.glyc) t.push('Glycémie ' + valeurP(m, 'glyc') + ' g/L'); if(m.douleur !== undefined && m.douleur !== '') t.push('Douleur ' + valeurP(m, 'douleur') + '/10');
     return t.join(' · ') + '<div class="mute" style="font-size:11px">' + dateH(m.t) + ' · ' + esc(m.par) + '</div>' + (m.obs ? '<div style="font-size:12px">' + nl(m.obs) + '</div>' : '');
   }
+  DM.resumeParams = function(m){ return resumeParams(m); };   // AJOUTE (cahier des charges §3.2) : utilisé par l'historique du patient (traitements.js)
   function derniers(v){ return v && v.params && v.params.length ? v.params[v.params.length - 1] : null; }
   DM.params = function(did, vid){
     var v = venue(did, vid); if(!v) return;
