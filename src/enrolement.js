@@ -98,10 +98,10 @@
   /* =========================================================
      1. FICHE PATIENT
      ========================================================= */
-  // la salle d'accueil garde la saisie rapide d'un patient SANS fiche (urgence, identité inconnue) ; la fiche complète s'ouvre
-  // par le bouton « Nouveau patient (fiche) » de la barre du parcours
+  // MODIFIE 0.9.8 (refonte) : la case Enrôlement porte le bouton « Nouveau patient (fiche) » (avant : barre du parcours),
+  // puis la saisie rapide d'un patient SANS fiche (urgence, identité inconnue)
   H.formAccueil = function(){
-    return '<div class="pp-new"><input id="pp_nom" placeholder="Sans fiche (urgence) : nom provisoire" maxlength="60" autocomplete="off" value="' + esc(I.ST.saisie) + '" oninput="PP.ST.saisie=this.value" onkeydown="if(event.key===\'Enter\'){event.preventDefault();}" title="Patient sans fiche (urgence, identité inconnue) : sa fiche sera complétée ensuite">' +
+    return '<div class="pp-new">' + (estEnrolement() ? '<button class="btn pri" style="width:100%;margin-bottom:8px" onclick="EN.fiche()">Nouveau patient (fiche)</button>' : '') + '<input id="pp_nom" placeholder="Sans fiche (urgence) : nom provisoire" maxlength="60" autocomplete="off" value="' + esc(I.ST.saisie) + '" oninput="PP.ST.saisie=this.value" onkeydown="if(event.key===\'Enter\'){event.preventDefault();}" title="Patient sans fiche (urgence, identité inconnue) : sa fiche sera complétée ensuite">' +
       '<div class="cats">' + ['H', 'F', 'G', 'L'].map(function(k){ var c = I.catDe(k); return '<button class="pp-cat" style="--c:' + c.c + '" onclick="PP.creer(\'' + k + '\')"><i></i>' + c.nom + '</button>'; }).join('') + '</div></div>';
   };
   function optMedecins(type, sel){
@@ -162,7 +162,8 @@
     try{
       var d = {id:'', sexe:f.sexe, nom:f.nom, prenom:f.prenom, naiss:f.naiss, lieu:f.lieu, prof:f.prof, cnamgs:f.cnamgs, tel:f.tel, mail:f.mail, cree:maint(), creePar:USER.nom, venues:[]};
       var p = await nouvelleVenue(d, f.med, pid);
-      closeM(); EN.badge(d.id, p && p.id);
+      var parti = versCaisse(p);   // AJOUTE 0.9.8 (refonte, choix a) : le patient part aussitôt à la caisse
+      closeM(); EN.badge(d.id, p && p.id, parti);
     }catch(e){ if(er) er.textContent = 'Enregistrement impossible : ' + e.message; if(b) b.disabled = false; }
   };
   /* Crée (ou reprend) le patient du parcours et sa venue, avec la ligne de consultation */
@@ -187,18 +188,26 @@
   EN.nouvelleVenue = async function(id){
     var d = D()[id], m = document.getElementById('en_rv'); if(!d || !m || !m.value) return toast('Choisissez le médecin.');
     if(ppDuDossier(id)) return toast('Ce patient a déjà un parcours en cours.');
-    try{ var p = await nouvelleVenue(d, m.value); closeM(); EN.badge(id, p.id); }catch(e){ toast('Venue impossible : ' + e.message); }
+    try{ var p = await nouvelleVenue(d, m.value), parti = versCaisse(p); closeM(); EN.badge(id, p.id, parti); }catch(e){ toast('Venue impossible : ' + e.message); }   // MODIFIE 0.9.8 (refonte) : envoi automatique à la caisse
   };
 
+  /* AJOUTE 0.9.8 (refonte, choix a) : dès l'enregistrement de la fiche, le patient part à la caisse */
+  function versCaisse(p){
+    if(!p || p.sal !== 'accueil' || !I.salle('caisse') || !I.peutAgir(p)) return false;
+    try{ PP.deplacer(p.id, 'caisse'); return true; }catch(e){ return false; }
+  }
+  EN.versCaisse = versCaisse;
+
   /* ---------------------------------------------------------------- 2. badge (QR code) */
-  EN.badge = function(id, pid){
+  EN.badge = function(id, pid, parti){
     var d = D()[id]; if(!d) return;
     var p = pid ? I.ST.pts[pid] : ppDuDossier(id), v = p && venueDe(p), l = v && v.lignes.find(function(x){ return x.k === 'consult'; });
     modal('Badge du patient',
       '<div class="en-badge"><div class="enqr">' + qrSvg(id, 5) + '</div><div><div class="en-id">' + esc(idLisible(id)) + '</div>' +
       '<div style="margin-top:6px"><b>' + esc(nomComplet(d)) + '</b><br><span class="mute">' + (d.sexe === '01' ? 'Masculin' : 'Féminin') + ' · né(e) le ' + esc(dateFr(d.naiss)) + (d.cnamgs ? ' · CNAMGS ' + esc(d.cnamgs) : '') + '</span></div>' +
       (v ? '<div class="en-cout" style="margin-top:8px">' + esc(v.medNom) + ' · ' + esc(v.spec) + (l ? ' : <b>' + F(l.mt) + '</b> à payer à la caisse' : '') + '</div>' : '') +
-      '<div class="mute" style="font-size:12px;margin-top:6px">Identifiant : sexe · mois et année de naissance · code de l\'hôpital · date d\'enregistrement · numéro du jour.</div></div></div>',
+      '<div class="mute" style="font-size:12px;margin-top:6px">Identifiant : sexe · mois et année de naissance · code de l\'hôpital · date d\'enregistrement · numéro du jour.</div></div></div>' +
+      (parti ? '<div class="pp-note" style="margin-top:10px">Le patient est envoyé à la caisse. Imprimez son badge et remettez-le-lui.</div>' : ''),   // AJOUTE 0.9.8 (refonte)
       '<button class="btn" onclick="EN.imprimerBadge(\'' + id + '\')">Imprimer le badge</button>' + (p && I.peutAgir(p) && p.sal !== 'caisse' && I.salle('caisse') ? '<button class="btn pri" onclick="closeM();PP.deplacer(\'' + p.id + '\',\'caisse\')">Envoyer à la caisse</button>' : '') + '<button class="btn" onclick="closeM()">Fermer</button>');
   };
   EN.imprimerBadge = function(id){
@@ -326,7 +335,7 @@
 
   /* ---------------------------------------------------------------- affichage dans le parcours */
   var barre0 = H.barreExtra;
-  H.barreExtra = function(){ return (barre0 ? barre0() : '') + (estEnrolement() ? ' <button class="btn sm pri" onclick="EN.fiche()">Nouveau patient (fiche)</button>' : '') + (I.mesSalles().length ? ' <button class="btn sm" onclick="EN.scanner()">Scanner un badge</button>' : '') + (estEnrolement() || (USER && USER.role === 'caisse') ? ' <button class="btn sm" onclick="EN.recherche()">Rechercher un patient</button>' : ''); };
+  H.barreExtra = function(){ return (barre0 ? barre0() : '') + (I.mesSalles().length ? ' <button class="btn sm" onclick="EN.scanner()">Scanner un badge</button>' : '') + (estEnrolement() || (USER && USER.role === 'caisse') ? ' <button class="btn sm" onclick="EN.recherche()">Rechercher un patient</button>' : ''); };   // MODIFIE 0.9.8 (refonte) : « Nouveau patient (fiche) » passé dans la case Enrôlement
   var jeton0 = H.jetonExtra;
   H.jetonExtra = function(p){
     var h = jeton0 ? jeton0(p) : '';

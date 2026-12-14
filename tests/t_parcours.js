@@ -1,4 +1,5 @@
 // Parcours patient de bout en bout : 6 ordinateurs (administrateur, accueil, admission, médecin, laboratoire, hospitalisation)
+// 0.9.8 (refonte) : accueil et admission (anciens comptes) partagent la case Enrôlement
 const H = require('./harness');
 const DIR = process.argv[2], PORT = +process.argv[3] || 8125, OUT = process.argv[4] || '/tmp';
 const log = [], ok = (t, v) => { log.push((v ? 'OK   ' : 'ÉCHEC ') + t); };
@@ -72,6 +73,7 @@ async function calme(page){
   await A.screenshot({path: OUT + '/p_org.png', fullPage:true});
   // --- les postes se connectent depuis leurs ordinateurs
   const B = await H.ordinateur(browser, 'accueil', url), C = await H.ordinateur(browser, 'admission', url), D = await H.ordinateur(browser, 'medecin', url), E = await H.ordinateur(browser, 'labo', url), F = await H.ordinateur(browser, 'hospit', url);
+  for(const P of [B, C, D, E, F]) await P.setViewportSize({width:1400, height:1300});   // 0.9.8 : case Enrôlement plus haute (bouton fiche) ; le défilement automatique sert aux vrais écrans
   await connecter(B, HOP, acces.accueil.login, acces.accueil.mdp);
   await connecter(C, HOP, acces.admission.login, acces.admission.mdp);
   await connecter(D, HOP, acces['medecin:Gynécologie'].login, acces['medecin:Gynécologie'].mdp);
@@ -86,10 +88,10 @@ async function calme(page){
   const nums = await B.evaluate(() => Object.values(PP.ST.pts).map(p => p.n).sort());
   ok('3 patients créés à l\'accueil, numéros ' + nums.join(', '), JSON.stringify(nums) === '[1,2,3]');
   await B.screenshot({path: OUT + '/p_accueil.png'});
-  // --- glisser Mme ESSONO vers l'admission
-  await glisser(B, '.pp-tok:has-text("ESSONO")', '.pp-dest[data-s="admission"]');
+  // --- MODIFIE 0.9.8 (refonte) : accueil et admission partagent la case Enrôlement : l'ancien compte Admission voit Mme ESSONO sans déplacement
   await C.waitForTimeout(1200);
-  ok('L\'admission voit arriver Mme ESSONO', await C.locator('.pp-salle.mine .pp-tok:has-text("ESSONO")').count() === 1);
+  ok('Case unique « Enrôlement » (plus de case Admission)', await C.evaluate(() => PP.I.salles().filter(s => s.id === 'accueil' || s.id === 'admission').map(s => s.nom).join() === 'Enrôlement'));
+  ok('L\'ancien compte Admission voit Mme ESSONO dans la case Enrôlement', await C.locator('.pp-salle.mine .pp-tok:has-text("ESSONO")').count() === 1);
   // --- admission : vers la consultation de gynécologie
   await glisser(C, '.pp-tok:has-text("ESSONO")', '.pp-dest[data-s="c:gynecologie"]');
   await D.waitForTimeout(1200);
@@ -98,7 +100,7 @@ async function calme(page){
   await D.screenshot({path: OUT + '/p_medecin.png'});
   // --- médecin : clic = fiche du patient, prise en charge
   await D.click('.pp-tok:has-text("ESSONO")'); await D.waitForTimeout(300);
-  ok('La fiche du patient montre ses étapes', await D.locator('#modal .pp-tl tr').count() >= 4);
+  ok('La fiche du patient montre ses étapes', await D.locator('#modal .pp-tl tr').count() >= 3);   // MODIFIE 0.9.8 : plus d'étape Admission
   await D.screenshot({path: OUT + '/p_fiche.png'});
   await D.click('#modal button:has-text("Prendre en charge")'); await D.waitForTimeout(300);
   // --- médecin : vers le laboratoire (choix de l'examen)
@@ -140,10 +142,10 @@ async function calme(page){
   ok('Onglet Lits : lit 2 occupé', await F.locator('.pp-lit.occ:has-text("ESSONO")').count() === 1);
   await F.screenshot({path: OUT + '/p_lits.png'});
   await F.evaluate(() => PP.vue('salles')); await F.waitForTimeout(300);
-  // --- hospitalisation : vers l'admission pour la sortie
-  await glisser(F, '.pp-tok:has-text("ESSONO")', '.pp-dest[data-s="admission"]');
+  // --- hospitalisation : vers l'enrôlement pour la sortie (MODIFIE 0.9.8 : refonte)
+  await glisser(F, '.pp-tok:has-text("ESSONO")', '.pp-dest[data-s="accueil"]');
   await C.waitForTimeout(1200);
-  ok('L\'admission la voit avec « Sortie : formalités »', await C.locator('.pp-tok:has-text("ESSONO") .chip:has-text("Sortie")').count() === 1);
+  ok('L\'enrôlement la voit avec « Sortie : formalités »', await C.locator('.pp-tok:has-text("ESSONO") .chip:has-text("Sortie")').count() === 1);
   ok('Le lit est libéré', await C.evaluate(() => !Object.values(PP.ST.pts).find(p => /ESSONO/.test(p.nom)).lit));
   await glisser(C, '.pp-tok:has-text("ESSONO")', '.pp-dest[data-s="sortie"]');
   await C.waitForTimeout(800);
@@ -151,10 +153,9 @@ async function calme(page){
   ok('Document du parcours en ligne : ' + live, !!live);
   ok('Historique du jour en ligne : ' + hist, !!hist);
   const rec = hist && Object.values(H.STORE.get(hist).data.recs)[0];
-  ok('Historique sans nom (n° ' + (rec && rec.num) + ', ' + (rec && rec.et.length) + ' étapes, ' + (rec && rec.tot) + ' min)', rec && !JSON.stringify(rec).includes('ESSONO') && rec.et.length === 7);
+  ok('Historique sans nom (n° ' + (rec && rec.num) + ', ' + (rec && rec.et.length) + ' étapes, ' + (rec && rec.tot) + ' min)', rec && !JSON.stringify(rec).includes('ESSONO') && rec.et.length === 6);   // MODIFIE 0.9.8 : une étape de moins (plus de case Admission)
   ok('Le médecin est noté sur sa consultation', rec && rec.et.some(e => e.par === 'Dr Sylvie MINTSA'));
   // --- « Libérer le lit » (transfert) sans passer par l'admission
-  await glisser(B, '.pp-tok:has-text("BEKALE")', '.pp-dest[data-s="admission"]'); await C.waitForTimeout(1200);
   await glisser(C, '.pp-tok:has-text("BEKALE")', '.pp-dest[data-s="c:gynecologie"]'); await D.waitForTimeout(1200);
   await glisser(D, '.pp-tok:has-text("BEKALE")', '.pp-dest[data-s="hospit"]'); await D.click('#modal #pp_l3'); await D.click('#modal button:has-text("Installer dans ce lit")'); await F.waitForTimeout(1500);
   await F.click('.pp-tok:has-text("BEKALE")'); await F.waitForTimeout(300);
@@ -162,9 +163,8 @@ async function calme(page){
   const bek = await F.evaluate(() => Object.values(PP.ST.pts).find(p => /BEKALE/.test(p.nom)));
   ok('Libérer le lit (transfert) : lit libre, parcours terminé', bek.fin && !bek.lit && bek.issue === 'transfert');
   // --- les autres patients : vers l'admission, une personne ne peut pas déplacer le patient d'un autre service
-  await glisser(B, '.pp-tok:has-text("MOUKETOU")', '.pp-dest[data-s="admission"]');
   await D.waitForTimeout(1000);
-  ok('Le médecin ne peut pas déplacer un patient de l\'admission (lecture seule)', await D.evaluate(() => { PP.ST.tout = true; PP.redessiner(); return document.querySelector('.pp-tok[data-drag="0"]') !== null; }));
+  ok('Le médecin ne peut pas déplacer un patient de l\'enrôlement (lecture seule)', await D.evaluate(() => { PP.ST.tout = true; PP.redessiner(); return document.querySelector('.pp-tok[data-drag="0"]') !== null; }));
   // --- le patient reste anonyme côté laboratoire : survol = titre de l'examen seulement
   // --- direction : supervision et historique
   await A.evaluate(() => { PP.vue('salles'); }); await A.waitForTimeout(1500);
@@ -194,11 +194,10 @@ async function calme(page){
   await B.waitForTimeout(1500);
   const tous = Object.values(H.STORE.get(live).data.pts).map(p => p.n).sort((x, y) => x - y);
   ok('Créations simultanées sur 2 accueils : numéros ' + tous.join(', '), new Set(tous).size === tous.length && tous.length === 9);
-  // --- mode « Accueil et Admission » combiné
+  // --- MODIFIE 0.9.8 (refonte) : plus de choix « deux services séparés » : l'organisation annonce un seul poste Enrôlement
   await A.evaluate(() => PP.vue('org')); await A.waitForTimeout(300);
-  await A.check('input[name="pp_comb"][value="1"]'); await A.click('button:has-text("Enregistrer l\'organisation")'); await A.waitForTimeout(3000);
-  await B.evaluate(() => { PP.ST.ctx = ''; }); await B.waitForTimeout(16000); await B.evaluate(() => { closeM(); render(); }); await B.waitForTimeout(800);
-  ok('Mode combiné : l\'accueil voit « Accueil et Admission » et la Sortie', await B.locator('.pp-salle.mine:has-text("Accueil et Admission")').count() === 1 && await B.locator('.pp-dest[data-s="sortie"]').count() === 1);
+  ok('Organisation : un seul poste Enrôlement, plus de choix Accueil / Admission', await A.locator('input[name="pp_comb"]').count() === 0 && /Un seul poste : l'enrôlement fait l'accueil et l'admission/.test(await A.locator('#view').textContent()));
+  ok('Enrôlement : la case porte « Nouveau patient (fiche) » et voit la Sortie', await B.locator('.pp-salle.mine:has-text("Enrôlement") button:has-text("Nouveau patient (fiche)")').count() === 1 && await B.locator('.pp-dest[data-s="sortie"]').count() === 1);
   await B.screenshot({path: OUT + '/p_combine.png'});
   // --- le directeur général : seulement le nombre du jour et l'historique, aucun nom
   const DG = await H.ordinateur(browser, 'directeur', url);

@@ -49,7 +49,7 @@ const modalTxt = page => page.evaluate(() => (document.getElementById('modal') |
     document.getElementById('en_med').value = l; EN.majCout(); EN.enregistrer(); }, LM);
   await E.waitForTimeout(1500);
   const DID = await E.evaluate(() => Object.keys(S.dossiers)[0]), pid = await E.evaluate(() => Object.values(PP.ST.pts).find(p => p.dossier)?.id);
-  await E.evaluate(id => { closeM(); PP.deplacer(id, 'caisse'); }, pid); await E.waitForTimeout(3500);
+  ok('Enregistrement : patient envoyé aussitôt à la caisse', await E.evaluate(id => PP.ST.pts[id].sal === 'caisse', pid)); await E.evaluate(() => closeM()); await E.waitForTimeout(3500);
   const C = await H.ordinateur(browser, 'caisse', url); await connecter(C, 'caisse', mdp('caisse'));
   await attendre(C, id => PP.ST.pts[id] && PP.ST.pts[id].sal === 'caisse', pid);
   await C.evaluate(id => { PP.ouvrir(id); document.getElementById('ca_mode').value = 'Espèces'; CA.encaisser(id); closeM(); PP.ouvrir(id); }, pid); await C.waitForTimeout(300);

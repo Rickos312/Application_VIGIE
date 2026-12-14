@@ -49,9 +49,11 @@ Une seule page **Comptes** (Paramètres > Gérer les comptes, ou Administration 
 <!-- AJOUTE 0.9.8 -->
 Modules `src/enrolement.js` et `src/caisse.js`, test `tests/t_patient.js` (circuit complet sur 6 postes).
 
-**Bureau d'enrôlement** (bouton « Nouveau patient (fiche) » du parcours)
+**Enrôlement** : un seul poste et une seule case du parcours regroupent l'accueil et le bureau d'admission (refonte du 14/12/2026). Plus de case Admission ni de choix « deux services séparés » ; les anciens comptes Accueil et Admission se connectent toujours et travaillent dans la case Enrôlement. La sortie se fait aussi par l'enrôlement.
+
+**Fiche patient** (bouton « Nouveau patient (fiche) » dans la case Enrôlement)
 - Fiche patient : sexe, nom, prénom, date et lieu de naissance, profession, n° CNAMGS, téléphone, e-mail, type de consultation (Généraliste ou Professeur), médecin attribué avec le coût de sa prestation (quote-part).
-- « Enregistrer et générer le QR code » : identifiant patient, imprimé en QR code sur le badge.
+- « Enregistrer et générer le QR code » : identifiant patient, imprimé en QR code sur le badge ; **le patient part aussitôt à la caisse**.
 
   | 01 | 03 97 | CHUL | 14 12 26 | 001 |
   |---|---|---|---|---|
@@ -60,7 +62,7 @@ Modules `src/enrolement.js` et `src/caisse.js`, test `tests/t_patient.js` (circu
   Le numéro du jour vient du compteur partagé du parcours : deux patients n'ont jamais le même identifiant. Le code de l'hôpital (initiales par défaut) se règle dans Parcours patient > Organisation.
 - Doublon refusé (même n° CNAMGS, ou même nom, prénom et date de naissance). Recherche par identifiant, n° CNAMGS, téléphone ou nom ; dossier avec toutes les venues ; nouvelle venue d'un patient déjà connu.
 - Patient sans fiche (urgence, identité inconnue) : saisie rapide dans la salle d'accueil ; « Compléter sa fiche » ensuite.
-- Le bureau d'enrôlement envoie le patient vers la caisse, le laboratoire, l'hospitalisation ou la sortie.
+- Le nom du patient est visible de tous les services qui le prennent en charge ; sa date de naissance et son n° CNAMGS, seulement de l'enrôlement, de la caisse et de son médecin. Le contenu médical suit les droits décrits à l'étape 2.
 
 **Le dossier suit le bonhomme** : chaque déplacement est noté dans la venue du patient (trajet).
 
@@ -81,7 +83,7 @@ Modules `src/enrolement.js` et `src/caisse.js`, test `tests/t_patient.js` (circu
 - Page **Caisse et recettes** du DAF (le DG la consulte) : annulations à valider, recettes du jour par service, session en cours, clôtures, derniers reçus, restes dus.
 - **Tarifs** (Parcours patient > Organisation, administrateur) : examens, nuit en lit standard et VIP, soin infirmier, règle des nuits, code de l'hôpital.
 
-**Données de santé** : le dossier (nom, naissance, n° CNAMGS) est enregistré avec les données de l'hôpital. Le nom n'est visible que du bureau d'enrôlement, de la caisse et du médecin du patient ; les autres services voient l'identifiant. Avant la mise en ligne : déclaration à la CNPDCP (à faire). Le journal des accès au dossier médical est en place depuis l'étape 2.
+**Données de santé** : le dossier (nom, naissance, n° CNAMGS) est enregistré avec les données de l'hôpital. Le nom est visible des services qui prennent en charge le patient (pas de la direction) ; date de naissance et n° CNAMGS, seulement de l'enrôlement, de la caisse et du médecin. Avant la mise en ligne : déclaration à la CNPDCP (à faire). Le journal des accès au dossier médical est en place depuis l'étape 2.
 
 ### Étape 2 (14 décembre 2026) : dossier médical
 

@@ -46,7 +46,7 @@ Un hôpital créé ici n'a pas d'état ERGI : il fonctionne comme un hôpital va
 ## Scénario de test : enrôlement et caisse
 
 1. **Administrateur** : Parcours patient > Organisation > carte « Caisse : tarifs » : prix des examens, nuits (standard, VIP), soin, règle des nuits, code de l'hôpital.
-2. **Bureau d'enrôlement** (fenêtre privée) : « Nouveau patient (fiche) », remplissez la fiche, choisissez le médecin (le coût s'affiche), « Enregistrer et générer le QR code ». Notez l'identifiant (ex. 01 0397 CHUL 141226 001), puis « Envoyer à la caisse ».
+2. **Enrôlement** (fenêtre privée) : dans la case Enrôlement, « Nouveau patient (fiche) », remplissez la fiche, choisissez le médecin (le coût s'affiche), « Enregistrer et générer le QR code ». Le patient part aussitôt à la caisse ; notez l'identifiant (ex. 01 0397 CHUL 141226 001) et imprimez le badge.
 3. **Badge** : sans caméra, « Scanner un badge » puis tapez l'identifiant (sans espaces) et Entrée. À l'enrôlement : sortie (la marche démarre) ; à la caisse : arrivée.
 4. **Caisse** (autre fenêtre privée ou autre navigateur) : cliquez sur le patient, « Encaisser » : le reçu s'affiche. Puis « Envoyer vers Consultation… ».
 5. **Médecin** : le patient arrive « Payé ». Glissez-le vers le laboratoire : la case « passer d'abord à la caisse » est cochée.

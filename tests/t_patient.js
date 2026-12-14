@@ -55,7 +55,7 @@ async function connecter(page, login, mdp){
   ok('Doublon détecté (même nom, prénom, naissance)', await E.evaluate(() => /déjà un dossier/.test(document.getElementById('en_err').textContent)));
   await E.evaluate(() => closeM());
   const pid = await E.evaluate(() => Object.values(PP.ST.pts).find(p => p.dossier)?.id);
-  await E.evaluate(id => PP.deplacer(id, 'caisse'), pid); await E.waitForTimeout(300);
+  ok('Enregistrement : le patient part aussitôt à la caisse (choix a)', await E.evaluate(id => PP.ST.pts[id].sal === 'caisse', pid) && /envoyé à la caisse/.test(dos.txt)); await E.waitForTimeout(300);
   // badge de sortie à l'enrôlement : marche vers la caisse
   await E.evaluate(k => EN.badgeLu(k), dos.k); await E.waitForTimeout(300);
   ok('Badge à la sortie de l\'enrôlement : compteur de marche lancé', await E.evaluate(id => { const p = PP.ST.pts[id]; return !!p.etapes[p.etapes.length - 1].so; }, pid));
