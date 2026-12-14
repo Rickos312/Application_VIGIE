@@ -40,6 +40,9 @@ FICHIERS = [  # AJOUTE : liste ordonnee des fichiers a afficher
     'src/dossier.js',  # AJOUTE 0.9.8 etape 2 : dossier medical
     'src/transport.js',  # AJOUTE 14/12/2026 : ambulancier et brancardier (scan du bracelet, temps de trajet)
     'src/tickets.js',  # AJOUTE 14/12/2026 : tickets d'intervention du Controle hygiene qualite
+    'src/rdv.js',  # AJOUTE (cahier des charges 3.1) : rendez-vous et plannings
+    'src/traitements.js',  # AJOUTE (3.2) : suivi des traitements, historique complet
+    'src/rapports.js',  # AJOUTE (3.4) : rapports d'activite et tableaux de bord
     'src/patches_098.py',  # AJOUTE 0.9.8 : creation de l'hopital sans formule ni paiement, anciens formulaires de comptes supprimes
 ]
 

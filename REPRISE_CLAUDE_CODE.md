@@ -22,7 +22,9 @@ Branche `vigie-0.9.8-comptes`, partie de `deploiement-vps-docker` (0.9.7, commit
 
 | (Claude Code) | <!-- AJOUTE 14/12/2026 --> Nuits et soins sans / avec prise en charge (15 000 / 10 000, VIP 25 000 / 18 000, soin 5 000 / 3 000) ; ambulancier et brancardier : scan du bracelet, « Envoyer vers » toutes les étapes, temps de trajet (`src/transport.js`, `tests/t_transport.js`) ; tickets d'intervention du Contrôle hygiène qualité avec compteur et clôture par le demandeur (`src/tickets.js`, `tests/t_tickets.js`) |
 
-Tests : les 21 fichiers `tests/t_*.js` passent (14/12/2026 : `t_comptes` 48, `t_tarifs` 35, `t_transport` 32, `t_tickets` 43, `t_patient` 49, `t_dossier` 47, `t_095` 60, `t_global` 86 vérifications ; `t_parcours` sans erreur).
+| (Claude Code) | <!-- AJOUTE 14/12/2026 --> **Cahier des charges §3** (CH de Libreville), sans changer de version : 3.1 rendez-vous et plannings (`src/rdv.js`) ; 3.2 suivi des traitements et historique complet (`src/traitements.js`) ; 3.3 assurances et mutuelles (`src/caisse.js`) ; 3.4 rapports d'activité et tableaux de bord (`src/rapports.js`, clé de menu `act`, la clé `rap` étant la page « Rapports » RH) |
+
+Tests : les 25 fichiers `tests/t_*.js` passent (14/12/2026 : `t_rdv` 31, `t_traitements` 18, `t_assurances` 27, `t_rapports` 23, `t_comptes` 48, `t_tarifs` 35, `t_transport` 32, `t_tickets` 43, `t_patient` 49, `t_dossier` 47, `t_095` 60, `t_global` 86 vérifications ; `t_parcours` sans erreur).
 
 ## Décisions d'Eric (à respecter)
 
@@ -38,6 +40,7 @@ Tests : les 21 fichiers `tests/t_*.js` passent (14/12/2026 : `t_comptes` 48, `t_
 - Nuits et soins : deux tarifs (sans / avec prise en charge) comme les examens ; standard 15 000 / 10 000, VIP 25 000 / 18 000, soin infirmier 5 000 / 3 000 (14/12/2026).
 - Ambulancier, brancardier : 1er scan du bracelet = prise en charge et « Envoyer vers » (toutes les étapes du parcours), 2e scan = arrivée, temps de trajet compté (14/12/2026).
 - Contrôle hygiène qualité : tickets d'intervention ; le ticket est clos par le demandeur (personne ou service) quand il est satisfait (14/12/2026).
+- Cahier des charges §3 (14/12/2026) : toutes les assurances (ASCOMA, Gras Savoye, AXA, NSIA, Ogar, 80 % modifiable) en complément de la CNAMGS ; rendez-vous pris par l'enrôlement, la secrétaire médicale et le médecin lui-même.
 - Version : rester en 0.9.8 tant qu'Eric n'a pas fini ses vérifications sur la démo.
 
 ## Démonstration en ligne

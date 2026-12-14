@@ -127,7 +127,7 @@ async function connecter(page, login, mdp){
   const B = await H.ordinateur(browser, 'daf', url);
   await connecter(B, 'daf', mdp('daf'));
   const vb = await B.evaluate(() => ({u:USER && USER.role, v:VIEW, menu:[...document.querySelectorAll('#nav button')].map(b => b.textContent.trim())}));
-  ok('DAF : Caisse et recettes, messagerie, interventions (' + vb.menu.join(', ') + ')', vb.u === 'daf' && vb.v === 'fin' && vb.menu.length === 3 && vb.menu[2] === 'Interventions');   // MODIFIE 0.9.8 : page Caisse et recettes (caisse.js) ; MODIFIE 14/12/2026 : + Interventions (tickets.js)
+  ok('DAF : Caisse et recettes, messagerie, interventions, rapports d\'activité (' + vb.menu.join(', ') + ')', vb.u === 'daf' && vb.v === 'fin' && vb.menu.length === 4 && vb.menu[2] === 'Interventions' && vb.menu[3] === 'Rapports d\'activité');   // MODIFIE 0.9.8 : page Caisse et recettes (caisse.js) ; MODIFIE 14/12/2026 : + Interventions (tickets.js) ; + Rapports d'activité (rapports.js, §3.4)
   await B.evaluate(() => go('equipe')); await B.waitForTimeout(300);
   ok('DAF : page Comptes refusée', await B.evaluate(() => VIEW !== 'equipe'));
   const E = await H.ordinateur(browser, 'enrolement', url);
