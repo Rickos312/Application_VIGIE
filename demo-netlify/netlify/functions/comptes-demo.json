@@ -127,6 +127,42 @@
    "nom": "Mme Odette FOGA",
    "role": "chq_surface",
    "ordre": ""
+  },
+  {
+   "login": "rh",
+   "nom": "Mme Josiane NGOUA",
+   "role": "drh",
+   "ordre": ""
+  },
+  {
+   "login": "adm.comptable",
+   "nom": "M. Fabrice LEYOUBOU",
+   "role": "adm_autre",
+   "ordre": ""
+  },
+  {
+   "login": "parcours.secretaire",
+   "nom": "Mme Estelle BOUSSAMBA",
+   "role": "pp_autre",
+   "ordre": ""
+  },
+  {
+   "login": "scanner",
+   "nom": "M. Cédric NZIENGUI",
+   "role": "examen",
+   "ordre": ""
+  },
+  {
+   "login": "irm",
+   "nom": "Mme Clarisse IVANGA",
+   "role": "examen",
+   "ordre": ""
+  },
+  {
+   "login": "chq.agent",
+   "nom": "Mme Odile MBADINGA",
+   "role": "chq_autre",
+   "ordre": ""
   }
  ]
 }

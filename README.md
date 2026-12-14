@@ -96,7 +96,7 @@ Modules `src/enrolement.js` et `src/caisse.js`, test `tests/t_patient.js` (circu
 ### Démonstration en ligne (Netlify)
 
 <!-- AJOUTE 0.9.8 -->
-Dossier `demo-netlify/` : la même application, avec une base de démonstration partagée entre les postes (fonction Netlify `netlify/functions/fs.mjs`, stockage Netlify Blobs) à la place de Firebase. Hôpital fictif « Clinique VIGIE Démo », 21 comptes (dont ambulancier, brancardier et Contrôle hygiène qualité depuis le 14/12/2026), mot de passe commun ; page `/__demo` (comptes, parcours à tester, remise à zéro). Données fictives seulement.
+Dossier `demo-netlify/` : la même application, avec une base de démonstration partagée entre les postes (fonction Netlify `netlify/functions/fs.mjs`, stockage Netlify Blobs) à la place de Firebase. Hôpital fictif « Clinique VIGIE Démo », 27 comptes : un compte pour chaque poste de la page Comptes (dont RH, postes « Autre », scanner, IRM, ambulancier, brancardier et Contrôle hygiène qualité depuis le 14/12/2026), mot de passe commun ; page `/__demo` (comptes, parcours à tester, remise à zéro). Données fictives seulement.
 
 ```bash
 python3 outils/demo_netlify.py                       # assemble demo-netlify/site depuis app/

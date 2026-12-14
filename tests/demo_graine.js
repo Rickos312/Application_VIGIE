@@ -13,7 +13,11 @@ const COMPTES = [
   // AJOUTE (14/12/2026) : transport (bracelet, temps de trajet) et tickets d'intervention du Contrôle hygiène qualité
   ['major', 'Mme Pélagie MOUNDOUNGA', {svc:'Urgences'}], ['brancardier', 'M. Patrick MOUGOLA'], ['ambulancier', 'M. Jean-Noël KOMBILA'],
   ['chq_dt', 'M. Rodrigue OBIANG'], ['chq_plomb', 'M. Firmin ONDO'], ['chq_elec', 'M. Steeve BIYOGO'], ['chq_info', 'Mlle Nadia MOUSSAVOU'],
-  ['chq_froid', 'M. Arsène NDONG'], ['chq_surface', 'Mme Odette FOGA']
+  ['chq_froid', 'M. Arsène NDONG'], ['chq_surface', 'Mme Odette FOGA'],
+  // AJOUTE (14/12/2026, demande d'Eric : tous les comptes opérationnels) : RH, postes « Autre » des 3 grands comptes, scanner, IRM
+  ['rh', 'Mme Josiane NGOUA'], ['adm_autre', 'M. Fabrice LEYOUBOU', {intitule:'Comptable'}],
+  ['pp_autre', 'Mme Estelle BOUSSAMBA', {intitule:'Secrétaire médicale'}], ['labo', 'M. Cédric NZIENGUI', {labo:'Scanner'}], ['labo', 'Mme Clarisse IVANGA', {labo:'IRM'}],
+  ['chq_autre', 'Mme Odile MBADINGA', {intitule:'Agent de stérilisation'}]
 ];
 const log = m => console.log(m);
 (async () => {
