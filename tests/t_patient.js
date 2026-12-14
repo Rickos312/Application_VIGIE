@@ -128,7 +128,7 @@ async function connecter(page, login, mdp){
   await attendre(L, id => PP.ST.pts[id] && PP.ST.pts[id].sal === 'x:labo', pid);
   await attendre(L, () => /Payé/.test((document.querySelector('.pp-salle.mine') || {}).textContent || ''));
   const lab = await L.evaluate(() => document.querySelector('.pp-salle.mine').textContent);
-  ok('Laboratoire : « Payé », identifiant sans le nom (données de santé) [' + lab.slice(0, 160) + ']', /Payé/.test(lab) && lab.includes('010397CHUL') && !/NGUEMA/.test(lab));
+  ok('Laboratoire : « Payé », identifiant et nom du patient (choix B) [' + lab.slice(0, 160) + ']', /Payé/.test(lab) && lab.includes('010397CHUL') && /NGUEMA/.test(lab));
   ok('Laboratoire : dossier complet refusé', await L.evaluate(k => { EN.dossier(k); return !document.querySelector('#modal .en-badge'); }, dos.k));
 
   // ---------- règle des nuits

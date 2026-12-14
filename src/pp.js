@@ -663,7 +663,7 @@
     preparer();
     var v = document.getElementById('view'); if(!v) return;
     var but = {
-      salles:"suivre en direct chaque patient, de l'accueil à la sortie, et le temps qu'il passe dans chaque salle. Chaque service voit le patient par son identifiant ; son nom n'est visible que du bureau d'enrôlement, de la caisse et de son médecin.",   // MODIFIE 0.9.8 : dossier patient (avant : patients anonymes)
+      salles:"créer le dossier du patient et le suivre en direct, de l'accueil à la sortie, avec le temps qu'il passe dans chaque salle. Le patient n'est pas anonyme : son nom et son identifiant apparaissent. Son dossier médical n'est pas visible par tous : chaque service ne voit que ce qui le concerne : <b>1.</b> l'enrôlement et la caisse, la fiche du patient (identité, médecin, facture) ; <b>2.</b> l'infirmier, les paramètres ; <b>3.</b> le laboratoire et l'imagerie, les examens demandés par le médecin ; <b>4.</b> la pharmacie, l'ordonnance du médecin ; <b>5.</b> l'hospitalisation, les soins, la chambre et le lit attribués. Le médecin a accès à toutes les étapes.",   // MODIFIE 0.9.8 : texte d'Eric du 14/12/2026 (avant : patients anonymes)
       lits:"voir les lits d'hospitalisation libres et occupés, service par service. Chaque service déclare ses lits réels (chef de service ou compte Hospitalisation) et son major confirme le nombre.",
       hist:"mesurer les temps d'attente et de parcours, jour par jour et mois par mois, pour améliorer l'accueil des patients. Aucun nom n'est conservé : seulement le numéro et les temps.",
       org:"décrire le parcours de votre établissement : services présents, consultations, examens sur place, lits, seuils d'attente, et créer les comptes des postes."
@@ -809,9 +809,33 @@
     }
     e.preventDefault();
     DR.ghost.style.left = e.clientX + 'px'; DR.ghost.style.top = e.clientY + 'px';
-    var el = document.elementFromPoint(e.clientX, e.clientY), z = el && el.closest && el.closest('.pp-drop.pp-ok');
-    if(z !== DR.zone){ if(DR.zone) DR.zone.classList.remove('pp-over'); DR.zone = z; if(z) z.classList.add('pp-over'); }
+    DR.cx = e.clientX; DR.cy = e.clientY;   // AJOUTE 0.9.8 : position pour le défilement automatique
+    zoneSous();   // MODIFIE 0.9.8 : recherche de la salle sous le doigt mise en fonction (aussi après défilement)
+    defiler();   // AJOUTE 0.9.8
   }, {passive:false});
+  /* AJOUTE 0.9.8 : salle de destination sous le pointeur */
+  function zoneSous(){
+    if(!DR || !DR.actif) return;
+    var el = document.elementFromPoint(DR.cx, DR.cy), z = el && el.closest && el.closest('.pp-drop.pp-ok');
+    if(z !== DR.zone){ if(DR.zone) DR.zone.classList.remove('pp-over'); DR.zone = z; if(z) z.classList.add('pp-over'); }
+  }
+  /* AJOUTE 0.9.8 : la page défile quand on approche le patient du bord haut ou bas de l'écran
+     (les salles « Envoyer vers » peuvent être sous l'écran d'un ordinateur portable) */
+  function defiler(){
+    if(!DR || !DR.actif || DR.rafD) return;
+    var pas = function(){
+      DR && (DR.rafD = 0);
+      if(!DR || !DR.actif) return;
+      var h = window.innerHeight, bord = 70, v = 0;
+      if(DR.cy > h - bord) v = Math.min(24, Math.ceil((DR.cy - (h - bord)) / 3));
+      else if(DR.cy < bord) v = -Math.min(24, Math.ceil((bord - DR.cy) / 3));
+      if(!v) return;
+      var avant = window.scrollY; window.scrollBy(0, v);
+      if(window.scrollY === avant) return;   // bout de la page
+      zoneSous(); DR.rafD = requestAnimationFrame(pas);
+    };
+    DR.rafD = requestAnimationFrame(pas);
+  }
   function finGlisser(e, annule){
     if(!DR) return;
     var d = DR; DR = null;

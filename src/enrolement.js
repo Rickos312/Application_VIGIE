@@ -61,6 +61,15 @@
     return false;
   }
   EN.voitIdentite = voitIdentite;
+  /* AJOUTE 0.9.8 (14/12/2026, choix B d'Eric) : le NOM du patient est visible de tous les services qui le prennent en charge
+     (patient dans une de leurs salles), pour éviter de confondre deux patients ; date de naissance et n° CNAMGS restent
+     réservés à l'enrôlement, à la caisse et au médecin. La direction (DG) et l'administrateur ne voient pas les noms. */
+  function voitNom(p){
+    if(voitIdentite(p)) return true;
+    if(!USER || ['admin', 'dg'].indexOf(USER.role) > -1) return false;   // SÉCURITÉ : pas de nom pour la direction
+    return !!p && I.mesSalles().indexOf(p.sal) > -1;
+  }
+  EN.voitNom = voitNom;
   function estEnrolement(){ return !!USER && I.mesSalles().indexOf('accueil') > -1; }
   /* impression : zone d'impression de VIGIE */
   function imprimer(html){
@@ -323,7 +332,7 @@
     var h = jeton0 ? jeton0(p) : '';
     if(!p.dossier) return h;
     var d = D()[p.dossier], e = I.etapeCourante(p);
-    if(d && voitIdentite(p)) h += '<span class="chip idt">' + esc(nomComplet(d)) + '</span>';
+    if(d && voitNom(p)) h += '<span class="chip idt">' + esc(nomComplet(d)) + '</span>';
     if(!p.fin && e && (p.etapes || []).length > 1 && !e.ar && !e.pc) h += '<span class="chip mar">' + (e.so ? 'En route ' + I.duree(maint() - e.so) : 'Envoyé, pas encore badgé') + '</span>';
     return h;
   };
@@ -334,7 +343,7 @@
     if(p.dossier){
       var d = D()[p.dossier], v = venueDe(p);
       c += '<div class="card" style="margin-top:10px;padding:10px"><b>Dossier patient</b> · <span class="en-id" style="font-size:15px">' + esc(idLisible(p.dossier)) + '</span>' +
-        (d && voitIdentite(p) ? '<div>' + esc(nomComplet(d)) + ' · né(e) le ' + esc(dateFr(d.naiss)) + ' (' + age(d.naiss) + ' ans)' + (d.cnamgs ? ' · CNAMGS ' + esc(d.cnamgs) : '') + '</div>' : '<div class="mute" style="font-size:12px">Identité visible du bureau d\'enrôlement, de la caisse et du médecin du patient.</div>') +
+        (d && voitIdentite(p) ? '<div>' + esc(nomComplet(d)) + ' · né(e) le ' + esc(dateFr(d.naiss)) + ' (' + age(d.naiss) + ' ans)' + (d.cnamgs ? ' · CNAMGS ' + esc(d.cnamgs) : '') + '</div>' : (d && voitNom(p) ? '<div><b>' + esc(nomComplet(d)) + '</b> · ' + age(d.naiss) + ' ans</div><div class="mute" style="font-size:12px">Date de naissance et n° CNAMGS : enrôlement, caisse et médecin du patient.</div>' : '<div class="mute" style="font-size:12px">Nom visible des services qui prennent en charge le patient.</div>')) +   // MODIFIE 0.9.8 : nom visible des services (choix B)
         (v ? '<div class="mute" style="font-size:12px;margin-top:2px">Médecin attribué : ' + esc(v.medNom) + ' (' + esc(v.spec) + ')</div>' : '') +
         '<div style="margin-top:6px"><b style="font-size:13px">Trajet de service en service</b>' + trajetHTML(resumeTrajet(p)) + '</div></div>';
       if(d && (voitIdentite(p) || estEnrolement())) a += '<button class="btn" onclick="EN.dossier(\'' + p.dossier + '\')">Dossier complet</button>';

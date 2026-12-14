@@ -6894,7 +6894,7 @@ function exportRetards(){
     preparer();
     var v = document.getElementById('view'); if(!v) return;
     var but = {
-      salles:"suivre en direct chaque patient, de l'accueil à la sortie, et le temps qu'il passe dans chaque salle. Chaque service voit le patient par son identifiant ; son nom n'est visible que du bureau d'enrôlement, de la caisse et de son médecin.",   // MODIFIE 0.9.8 : dossier patient (avant : patients anonymes)
+      salles:"créer le dossier du patient et le suivre en direct, de l'accueil à la sortie, avec le temps qu'il passe dans chaque salle. Le patient n'est pas anonyme : son nom et son identifiant apparaissent. Son dossier médical n'est pas visible par tous : chaque service ne voit que ce qui le concerne : <b>1.</b> l'enrôlement et la caisse, la fiche du patient (identité, médecin, facture) ; <b>2.</b> l'infirmier, les paramètres ; <b>3.</b> le laboratoire et l'imagerie, les examens demandés par le médecin ; <b>4.</b> la pharmacie, l'ordonnance du médecin ; <b>5.</b> l'hospitalisation, les soins, la chambre et le lit attribués. Le médecin a accès à toutes les étapes.",   // MODIFIE 0.9.8 : texte d'Eric du 14/12/2026 (avant : patients anonymes)
       lits:"voir les lits d'hospitalisation libres et occupés, service par service. Chaque service déclare ses lits réels (chef de service ou compte Hospitalisation) et son major confirme le nombre.",
       hist:"mesurer les temps d'attente et de parcours, jour par jour et mois par mois, pour améliorer l'accueil des patients. Aucun nom n'est conservé : seulement le numéro et les temps.",
       org:"décrire le parcours de votre établissement : services présents, consultations, examens sur place, lits, seuils d'attente, et créer les comptes des postes."
@@ -7040,9 +7040,33 @@ function exportRetards(){
     }
     e.preventDefault();
     DR.ghost.style.left = e.clientX + 'px'; DR.ghost.style.top = e.clientY + 'px';
-    var el = document.elementFromPoint(e.clientX, e.clientY), z = el && el.closest && el.closest('.pp-drop.pp-ok');
-    if(z !== DR.zone){ if(DR.zone) DR.zone.classList.remove('pp-over'); DR.zone = z; if(z) z.classList.add('pp-over'); }
+    DR.cx = e.clientX; DR.cy = e.clientY;   // AJOUTE 0.9.8 : position pour le défilement automatique
+    zoneSous();   // MODIFIE 0.9.8 : recherche de la salle sous le doigt mise en fonction (aussi après défilement)
+    defiler();   // AJOUTE 0.9.8
   }, {passive:false});
+  /* AJOUTE 0.9.8 : salle de destination sous le pointeur */
+  function zoneSous(){
+    if(!DR || !DR.actif) return;
+    var el = document.elementFromPoint(DR.cx, DR.cy), z = el && el.closest && el.closest('.pp-drop.pp-ok');
+    if(z !== DR.zone){ if(DR.zone) DR.zone.classList.remove('pp-over'); DR.zone = z; if(z) z.classList.add('pp-over'); }
+  }
+  /* AJOUTE 0.9.8 : la page défile quand on approche le patient du bord haut ou bas de l'écran
+     (les salles « Envoyer vers » peuvent être sous l'écran d'un ordinateur portable) */
+  function defiler(){
+    if(!DR || !DR.actif || DR.rafD) return;
+    var pas = function(){
+      DR && (DR.rafD = 0);
+      if(!DR || !DR.actif) return;
+      var h = window.innerHeight, bord = 70, v = 0;
+      if(DR.cy > h - bord) v = Math.min(24, Math.ceil((DR.cy - (h - bord)) / 3));
+      else if(DR.cy < bord) v = -Math.min(24, Math.ceil((bord - DR.cy) / 3));
+      if(!v) return;
+      var avant = window.scrollY; window.scrollBy(0, v);
+      if(window.scrollY === avant) return;   // bout de la page
+      zoneSous(); DR.rafD = requestAnimationFrame(pas);
+    };
+    DR.rafD = requestAnimationFrame(pas);
+  }
   function finGlisser(e, annule){
     if(!DR) return;
     var d = DR; DR = null;
@@ -10284,6 +10308,15 @@ function exportRetards(){
     return false;
   }
   EN.voitIdentite = voitIdentite;
+  /* AJOUTE 0.9.8 (14/12/2026, choix B d'Eric) : le NOM du patient est visible de tous les services qui le prennent en charge
+     (patient dans une de leurs salles), pour éviter de confondre deux patients ; date de naissance et n° CNAMGS restent
+     réservés à l'enrôlement, à la caisse et au médecin. La direction (DG) et l'administrateur ne voient pas les noms. */
+  function voitNom(p){
+    if(voitIdentite(p)) return true;
+    if(!USER || ['admin', 'dg'].indexOf(USER.role) > -1) return false;   // SÉCURITÉ : pas de nom pour la direction
+    return !!p && I.mesSalles().indexOf(p.sal) > -1;
+  }
+  EN.voitNom = voitNom;
   function estEnrolement(){ return !!USER && I.mesSalles().indexOf('accueil') > -1; }
   /* impression : zone d'impression de VIGIE */
   function imprimer(html){
@@ -10546,7 +10579,7 @@ function exportRetards(){
     var h = jeton0 ? jeton0(p) : '';
     if(!p.dossier) return h;
     var d = D()[p.dossier], e = I.etapeCourante(p);
-    if(d && voitIdentite(p)) h += '<span class="chip idt">' + esc(nomComplet(d)) + '</span>';
+    if(d && voitNom(p)) h += '<span class="chip idt">' + esc(nomComplet(d)) + '</span>';
     if(!p.fin && e && (p.etapes || []).length > 1 && !e.ar && !e.pc) h += '<span class="chip mar">' + (e.so ? 'En route ' + I.duree(maint() - e.so) : 'Envoyé, pas encore badgé') + '</span>';
     return h;
   };
@@ -10557,7 +10590,7 @@ function exportRetards(){
     if(p.dossier){
       var d = D()[p.dossier], v = venueDe(p);
       c += '<div class="card" style="margin-top:10px;padding:10px"><b>Dossier patient</b> · <span class="en-id" style="font-size:15px">' + esc(idLisible(p.dossier)) + '</span>' +
-        (d && voitIdentite(p) ? '<div>' + esc(nomComplet(d)) + ' · né(e) le ' + esc(dateFr(d.naiss)) + ' (' + age(d.naiss) + ' ans)' + (d.cnamgs ? ' · CNAMGS ' + esc(d.cnamgs) : '') + '</div>' : '<div class="mute" style="font-size:12px">Identité visible du bureau d\'enrôlement, de la caisse et du médecin du patient.</div>') +
+        (d && voitIdentite(p) ? '<div>' + esc(nomComplet(d)) + ' · né(e) le ' + esc(dateFr(d.naiss)) + ' (' + age(d.naiss) + ' ans)' + (d.cnamgs ? ' · CNAMGS ' + esc(d.cnamgs) : '') + '</div>' : (d && voitNom(p) ? '<div><b>' + esc(nomComplet(d)) + '</b> · ' + age(d.naiss) + ' ans</div><div class="mute" style="font-size:12px">Date de naissance et n° CNAMGS : enrôlement, caisse et médecin du patient.</div>' : '<div class="mute" style="font-size:12px">Nom visible des services qui prennent en charge le patient.</div>')) +   // MODIFIE 0.9.8 : nom visible des services (choix B)
         (v ? '<div class="mute" style="font-size:12px;margin-top:2px">Médecin attribué : ' + esc(v.medNom) + ' (' + esc(v.spec) + ')</div>' : '') +
         '<div style="margin-top:6px"><b style="font-size:13px">Trajet de service en service</b>' + trajetHTML(resumeTrajet(p)) + '</div></div>';
       if(d && (voitIdentite(p) || estEnrolement())) a += '<button class="btn" onclick="EN.dossier(\'' + p.dossier + '\')">Dossier complet</button>';
@@ -11131,7 +11164,7 @@ function exportRetards(){
 
   /* ---------------------------------------------------------------- en-tête patient */
   function entete(did, v){
-    var d = D()[did], p = patient(did), voit = EN.voitIdentite(p) || estMedecinDe(did, v);
+    var d = D()[did], p = patient(did), voit = (EN.voitNom ? EN.voitNom(p) : EN.voitIdentite(p)) || estMedecinDe(did, v);   // MODIFIE 0.9.8 : nom visible des services (choix B)
     var nom = voit ? '<b>' + esc(EN.nomComplet(d)) + '</b> · ' : '';
     return '<div style="margin-bottom:8px">' + nom + '<span class="en-id" style="font-size:14px">' + esc(idL(did)) + '</span><div class="mute" style="font-size:13px">' + (d.sexe === '01' ? 'Masculin' : 'Féminin') + ' · ' + age(d.naiss) + ' ans' +
       (v ? ' · venue du ' + esc(new Date(v.debut).toLocaleDateString('fr-FR')) + ' · ' + esc(v.medNom || '') + (v.spec ? ' (' + esc(v.spec) + ')' : '') : '') + '</div></div>';

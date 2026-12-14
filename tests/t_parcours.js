@@ -3,6 +3,7 @@ const H = require('./harness');
 const DIR = process.argv[2], PORT = +process.argv[3] || 8125, OUT = process.argv[4] || '/tmp';
 const log = [], ok = (t, v) => { log.push((v ? 'OK   ' : 'ÉCHEC ') + t); };
 async function glisser(page, depuis, vers){
+  try{ await page.locator(vers).first().scrollIntoViewIfNeeded({timeout:2000}); }catch(e){}   // 0.9.8 : salle de destination visible (encadré d'aide plus long)
   const a = await page.locator(depuis).first().boundingBox(), b = await page.locator(vers).first().boundingBox();
   if(!a || !b) throw new Error('élément introuvable : ' + (!a ? depuis : vers));
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);

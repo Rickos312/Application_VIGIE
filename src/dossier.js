@@ -159,7 +159,7 @@
 
   /* ---------------------------------------------------------------- en-tête patient */
   function entete(did, v){
-    var d = D()[did], p = patient(did), voit = EN.voitIdentite(p) || estMedecinDe(did, v);
+    var d = D()[did], p = patient(did), voit = (EN.voitNom ? EN.voitNom(p) : EN.voitIdentite(p)) || estMedecinDe(did, v);   // MODIFIE 0.9.8 : nom visible des services (choix B)
     var nom = voit ? '<b>' + esc(EN.nomComplet(d)) + '</b> · ' : '';
     return '<div style="margin-bottom:8px">' + nom + '<span class="en-id" style="font-size:14px">' + esc(idL(did)) + '</span><div class="mute" style="font-size:13px">' + (d.sexe === '01' ? 'Masculin' : 'Féminin') + ' · ' + age(d.naiss) + ' ans' +
       (v ? ' · venue du ' + esc(new Date(v.debut).toLocaleDateString('fr-FR')) + ' · ' + esc(v.medNom || '') + (v.spec ? ' (' + esc(v.spec) + ')' : '') : '') + '</div></div>';

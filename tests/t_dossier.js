@@ -66,7 +66,7 @@ const modalTxt = page => page.evaluate(() => (document.getElementById('modal') |
   await attendre(IN, id => PP.ST.pts[id] && PP.ST.pts[id].sal === 'param', pid);
   await IN.evaluate(id => PP.ouvrir(id), pid); await IN.waitForTimeout(200);
   const ti = await modalTxt(IN);
-  ok('Infirmier : « Prendre les paramètres », identité masquée', /Prendre les paramètres/.test(ti) && !/NGUEMA/.test(ti));
+  ok('Infirmier : « Prendre les paramètres », nom du patient visible, pas de n° CNAMGS', /Prendre les paramètres/.test(ti) && /NGUEMA Paul/.test(ti) && !/CNAMGS 0/.test(ti));
   await IN.evaluate(a => { DM.params(a[0], a[1]); document.getElementById('dm_p_temp').value = '55'; DM.paramsOk(a[0], a[1]); }, [DID, VID]);
   await shot(IN, '1_parametres');
   ok('Valeur impossible refusée (température 55 °C)', /impossible/.test(await IN.evaluate(() => document.getElementById('dm_perr').textContent)));
@@ -140,7 +140,7 @@ const modalTxt = page => page.evaluate(() => (document.getElementById('modal') |
   await attendre(L, id => PP.ST.pts[id] && PP.ST.pts[id].sal === 'x:labo', pid);
   await L.evaluate(id => PP.ouvrir(id), pid); await L.waitForTimeout(200);
   const tl = await modalTxt(L);
-  ok('Laboratoire : « Saisir les résultats », pas d\'identité ni de consultation', /Saisir les résultats/.test(tl) && !/NGUEMA|Pneumopathie|Pénicilline/.test(tl));
+  ok('Laboratoire : « Saisir les résultats », nom visible, ni consultation ni allergies', /Saisir les résultats/.test(tl) && /NGUEMA Paul/.test(tl) && !/Pneumopathie|Pénicilline/.test(tl));
   await L.evaluate(id => DM.resultats(id), pid); await L.waitForTimeout(200);
   await shot(L, '6_resultats_labo');
   ok('Résultats : destinataire = médecin prescripteur', /Dr Sylvie MINTSA/.test(await modalTxt(L)));
