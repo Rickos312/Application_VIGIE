@@ -84,6 +84,19 @@
     return l;
   }
   function partLigne(l){ return deuxTarifs(l) && l.tarif === 'avec' ? Math.max(0, (+l.ts || 0) - (+l.ta || 0)) : 0; }   // AJOUTE (14/12/2026) : part à réclamer à la CNAMGS
+  /* AJOUTE (cahier des charges §3.3) : assurances et mutuelles complémentaires. La part de l'organisme s'applique au montant
+     restant au patient après le choix du tarif CNAMGS ; l.mt0 = montant avant assurance, l.partA = part de l'assurance, l.mt = part du patient */
+  var ASSUR_DEFAUT = ['ASCOMA', 'Gras Savoye', 'AXA', 'NSIA', 'Ogar'];   // AJOUTE : organismes proposés, taux 80 % modifiable par l'administrateur
+  function assurances(){ var a = S.settings && S.settings.assurances; return Array.isArray(a) ? a : ASSUR_DEFAUT.map(function(n, i){ return {id:'as' + (i + 1), nom:n, taux:80, actif:true}; }); }   // AJOUTE
+  CA.assurances = assurances;   // AJOUTE
+  function baseLigne(l){ if(deuxTarifs(l)){ tarifLigne(l); return l.tarif === 'avec' ? +l.ta || 0 : +l.ts || 0; } return l.mt0 !== undefined && l.mt0 !== null ? +l.mt0 || 0 : +l.mt || 0; }   // AJOUTE : montant avant assurance
+  function assurLigne(v, l){   // AJOUTE : part de l'assurance sur une ligne encore à payer (une ligne payée ne change plus)
+    if(!v || !l || l.etat !== 'du' || l.annulDem) return;
+    var b = baseLigne(l), a = v.assur && +v.assur.taux > 0 ? Math.round(b * Math.min(100, +v.assur.taux) / 100) : 0;
+    l.mt0 = b; l.partA = a; l.org = a ? v.assur.nom : null; l.mt = b - a;   // null et 0 plutôt que delete (fusion des documents)
+  }
+  function assurVenue(v){ (v ? v.lignes : []).forEach(function(l){ assurLigne(v, l); }); }   // AJOUTE
+  CA.assurVenue = assurVenue;   // AJOUTE
   function nomHosp(l){ return l.k === 'soin' ? 'Soin infirmier' : (l.lit === 'vip' ? 'Nuit en lit VIP' : 'Nuit en lit standard'); }   // AJOUTE (14/12/2026) : ligne du bilan de l'hospitalisation
   function numRecu(){ var d = new Date(); return String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()) + '-' + Math.random().toString(36).slice(2, 4).toUpperCase(); }
   function msg(logins, txt){ try{ if(window.VG && VG.envoyerAuto && logins.length) VG.envoyerAuto(logins, txt, 'normal'); }catch(e){} }
@@ -103,7 +116,7 @@
   function ajouterLigne(p, o){
     var v = venue(p); if(!v) return null;
     var l = Object.assign({id:'l' + uid(), etat:'du', cree:maint(), par:USER.nom}, o);
-    v.lignes.push(l); return l;
+    v.lignes.push(l); assurLigne(v, l); return l;   // MODIFIE (§3.3) : + part de l'assurance de la venue (SUPPRIME : v.lignes.push(l); return l;)
   }
   // AJOUTE : ligne d'examen avec ses deux tarifs ; « sans CNAMGS » tant que la caisse n'a pas choisi
   function ligneExamen(p, x, dest){
@@ -149,19 +162,23 @@
   /* ---------------------------------------------------------------- encaissement et reçu */
   function factureHTML(p, edit){
     var v = venue(p); if(!v) return '';
+    assurVenue(v);   // AJOUTE (§3.3) : part de l'assurance à jour (tarifs, organisme)
+    var pa = v.lignes.reduce(function(a, l){ return a + (l.etat === 'du' || (l.etat === 'paye' && l.partA) ? +l.partA || 0 : 0); }, 0);   // AJOUTE (§3.3) : part de l'assurance sur la facture
     var lig = v.lignes.map(function(l){
       if(deuxTarifs(l)) tarifLigne(l);   // MODIFIE (14/12/2026) : examens, nuits et soins (SUPPRIME : if(l.k === 'exam'))
       var et = l.etat === 'paye' ? '<span class="ca-ok">Payé à ' + I.heure(l.pay.t) + ' (' + esc(l.pay.mode) + ')</span><br><span class="mute" style="font-size:11px">reçu ' + esc(l.pay.recu) + '</span>' : '<span class="ca-du">À payer</span>';
       if(l.annulDem) et += '<br><span class="ca-at">Annulation demandée</span>';
       var act = '';
       if(edit && l.etat === 'paye' && !l.annulDem) act = ' <button class="btn sm" onclick="CA.annuler(\'' + p.id + '\',\'' + l.id + '\')">Annuler</button>';
-      return '<tr><td>' + (edit && l.etat === 'du' ? '<input type="checkbox" name="ca_l" value="' + l.id + '" checked onchange="CA.majTotal(\'' + p.id + '\')">' : '') + '</td><td>' + esc(l.svc) + '</td><td>' + esc(l.lib) + (l.mt ? '' : ' <span class="ca-at">tarif à fixer</span>') + (deuxTarifs(l) ? choixTarifHTML(p, l, edit) : '') + '</td><td class="n">' + F(l.mt) + '</td><td>' + et + act + '</td></tr>';   // MODIFIE (14/12/2026) : choix du tarif aussi sur les nuits et les soins (SUPPRIME : l.k === 'exam' ?)
+      return '<tr><td>' + (edit && l.etat === 'du' ? '<input type="checkbox" name="ca_l" value="' + l.id + '" checked onchange="CA.majTotal(\'' + p.id + '\')">' : '') + '</td><td>' + esc(l.svc) + '</td><td>' + esc(l.lib) + (l.mt || l.partA ? '' : ' <span class="ca-at">tarif à fixer</span>') + (deuxTarifs(l) ? choixTarifHTML(p, l, edit) : '') + (l.partA ? '<br><span class="mute" style="font-size:11px">Part ' + esc(l.org || 'assurance') + ' : ' + F(l.partA) + ' (sur ' + F(l.mt0) + ')</span>' : '') + '</td><td class="n">' + F(l.mt) + '</td><td>' + et + act + '</td></tr>';   // MODIFIE (14/12/2026) : choix du tarif aussi sur les nuits et les soins (SUPPRIME : l.k === 'exam' ?)
     }).join('');
     var nh = nuitsAFacturer(p), d = EN.D()[p.dossier], pc = v.lignes.reduce(function(a, l){ return a + (l.k === 'exam' && l.tarif === 'avec' ? l.ts - l.ta : 0); }, 0);   // MODIFIE : + n° CNAMGS et part CNAMGS (choix du tarif des examens)
     var ph = v.lignes.reduce(function(a, l){ return a + (l.k !== 'exam' ? partLigne(l) : 0); }, 0);   // AJOUTE (14/12/2026) : part CNAMGS des nuits et des soins ; choixTarifHTML aussi sur les nuits et les soins (MODIFIE ligne « deuxTarifs(l) ? choixTarifHTML »)
     return '<div class="card ca-f" style="margin-top:10px;padding:10px"><b>Facture</b>' + (d && v.lignes.some(function(l){ return deuxTarifs(l); }) ? ' <span class="mute" style="font-size:12px">· ' + (d.cnamgs ? 'n° CNAMGS du patient : ' + esc(d.cnamgs) : 'pas de n° CNAMGS dans la fiche') + '</span>' : '') + (v.resteDu ? ' <span class="ca-du">(sortie avec reste dû)</span>' : '') +   // MODIFIE (14/12/2026) : n° CNAMGS affiché dès qu'une ligne a deux tarifs
       '<div style="overflow-x:auto"><table><tr><th></th><th>Service</th><th>Prestation</th><th>Montant</th><th>État</th></tr>' + (lig || '<tr><td colspan="5" class="mute">Aucune prestation.</td></tr>') + '</table></div>' +
+      '<div class="row" style="gap:8px;margin:6px 0;font-size:13px;flex-wrap:wrap"><span>Assurance / mutuelle : ' + (v.assur ? '<b>' + esc(v.assur.nom) + '</b> (' + v.assur.taux + ' %)' + (v.assur.num ? ' · n° adhérent ' + esc(v.assur.num) : '') : '<span class="mute">aucune</span>') + '</span>' + (edit ? '<button class="btn sm" onclick="CA.assurance(\'' + p.id + '\')">' + (v.assur ? 'Changer l\'assurance' : 'Ajouter une assurance') + '</button>' : '') + '</div>' +   // AJOUTE (§3.3)
       '<div class="ca-tot"><span>Total ' + F(total(v)) + '</span><span>Payé ' + F(total(v) - reste(v)) + '</span><b>Reste ' + F(reste(v)) + '</b></div>' +
+      (pa ? '<div class="ca-tot mute" style="font-size:12px">Part de l\'assurance (à réclamer à ' + esc(v.assur ? v.assur.nom : 'l\'organisme') + ') : ' + F(pa) + '</div>' : '') +   // AJOUTE (§3.3)
       (pc ? '<div class="ca-tot mute" style="font-size:12px">Part CNAMGS des examens (à réclamer à la CNAMGS) : ' + F(pc) + '</div>' : '') +   // AJOUTE
       (ph ? '<div class="ca-tot mute" style="font-size:12px">Part CNAMGS de l\'hospitalisation, nuits et soins (à réclamer à la CNAMGS) : ' + F(ph) + '</div>' : '') +   // AJOUTE (14/12/2026)
       (nh.n > 0 ? '<div class="pp-warn" style="margin:6px 0">Hospitalisation : ' + nh.n + ' nuit(s) pas encore facturée(s). <button class="btn sm" onclick="CA.nuits(\'' + p.id + '\')">Facturer les nuits</button></div>' : '') +
@@ -180,10 +197,36 @@
     if(!estCaisse()) return toast('Seule la caisse choisit le tarif.');   // SÉCURITÉ
     var p = P(pid), v = venue(p), l = v && v.lignes.find(function(x){ return x.id === lid; }); if(!l || !deuxTarifs(l) || l.etat !== 'du' || l.annulDem) return;   // SÉCURITÉ : une ligne payée ne change plus ; MODIFIE (14/12/2026) : examens, nuits et soins (SUPPRIME : l.k !== 'exam')
     tarifLigne(l); l.tarif = choix === 'avec' ? 'avec' : 'sans'; l.mt = l.tarif === 'avec' ? l.ta : l.ts; l.partC = l.tarif === 'avec' ? l.ts - l.ta : 0; l.tarifPar = USER.nom; l.tarifT = maint();
+    assurLigne(v, l);   // AJOUTE (§3.3) : la part de l'assurance porte sur le tarif choisi
     var d = EN.D()[p.dossier];
     journal('Tarif ' + (l.tarif === 'avec' ? 'avec CNAMGS' : 'sans CNAMGS') + (l.k === 'exam' ? '' : ' (prise en charge)') + ' pour ' + l.lib + ' (' + F(l.mt) + ') : ' + idL(p.dossier) + (l.tarif === 'avec' && !(d && d.cnamgs) ? ', sans n° CNAMGS dans la fiche' : ''));   // MODIFIE (14/12/2026) : + « (prise en charge) » pour une nuit ou un soin
     save(); I.ecrire(p); PP.ouvrir(pid);
     if(l.tarif === 'avec' && !(d && d.cnamgs)) toast('Attention : pas de n° CNAMGS dans la fiche du patient.');
+  };
+  /* AJOUTE (§3.3) : la caisse rattache la venue à une assurance ou une mutuelle (n° d'adhérent) ; proposée à la venue suivante */
+  CA.assurance = function(pid){
+    if(!estCaisse()) return toast('Seule la caisse choisit l\'assurance.');   // SÉCURITÉ
+    var p = P(pid), v = venue(p); if(!v) return;
+    var d = EN.D()[p.dossier] || {}, cur = v.assur || d.assurDef || {}, L = assurances().filter(function(a){ return a.actif !== false && a.nom; });
+    modal('Assurance ou mutuelle', '<p class="mute" style="margin-top:0;font-size:13px">La part de l\'organisme s\'applique à chaque ligne encore à payer, après le choix du tarif CNAMGS. Les lignes déjà payées ne changent pas.</p>' +
+      '<label style="font-size:13px;font-weight:600">Organisme<select id="ca_as" style="width:100%;margin-top:4px"><option value="">Aucune (le patient paie tout)</option>' + L.map(function(a){ return '<option value="' + esc(a.id) + '"' + (cur.id === a.id ? ' selected' : '') + '>' + esc(a.nom) + ' (' + a.taux + ' % pris en charge)</option>'; }).join('') + '</select></label>' +
+      '<label style="font-size:13px;font-weight:600;display:block;margin-top:8px">N° d\'adhérent<input id="ca_asn" maxlength="30" style="width:100%;margin-top:4px" value="' + esc(cur.num || '') + '"></label>',
+      '<button class="btn" onclick="PP.ouvrir(\'' + pid + '\')">Retour</button><button class="btn pri" onclick="CA.assuranceOk(\'' + pid + '\')">Enregistrer</button>');
+  };
+  CA.assuranceOk = function(pid, id, num){
+    if(!estCaisse()) return toast('Seule la caisse choisit l\'assurance.');   // SÉCURITÉ
+    var p = P(pid), v = venue(p); if(!v) return;
+    if(id === undefined) id = (document.getElementById('ca_as') || {}).value || '';
+    if(num === undefined) num = (document.getElementById('ca_asn') || {}).value || '';
+    var a = id ? assurances().find(function(x){ return x.id === id && x.actif !== false; }) : null;
+    if(id && !a) return toast('Organisme inconnu.');
+    num = String(num).trim().slice(0, 30);
+    v.assur = a ? {id:a.id, nom:a.nom, taux:Math.max(0, Math.min(100, +a.taux || 0)), num:num, par:USER.nom, t:maint()} : null;
+    var d = EN.D()[p.dossier]; if(d) d.assurDef = a ? {id:a.id, num:num} : null;
+    assurVenue(v);
+    journal(a ? 'Assurance ' + a.nom + ' (' + v.assur.taux + ' %) pour ' + idL(p.dossier) : 'Assurance retirée pour ' + idL(p.dossier));
+    save(); I.ecrire(p); PP.ouvrir(pid);
+    return v.assur;
   };
   CA.majTotal = function(pid){
     var v = venue(P(pid)), z = document.getElementById('ca_sel'); if(!v || !z) return;
@@ -194,11 +237,12 @@
     if(!estCaisse()) return toast('Seule la caisse encaisse.');   // SÉCURITÉ
     var p = P(pid), v = venue(p); if(!v) return;
     var ids = Array.prototype.map.call(document.querySelectorAll('input[name="ca_l"]:checked'), function(x){ return x.value; });
+    assurVenue(v);   // AJOUTE (§3.3) : parts de l'assurance à jour avant l'encaissement
     var L = v.lignes.filter(function(l){ return ids.indexOf(l.id) > -1 && l.etat === 'du'; });
     if(!L.length) return toast('Cochez au moins une ligne à payer.');
     var mode = (document.getElementById('ca_mode') || {}).value || 'Espèces', t = maint(), n = numRecu(), c = C();
     L.forEach(function(l){ l.etat = 'paye'; l.pay = {mode:mode, t:t, recu:n, par:USER.nom}; });
-    var r = {n:n, t:t, pid:p.dossier, vid:v.id, num:p.num, mode:mode, lignes:L.map(function(l){ var o = {id:l.id, svc:l.svc, lib:l.lib, mt:l.mt, k:l.k}; if(l.k === 'exam'){ tarifLigne(l); o.ex = l.ex; o.tarif = l.tarif; o.partC = l.tarif === 'avec' ? l.ts - l.ta : 0; } else if(deuxTarifs(l)){ tarifLigne(l); o.tarif = l.tarif; o.partC = partLigne(l); o.nb = l.nb || 1; o.lit = l.lit || ''; } return o; }), total:L.reduce(function(a, l){ return a + l.mt; }, 0), session:c.session, par:USER.nom, parLogin:USER.login};
+    var r = {n:n, t:t, pid:p.dossier, vid:v.id, num:p.num, mode:mode, lignes:L.map(function(l){ var o = {id:l.id, svc:l.svc, lib:l.lib, mt:l.mt, k:l.k, partA:+l.partA || 0, org:l.org || null}; if(l.k === 'exam'){ tarifLigne(l); o.ex = l.ex; o.tarif = l.tarif; o.partC = l.tarif === 'avec' ? l.ts - l.ta : 0; } else if(deuxTarifs(l)){ tarifLigne(l); o.tarif = l.tarif; o.partC = partLigne(l); o.nb = l.nb || 1; o.lit = l.lit || ''; } return o; }), total:L.reduce(function(a, l){ return a + l.mt; }, 0), session:c.session, par:USER.nom, parLogin:USER.login, assur:v.assur ? {nom:v.assur.nom, taux:v.assur.taux, num:v.assur.num || ''} : null};   // MODIFIE (§3.3) : + assur ; lignes du reçu + partA, org
     c.recus.push(r);   // MODIFIE : les lignes d'examen du reçu portent le tarif choisi (sans / avec CNAMGS) et la part CNAMGS ; MODIFIE (14/12/2026) : nuits et soins aussi (tarif, part CNAMGS, nombre de nuits, lit)
     journal('Paiement de ' + F(r.total) + ' (' + mode + ') pour ' + idL(p.dossier) + ', reçu ' + n);
     save();
@@ -225,11 +269,12 @@
     var r = C().recus.find(function(x){ return x.n === n; }); if(!r) return;
     var d = EN.D()[r.pid], hop = (S.settings && S.settings.hopital) || (S.etab && S.etab.nom) || '';
     var corps = '<div class="precu" id="ca_recu"><h2>' + esc(hop) + '</h2><div>Reçu n° <b>' + esc(r.n) + '</b></div><div>' + new Date(r.t).toLocaleString('fr-FR') + '</div><div>Patient : ' + esc(idL(r.pid)) + (d ? ' · ' + esc(EN.nomComplet(d)) : '') + '</div>' +
-      '<table style="margin-top:6px">' + r.lignes.map(function(l){ return '<tr><td>' + esc(l.svc) + ' · ' + esc(l.lib) + (l.k === 'exam' && l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'tarif CNAMGS' : 'sans CNAMGS') + ')</i>' : (l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'prise en charge CNAMGS' : 'sans prise en charge') + ')</i>' : '')) + '</td><td class="n">' + F(l.mt) + '</td></tr>'; }).join('') + '<tr><td><b>Total payé</b></td><td class="n"><b>' + F(r.total) + '</b></td></tr>' + (partRecu(r) ? '<tr><td>Part CNAMGS (non payée par le patient)</td><td class="n">' + F(partRecu(r)) + '</td></tr>' : '') + '</table>' +   // MODIFIE (14/12/2026) : tarif des nuits et soins sur le reçu
+      '<table style="margin-top:6px">' + r.lignes.map(function(l){ return '<tr><td>' + esc(l.svc) + ' · ' + esc(l.lib) + (l.k === 'exam' && l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'tarif CNAMGS' : 'sans CNAMGS') + ')</i>' : (l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'prise en charge CNAMGS' : 'sans prise en charge') + ')</i>' : '')) + '</td><td class="n">' + F(l.mt) + '</td></tr>'; }).join('') + '<tr><td><b>Total payé</b></td><td class="n"><b>' + F(r.total) + '</b></td></tr>' + (partRecu(r) ? '<tr><td>Part CNAMGS (non payée par le patient)</td><td class="n">' + F(partRecu(r)) + '</td></tr>' : '') + (assurRecu(r) ? '<tr><td>Part ' + esc(r.assur ? r.assur.nom : 'assurance') + (r.assur && r.assur.num ? ' (n° ' + esc(r.assur.num) + ')' : '') + ' (non payée par le patient)</td><td class="n">' + F(assurRecu(r)) + '</td></tr>' : '') + '</table>' +   // AJOUTE (§3.3) : part de l'assurance   // MODIFIE (14/12/2026) : tarif des nuits et soins sur le reçu
       '<div style="margin-top:4px">Mode : ' + esc(r.mode) + ' · Caisse : ' + esc(r.par) + '</div></div>';
     var p = EN.ppDuDossier(r.pid);   // MODIFIE (reçu ci-dessus) : tarif de chaque examen et part CNAMGS ; MODIFIE (14/12/2026) : tarif des nuits et des soins
     modal('Reçu de paiement', corps, '<button class="btn" onclick="CA.imprimerRecu(\'' + r.n + '\')">Imprimer le reçu</button>' + (p ? '<button class="btn pri" onclick="closeM();PP.ouvrir(\'' + p.id + '\')">Retour au patient</button>' : '') + '<button class="btn" onclick="closeM()">Fermer</button>');
   };
+  function assurRecu(r){ return (r.lignes || []).reduce(function(a, l){ return a + (+l.partA || 0); }, 0); }   // AJOUTE (§3.3)
   function partRecu(r){ return (r.lignes || []).reduce(function(a, l){ return a + (+l.partC || 0); }, 0); }   // AJOUTE
   CA.imprimerRecu = function(n){ var z = document.getElementById('ca_recu'); if(z) EN.imprimer(z.outerHTML); };
 
@@ -247,6 +292,7 @@
     var a = {id:'a' + uid(), t:maint(), pid:p.dossier, vid:v.id, lid:lid, lib:l.lib, mt:l.mt, mode:l.pay.mode, recu:l.pay.recu, motif:m.slice(0, 300), dem:USER.nom, demLogin:USER.login, etat:'attente'};
     if(l.k === 'exam'){ tarifLigne(l); a.k = 'exam'; a.ex = l.ex; a.tarif = l.tarif; a.partC = l.tarif === 'avec' ? l.ts - l.ta : 0; }   // AJOUTE : examen annulé retiré du bilan des examens
     else if(deuxTarifs(l)){ tarifLigne(l); a.k = l.k; a.tarif = l.tarif; a.partC = partLigne(l); a.nb = l.nb || 1; a.lit = l.lit || ''; }   // AJOUTE (14/12/2026) : nuit ou soin annulé retiré du bilan de l'hospitalisation
+    a.partA = +l.partA || 0; a.org = l.org || null;   // AJOUTE (§3.3) : part de l'assurance retirée du bilan si l'annulation est validée
     C().annul.push(a); l.annulDem = a.id;
     journal('Demande d\'annulation : ' + l.lib + ' (' + F(l.mt) + ', reçu ' + l.pay.recu + ') pour ' + idL(p.dossier) + ', motif : ' + a.motif);
     save(); msg(comptesRole(function(c){ return c.role === 'daf'; }), 'Demande d\'annulation de paiement à valider : ' + l.lib + ', ' + F(l.mt) + ', reçu ' + l.pay.recu + ', patient ' + idL(p.dossier) + '. Motif : ' + a.motif + '. Page « Caisse et recettes ».');
@@ -268,7 +314,7 @@
   function stats(session){
     var c = C(), R = c.recus.filter(function(r){ return r.session === session; }), A = c.annul.filter(function(a){ return a.etat === 'validee' && a.sessionV === session; });
     var pm = MODES.map(function(m){ var enc = R.filter(function(r){ return r.mode === m; }).reduce(function(s, r){ return s + r.total; }, 0), ann = A.filter(function(a){ return a.mode === m; }).reduce(function(s, a){ return s + a.mt; }, 0); return {m:m, enc:enc, ann:ann, net:enc - ann}; });
-    return {R:R, A:A, pm:pm, net:pm.reduce(function(s, x){ return s + x.net; }, 0), esp:pm[0].net, ex:bilanExamens(R, A), hosp:bilanHosp(R, A)};   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + bilan de l'hospitalisation
+    return {R:R, A:A, pm:pm, net:pm.reduce(function(s, x){ return s + x.net; }, 0), esp:pm[0].net, ex:bilanExamens(R, A), hosp:bilanHosp(R, A), assur:bilanAssur(R, A)};   // MODIFIE (§3.3) : + bilan des assurances   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + bilan de l'hospitalisation
   }
   /* AJOUTE : bilan des examens payés, par examen et par tarif (annulations validées déduites) */
   function bilanExamens(R, A){
@@ -288,6 +334,21 @@
     return Object.keys(m).map(function(k){ return m[k]; }).filter(function(x){ return x.nb; }).sort(function(a, b){ return a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : a.tarif < b.tarif ? 1 : -1; });
   }
   CA.bilanHosp = bilanHosp;   // AJOUTE (14/12/2026)
+  /* AJOUTE (§3.3) : part des assurances par organisme (reçus moins annulations validées) ; nb = reçus concernés */
+  function bilanAssur(R, A){
+    var m = {};
+    function x(org){ return m[org] = m[org] || {org:org, nb:0, partA:0, paye:0}; }
+    R.forEach(function(r){ var vu = {}; r.lignes.forEach(function(l){ if(+l.partA > 0 && l.org){ var o = x(l.org); o.partA += +l.partA; o.paye += +l.mt || 0; if(!vu[l.org]){ vu[l.org] = 1; o.nb++; } } }); });
+    A.forEach(function(a){ if(+a.partA > 0 && a.org){ var o = x(a.org); o.partA -= +a.partA; o.paye -= +a.mt || 0; } });
+    return Object.keys(m).map(function(k){ return m[k]; }).filter(function(o){ return o.partA; }).sort(function(a, b){ return b.partA - a.partA; });
+  }
+  CA.bilanAssur = bilanAssur;   // AJOUTE (§3.3)
+  function tableAssur(L){   // AJOUTE (§3.3)
+    if(!L || !L.length) return '<p class="mute">Aucune part d\'assurance.</p>';
+    var t = L.reduce(function(a, o){ return {nb:a.nb + o.nb, pa:a.pa + o.partA, py:a.py + o.paye}; }, {nb:0, pa:0, py:0});
+    return '<table class="ca-f"><tr><th>Organisme</th><th>Reçus</th><th>Payé par les patients</th><th>Part à réclamer</th></tr>' + L.map(function(o){ return '<tr><td>' + esc(o.org) + '</td><td class="n">' + o.nb + '</td><td class="n">' + F(o.paye) + '</td><td class="n"><b>' + F(o.partA) + '</b></td></tr>'; }).join('') +
+      '<tr><td><b>Total</b></td><td class="n"><b>' + t.nb + '</b></td><td class="n"><b>' + F(t.py) + '</b></td><td class="n"><b>' + F(t.pa) + '</b></td></tr></table><div class="mute" style="font-size:11px">Part à réclamer : montant pris en charge par l\'assurance ou la mutuelle, à facturer à l\'organisme.</div>';
+  }
   function tableExamens(L, hosp){   // AJOUTE ; MODIFIE (14/12/2026) : hosp = tableau de l'hospitalisation (nuits et soins)
     if(!L || !L.length) return '<p class="mute">' + (hosp ? 'Aucune nuit ni aucun soin payé.' : 'Aucun examen payé.') + '</p>';   // MODIFIE (14/12/2026)
     var t = L.reduce(function(a, x){ return {nb:a.nb + x.nb, mt:a.mt + x.mt, pc:a.pc + x.partC}; }, {nb:0, mt:0, pc:0});
@@ -298,7 +359,7 @@
   CA.cloture = function(){
     if(!estCaisse()) return toast('Seule la caisse clôture.');   // SÉCURITÉ
     var c = C(), s = stats(c.session);
-    modal('Clôture de caisse', '<p class="mute" style="margin-top:0">Session n° ' + c.session + ', ouverte le ' + new Date(c.debut).toLocaleString('fr-FR') + ' · ' + s.R.length + ' reçu(s) · ' + s.A.length + ' annulation(s) validée(s)</p>' + tableStats(s) + '<h3 style="font-size:14px;margin:10px 0 4px">Examens</h3>' + tableExamens(s.ex) + '<h3 style="font-size:14px;margin:10px 0 4px">Hospitalisation : nuits et soins</h3>' + tableExamens(s.hosp, true) +   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + hospitalisation
+    modal('Clôture de caisse', '<p class="mute" style="margin-top:0">Session n° ' + c.session + ', ouverte le ' + new Date(c.debut).toLocaleString('fr-FR') + ' · ' + s.R.length + ' reçu(s) · ' + s.A.length + ' annulation(s) validée(s)</p>' + tableStats(s) + '<h3 style="font-size:14px;margin:10px 0 4px">Examens</h3>' + tableExamens(s.ex) + '<h3 style="font-size:14px;margin:10px 0 4px">Hospitalisation : nuits et soins</h3>' + tableExamens(s.hosp, true) + '<h3 style="font-size:14px;margin:10px 0 4px">Assurances et mutuelles</h3>' + tableAssur(s.assur) +   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + hospitalisation ; MODIFIE (§3.3) : + assurances
       '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">Espèces comptées dans le tiroir (F CFA)<input id="ca_esp" type="number" min="0" step="1" style="width:100%;margin-top:4px" oninput="CA.majEcart(' + s.esp + ')"></label><div id="ca_ec" class="mute" style="margin-top:4px">Espèces attendues : ' + F(s.esp) + '</div>',
       '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="CA.clotureOk()">Clôturer la caisse</button>');
   };
@@ -306,18 +367,19 @@
   CA.clotureOk = function(){
     var e = document.getElementById('ca_esp'); if(!e || e.value === '') return toast('Indiquez les espèces comptées.');
     var c = C(), s = stats(c.session), compte = Math.max(0, +e.value || 0), fin = maint();
-    var k = {session:c.session, debut:c.debut, fin:fin, par:USER.nom, pm:s.pm, net:s.net, nbRecus:s.R.length, nbAnnul:s.A.length, esp:s.esp, compte:compte, ecart:compte - s.esp, ex:s.ex, hosp:s.hosp};   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + hospitalisation
+    var k = {session:c.session, debut:c.debut, fin:fin, par:USER.nom, pm:s.pm, net:s.net, nbRecus:s.R.length, nbAnnul:s.A.length, esp:s.esp, compte:compte, ecart:compte - s.esp, ex:s.ex, hosp:s.hosp, assur:s.assur};   // MODIFIE (§3.3) : + assur   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + hospitalisation
     c.clotures.unshift(k); c.session++; c.debut = fin;
     journal('Clôture de caisse, session ' + k.session + ' : ' + F(k.net) + ' net, espèces attendues ' + F(k.esp) + ', comptées ' + F(compte) + ', écart ' + F(k.ecart));
     var kx = (k.ex || []).reduce(function(a, x){ return {nb:a.nb + x.nb, mt:a.mt + x.mt, pc:a.pc + x.partC}; }, {nb:0, mt:0, pc:0});   // AJOUTE
     var kh = (k.hosp || []).reduce(function(a, x){ return {mt:a.mt + x.mt, pc:a.pc + x.partC}; }, {mt:0, pc:0});   // AJOUTE (14/12/2026)
-    save(); msg(comptesRole(function(x){ return x.role === 'daf'; }), 'Clôture de caisse (session ' + k.session + ') : ' + F(k.net) + ' net, ' + k.nbRecus + ' reçu(s), écart espèces ' + F(k.ecart) + (kx.nb ? '. Examens : ' + kx.nb + ' payé(s), ' + F(kx.mt) + ', part CNAMGS à réclamer ' + F(kx.pc) : '') + (kh.mt ? '. Hospitalisation (nuits et soins) : ' + F(kh.mt) + ', part CNAMGS à réclamer ' + F(kh.pc) : '') + '.');   // MODIFIE : + examens ; MODIFIE (14/12/2026) : + hospitalisation
+    var ka = (k.assur || []).map(function(o){ return o.org + ' ' + F(o.partA); });   // AJOUTE (§3.3)
+    save(); msg(comptesRole(function(x){ return x.role === 'daf'; }), 'Clôture de caisse (session ' + k.session + ') : ' + F(k.net) + ' net, ' + k.nbRecus + ' reçu(s), écart espèces ' + F(k.ecart) + (kx.nb ? '. Examens : ' + kx.nb + ' payé(s), ' + F(kx.mt) + ', part CNAMGS à réclamer ' + F(kx.pc) : '') + (kh.mt ? '. Hospitalisation (nuits et soins) : ' + F(kh.mt) + ', part CNAMGS à réclamer ' + F(kh.pc) : '') + (ka.length ? '. Assurances, part à réclamer : ' + ka.join(', ') : '') + '.');   // MODIFIE (§3.3) : + assurances   // MODIFIE : + examens ; MODIFIE (14/12/2026) : + hospitalisation
     CA.voirCloture(k.session);
   };
   CA.voirCloture = function(session){
     var k = C().clotures.find(function(x){ return x.session === session; }); if(!k) return;
     var h = '<div class="precu" id="ca_clo" style="width:auto"><h2>Clôture de caisse · session ' + k.session + '</h2><div>' + new Date(k.debut).toLocaleString('fr-FR') + ' → ' + new Date(k.fin).toLocaleString('fr-FR') + ' · par ' + esc(k.par) + '</div>' + tableStats(k) +
-      '<div style="margin-top:6px">Reçus : ' + k.nbRecus + ' · annulations : ' + k.nbAnnul + '<br>Espèces attendues : ' + F(k.esp) + ' · comptées : ' + F(k.compte) + ' · <b>écart : ' + (k.ecart > 0 ? '+' : '') + F(k.ecart) + '</b></div>' + (k.ex ? '<h3 style="font-size:14px;margin:10px 0 4px">Examens</h3>' + tableExamens(k.ex) : '') + (k.hosp ? '<h3 style="font-size:14px;margin:10px 0 4px">Hospitalisation : nuits et soins</h3>' + tableExamens(k.hosp, true) : '') + '</div>';   // MODIFIE : + examens ; MODIFIE (14/12/2026) : + hospitalisation
+      '<div style="margin-top:6px">Reçus : ' + k.nbRecus + ' · annulations : ' + k.nbAnnul + '<br>Espèces attendues : ' + F(k.esp) + ' · comptées : ' + F(k.compte) + ' · <b>écart : ' + (k.ecart > 0 ? '+' : '') + F(k.ecart) + '</b></div>' + (k.ex ? '<h3 style="font-size:14px;margin:10px 0 4px">Examens</h3>' + tableExamens(k.ex) : '') + (k.hosp ? '<h3 style="font-size:14px;margin:10px 0 4px">Hospitalisation : nuits et soins</h3>' + tableExamens(k.hosp, true) : '') + (k.assur ? '<h3 style="font-size:14px;margin:10px 0 4px">Assurances et mutuelles</h3>' + tableAssur(k.assur) : '') + '</div>';   // MODIFIE (§3.3) : + assurances   // MODIFIE : + examens ; MODIFIE (14/12/2026) : + hospitalisation
     modal('Clôture de caisse', h, '<button class="btn" onclick="EN.imprimer(document.getElementById(\'ca_clo\').outerHTML)">Imprimer</button><button class="btn pri" onclick="closeM()">Fermer</button>');
     render();
   };
@@ -434,6 +496,7 @@
       '<tr><td>Soin infirmier</td><td><input id="ca_so" type="number" min="0" aria-label="Soin sans prise en charge" value="' + t.soin + '"></td><td><input id="ca_soc" type="number" min="0" aria-label="Soin avec prise en charge" value="' + t.soinC + '"></td></tr></table>' +
       '<div class="pp-note">Tarifs proposés : nuit standard 15 000 / 10 000, nuit VIP 25 000 / 18 000, soin 5 000 / 3 000. La caisse choisit le tarif sur chaque ligne.</div></div>' +
       '<div><label>Examens du laboratoire et de l\'imagerie</label><table class="pp-seuils"><tr><th></th><th>Sans CNAMGS</th><th>Avec CNAMGS</th></tr>' + ex.map(function(x, i){ var tx = tarifsExamen(x); return '<tr><td>' + esc(x) + '</td><td><input type="number" min="0" class="ca_ex" data-n="' + esc(x) + '" aria-label="' + esc(x) + ' sans CNAMGS" value="' + (tx.sans || '') + '"></td><td><input type="number" min="0" class="ca_exc" data-n="' + esc(x) + '" aria-label="' + esc(x) + ' avec CNAMGS" value="' + (tx.avec || '') + '"></td></tr>'; }).join('') + '</table><div class="pp-note">Deux tarifs par examen : sans CNAMGS et avec CNAMGS (montant payé par l\'assuré). La caisse choisit le tarif à chaque examen. Un tarif vide apparaît « tarif à fixer » sur la facture.</div></div></div>' +   // MODIFIE : deux tarifs (sans / avec CNAMGS)
+      '<label style="margin-top:12px">Assurances et mutuelles (complémentaires)</label><table class="pp-seuils"><tr><th>Organisme</th><th>Taux pris en charge (%)</th><th>Actif</th></tr>' + assurances().concat([{id:'', nom:'', taux:80, actif:true}, {id:'', nom:'', taux:80, actif:true}]).map(function(a){ return '<tr class="ca_asr" data-id="' + esc(a.id) + '"><td><input class="ca_asnom" maxlength="40" aria-label="Organisme" value="' + esc(a.nom) + '" placeholder="Nouvel organisme"></td><td><input class="ca_astx" type="number" min="0" max="100" aria-label="Taux" value="' + (+a.taux || 0) + '"></td><td><input class="ca_asac" type="checkbox" aria-label="Actif"' + (a.actif !== false ? ' checked' : '') + '></td></tr>'; }).join('') + '</table><div class="pp-note">La part de l\'organisme s\'applique au montant restant au patient, après le tarif CNAMGS. La caisse choisit l\'organisme du patient sur la facture.</div>' +   // AJOUTE (§3.3)
       '<button class="btn pri" style="width:100%;margin-top:12px" onclick="CA.enregTarifs()">Enregistrer les tarifs</button></div>';
   };
   CA.enregTarifs = function(){
@@ -445,6 +508,8 @@
     var vN = function(id, d){ var e = document.getElementById(id); return e && e.value !== '' ? Math.max(0, +e.value || 0) : d; };   // AJOUTE (14/12/2026) : champ vide = tarif proposé
     S.settings.tarifs = {ex:ex, exC:exC, nuitStd:vN('ca_ns', t.nuitStd), nuitStdC:vN('ca_nsc', t.nuitStdC), nuitVip:vN('ca_nv', t.nuitVip), nuitVipC:vN('ca_nvc', t.nuitVipC), soin:vN('ca_so', t.soin), soinC:vN('ca_soc', t.soinC), regle:r && r.value === '24h' ? '24h' : 'minuit'};   // MODIFIE (14/12/2026) : + tarifs avec prise en charge
     S.settings.codeHop = code;
+    var as = []; document.querySelectorAll('.ca_asr').forEach(function(r){ var nom = r.querySelector('.ca_asnom').value.trim().slice(0, 40); if(!nom) return; as.push({id:r.dataset.id || 'as' + uid(), nom:nom, taux:Math.max(0, Math.min(100, Math.round(+r.querySelector('.ca_astx').value || 0))), actif:r.querySelector('.ca_asac').checked}); });   // AJOUTE (§3.3)
+    if(document.querySelector('.ca_asr')) S.settings.assurances = as;   // AJOUTE (§3.3)
     // MODIFIE ci-dessus : S.settings.tarifs.exC (tarifs avec CNAMGS)
     journal('Tarifs de la caisse enregistrés (règle des nuits : ' + (S.settings.tarifs.regle === '24h' ? 'tranche de 24 h' : 'minuit') + ', code ' + code + ')');
     save(); toast('Tarifs enregistrés.'); render();
@@ -473,6 +538,7 @@
       '<h2 style="margin-top:14px">Session en cours</h2>' + tableStats(s) + '</div>' +
       '<div class="card"><h2>Examens payés aujourd\'hui (sans / avec CNAMGS)</h2>' + tableExamens(exJ) + '</div>' +   // AJOUTE
       '<div class="card"><h2>Hospitalisation payée aujourd\'hui : nuits et soins (sans / avec prise en charge)</h2>' + tableExamens(hoJ, true) + '</div>' +   // AJOUTE (14/12/2026)
+      '<div class="card"><h2>Part des assurances à réclamer par organisme</h2>' + tableAssur(bilanAssur(c.recus, c.annul.filter(function(a){ return a.etat === 'validee'; }))) + '<p class="mute" style="font-size:12px">Tous les reçus depuis l\'ouverture de la caisse. Aujourd\'hui : ' + F(bilanAssur(Rj, Aj).reduce(function(a, o){ return a + o.partA; }, 0)) + '.</p></div>' +   // AJOUTE (§3.3)
       '<div class="card"><h2>Clôtures de caisse</h2>' + (c.clotures.length ? '<table class="ca-f"><tr><th>Session</th><th>Fin</th><th>Net</th><th>Écart espèces</th><th></th></tr>' + c.clotures.slice(0, 40).map(function(k){ return '<tr><td>' + k.session + '</td><td>' + new Date(k.fin).toLocaleString('fr-FR') + '<br><span class="mute">' + esc(k.par) + '</span></td><td class="n">' + F(k.net) + '</td><td class="n ' + (k.ecart ? 'ca-du' : 'ca-ok') + '">' + (k.ecart > 0 ? '+' : '') + F(k.ecart) + '</td><td><button class="btn sm" onclick="CA.voirCloture(' + k.session + ')">Voir</button></td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucune clôture.</p>') + '</div>' +
       '<div class="card"><h2>Derniers reçus</h2>' + (c.recus.length ? '<table class="ca-f">' + c.recus.slice(-30).reverse().map(function(r){ return '<tr><td>' + new Date(r.t).toLocaleString('fr-FR') + '<br><span class="mute">' + esc(r.n) + '</span></td><td>' + esc(idL(r.pid)) + '</td><td>' + esc(r.mode) + '</td><td class="n">' + F(r.total) + '</td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucun reçu.</p>') + '</div>' +
       (dus.length ? '<div class="card"><h2>Restes dus après la sortie</h2><table class="ca-f">' + dus.map(function(x){ return '<tr><td>' + esc(idL(x.id)) + '</td><td>' + new Date(x.v.fin).toLocaleDateString('fr-FR') + '</td><td class="n ca-du">' + F(x.r) + '</td></tr>'; }).join('') + '</table></div>' : '') +
