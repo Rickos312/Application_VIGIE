@@ -33,7 +33,7 @@
     // AJOUTE 0.9.8 : sous-comptes du grand compte « Parcours du patient » (comptes.js)
     enrolement:{nom:"Bureau d'enrôlement",         txt:"enregistre le patient à son arrivée (salle d'accueil), fait les formalités et la sortie"},   // AJOUTE 0.9.8
     caisse:    {nom:'Caisse',                      txt:"encaisse les prestations du patient (salle d'admission, en attendant la case Caisse)"},   // AJOUTE 0.9.8
-    infirmier: {nom:'Infirmier',                   txt:"soigne les patients hospitalisés de son service et suit les lits"}   // AJOUTE 0.9.8
+    infirmier: {nom:'Infirmier',                   txt:"prend les paramètres du patient avant le médecin, soigne les patients hospitalisés et suit les lits"}   // AJOUTE 0.9.8 (MODIFIE 0.9.8 étape 2 : + paramètres)
   };
   Object.keys(RPP).forEach(function(r){ if(!ROLES[r]) ROLES[r] = {nom:RPP[r].nom, menu:['parc', 'msg']}; });
   ['dg', 'admin', 'major', 'chef'].forEach(function(r){
@@ -90,7 +90,7 @@
   function moi(){ return (USER && compteDe(USER.login)) || USER || {}; }
 
   /* ---------- organisation du parcours (enregistrée avec l'hôpital) ---------- */
-  var SEUILS_DEF = {accueil:[15, 30], admission:[20, 45], caisse:[15, 30], consult:[60, 120], examen:[60, 120], pharma:[20, 45]};   // MODIFIE 0.9.8 : + caisse
+  var SEUILS_DEF = {accueil:[15, 30], admission:[20, 45], caisse:[15, 30], param:[15, 30], consult:[60, 120], examen:[60, 120], pharma:[20, 45]};   // MODIFIE 0.9.8 : + caisse
   var EX_LABO = ['Prise de sang', 'Bilan sanguin', "Analyse d'urine", 'Test rapide (paludisme, glycémie)'];
   var EX_IMG = ['Radiographie', 'Échographie', 'Scanner', 'IRM'];
   var DEFAUT = {k:'', c:null};
@@ -131,6 +131,7 @@
     if(c.combine) L.push({id:'accueil', nom:'Accueil et Admission', type:'accueil', court:'Accueil et Admission'});
     else { L.push({id:'accueil', nom:'Accueil', type:'accueil'}); L.push({id:'admission', nom:'Admission', type:'admission'}); }
     if(c.caisse !== false) L.push({id:'caisse', nom:'Caisse', type:'caisse'});   // AJOUTE 0.9.8 : case Caisse, à côté de l'admission
+    if(c.param !== false) L.push({id:'param', nom:'Prise des paramètres', court:'Paramètres', type:'param'});   // AJOUTE 0.9.8 étape 2 : l'infirmier prend les paramètres avant le médecin
     c.specs.forEach(function(s){ L.push({id:'c:' + norm(s), nom:'Consultation ' + s, court:s, type:'consult', spec:s}); });
     if(c.labo) L.push({id:'x:labo', nom:'Laboratoire', type:'examen', ex:c.exLabo});
     if(c.img) L.push({id:'x:img', nom:'Imagerie (radiologie)', court:'Imagerie', type:'examen', ex:c.exImg});
@@ -147,6 +148,7 @@
     if(id === 'x:labo') return 'Laboratoire'; if(id === 'x:img') return 'Imagerie';
     if(id === 'hospit') return 'Hospitalisation'; if(id === 'pharma') return 'Pharmacie';
     if(id === 'caisse') return 'Caisse';   // AJOUTE 0.9.8
+    if(id === 'param') return 'Prise des paramètres';   // AJOUTE 0.9.8 étape 2
     return id;
   }
   function typeDe(id){ var s = salle(id); if(s) return s.type; if(String(id).indexOf('c:') === 0) return 'consult'; if(String(id).indexOf('x:') === 0) return 'examen'; return id; }
@@ -167,7 +169,7 @@
     if(r === 'pharma') L.push('pharma');
     if(r === 'enrolement'){ L.push('accueil'); L.push(salleAdm()); }   // AJOUTE 0.9.8 : l'enrôlement tient l'accueil (et fait la sortie à l'admission)
     if(r === 'caisse') L.push(salle('caisse') ? 'caisse' : salleAdm());   // MODIFIE 0.9.8 : la caisse tient la case Caisse
-    if(r === 'infirmier') L.push('hospit');   // AJOUTE 0.9.8 : l'infirmier suit les patients hospitalisés
+    if(r === 'infirmier'){ L.push('param'); L.push('hospit'); }   // AJOUTE 0.9.8 : l'infirmier prend les paramètres (étape 2) et suit les patients hospitalisés
     (c.postes || []).forEach(function(p){ L.push(p === 'admission' ? salleAdm() : p); });
     if(cfg().combine && L.indexOf('accueil') > -1 && L.indexOf('admission') < 0){ /* combiné : même salle */ }
     return L.filter(function(id, i){ return ex.indexOf(id) > -1 && L.indexOf(id) === i; });
@@ -205,6 +207,7 @@
       hospit:'<path d="M2 7h2v7h8V9h7a3 3 0 0 1 3 3v8h-2v-3H4v3H2zm5 1a2.5 2.5 0 1 1-2.5 2.5A2.5 2.5 0 0 1 7 8z"/>',
       pharma:'<path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/>',
       sortie:'<path d="M10 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-9v-2h9V5h-9zm-1 5 4 4-4 4v-3H3v-2h6z"/>',
+      param:'<path d="M3 13h4l2-6 4 12 2-6h6v2h-4.6L13 23 9 11l-.6 2H3z"/>',   // AJOUTE 0.9.8 étape 2 : courbe de pouls
       externe:'<path d="M14 3h7v7h-2V6.4l-8.3 8.3-1.4-1.4L17.6 5H14zM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>'
     };
     return '<span class="pp-ico"><svg viewBox="0 0 24 24">' + (P[type] || P.consult) + '</svg></span>';
@@ -1070,7 +1073,7 @@
     h += '<div class="card pp-cfg"><h2 style="margin-top:0;font-size:16px">Hospitalisation et lits</h2><div class="opt"><input type="checkbox" id="pp_hos"' + (cf.hospit ? ' checked' : '') + '> L\'établissement hospitalise des patients</div>' +
       '<label>Lits</label><div class="pp-note" style="margin-top:0">Chaque service déclare ses lits (chef de service ou compte Hospitalisation) dans l\'onglet Lits, puis son major confirme le nombre. Aujourd\'hui : ' + nbLits().tot + ' lits déclarés dans ' + unites().length + ' service' + (unites().length > 1 ? 's' : '') + '.</div>' +
       '<label style="margin-top:14px">Seuils d\'attente (minutes passées dans la salle)</label><table class="pp-seuils"><tr><th>Étape</th><th>Orange</th><th>Rouge</th></tr>' +
-      [['accueil', 'Accueil'], ['admission', 'Admission'], ['caisse', 'Caisse'], ['consult', 'Consultation'], ['examen', 'Examens'], ['pharma', 'Pharmacie']].map(function(x){ return '<tr><td>' + x[1] + '</td><td><input type="number" min="1" id="pp_so_' + x[0] + '" value="' + se[x[0]][0] + '"></td><td><input type="number" min="1" id="pp_sr_' + x[0] + '" value="' + se[x[0]][1] + '"></td></tr>'; }).join('') + '</table>' +
+      [['accueil', 'Accueil'], ['admission', 'Admission'], ['caisse', 'Caisse'], ['param', 'Paramètres'], ['consult', 'Consultation'], ['examen', 'Examens'], ['pharma', 'Pharmacie']].map(function(x){ return '<tr><td>' + x[1] + '</td><td><input type="number" min="1" id="pp_so_' + x[0] + '" value="' + se[x[0]][0] + '"></td><td><input type="number" min="1" id="pp_sr_' + x[0] + '" value="' + se[x[0]][1] + '"></td></tr>'; }).join('') + '</table>' +
       '<div class="pp-note">Au-delà du seuil orange, le patient s\'affiche en orange ; au-delà du rouge, en rouge. Tout le monde le voit.</div>' +
       '<button class="btn pri" style="width:100%;margin-top:14px" onclick="PP.enregOrg()">Enregistrer l\'organisation</button></div>';
     h += '</div>';
@@ -1093,7 +1096,7 @@
     cf.img = document.getElementById('pp_img').checked; cf.exImg = lignes('pp_exi').slice(0, 30); if(!cf.exImg.length) cf.exImg = EX_IMG.slice();
     cf.pharma = document.getElementById('pp_pha').checked;
     cf.hospit = document.getElementById('pp_hos').checked;
-    ['accueil', 'admission', 'caisse', 'consult', 'examen', 'pharma'].forEach(function(k){   // MODIFIE 0.9.8 : + caisse
+    ['accueil', 'admission', 'caisse', 'param', 'consult', 'examen', 'pharma'].forEach(function(k){   // MODIFIE 0.9.8 : + caisse, + paramètres (étape 2)
       var o = parseInt(document.getElementById('pp_so_' + k).value, 10), r = parseInt(document.getElementById('pp_sr_' + k).value, 10);
       if(o > 0 && r > 0) cf.seuils[k] = [Math.min(o, r), Math.max(o, r)];
     });
@@ -1201,12 +1204,12 @@
   var GUIDE_ROLE = {
     enrolement:{t:"Créer un patient (bureau d'enrôlement)", e:['Votre salle est l\'accueil : écrivez le nom du patient puis cliquez sur sa catégorie (homme, femme, garçon, fille).', 'Glissez-le ensuite vers l\'admission (caisse).', 'En fin de parcours, vous faites aussi la sortie à l\'admission.']},   // AJOUTE 0.9.8
     caisse:{t:'Caisse', e:['Votre salle est la Caisse : cliquez sur le patient, cochez les lignes de sa facture, choisissez le mode de paiement et encaissez. Un reçu est imprimé à chaque paiement.', 'Le service concerné est prévenu du paiement ; envoyez ensuite le patient vers lui.', 'Annulation d\'un paiement : demande avec motif, validée par le DAF. En fin de journée : « Clôture de caisse ».']},   // AJOUTE 0.9.8
-    infirmier:{t:'Infirmier', e:['Onglet « Lits » : lits libres et occupés de votre service.', 'Vous voyez les patients hospitalisés ; cliquez sur un patient pour voir son parcours.']},   // AJOUTE 0.9.8
+    infirmier:{t:'Infirmier', e:['Salle « Prise des paramètres » : cliquez sur le patient, « Prendre les paramètres » (tension, pouls, température, poids…), puis envoyez-le au médecin.', 'Onglet « Lits » : lits libres et occupés de votre service.', 'Patients hospitalisés : paramètres et ordonnance du médecin dans la fiche du patient.']},   // AJOUTE 0.9.8 (MODIFIE 0.9.8 étape 2)
     accueil:{t:'Créer un patient (accueil)', e:['Écrivez son nom dans votre salle.', 'Cliquez sur Homme, Femme, Petit garçon ou Petite fille.', 'VIGIE lui donne un numéro du jour et lance le chronomètre.', 'Glissez-le ensuite vers l\'admission. Erreur de saisie : cliquez sur le patient, « Erreur de saisie ».']},
     admission:{t:'Admission et sortie', e:['Faites les formalités et la caisse comme d\'habitude.', 'Glissez le patient sur la consultation prévue (gynécologie, pédiatrie…).', 'Retour avec des résultats : cliquez sur le patient, motif « Dépôt de résultats », payant ou gratuit.', 'En fin de parcours (« Sortie : formalités »), glissez le patient sur « Sortie ».']},
-    medecin:{t:'Consultation', e:['Cliquez sur le patient puis « Prendre en charge » quand vous l\'appelez : votre temps de consultation est mesuré.', 'Examen : glissez-le sur le laboratoire ou l\'imagerie et cochez le ou les examens (seul le titre est affiché).', 'Hospitalisation : glissez-le sur « Hospitalisation » et choisissez un lit libre.', 'Sinon, renvoyez-le à l\'admission pour la sortie. Examen dans un autre établissement : « Examen à l\'extérieur ».']},
+    medecin:{t:'Consultation', e:['Cliquez sur le patient puis « Prendre en charge » quand vous l\'appelez : votre temps de consultation est mesuré.', '« Dossier médical » : paramètres pris par l\'infirmier, antécédents, consultation, dictaphone, ordonnance imprimable et résultats d\'examens.', 'Examen : glissez-le sur le laboratoire ou l\'imagerie et cochez le ou les examens (seul le titre est affiché).', 'Hospitalisation : glissez-le sur « Hospitalisation » et choisissez un lit libre.', 'Sinon, renvoyez-le à l\'admission pour la sortie. Examen dans un autre établissement : « Examen à l\'extérieur ».']},   // MODIFIE 0.9.8 étape 2 : dossier médical
     secretaire:{t:'Secrétariat médical', e:['Vous voyez la même salle d\'attente que le médecin.', 'Cliquez sur un patient pour voir depuis quand il attend et d\'où il vient.']},
-    examen:{t:'Examens', e:['Passez la souris sur le patient : le titre de l\'examen demandé s\'affiche (aussi sous le bonhomme).', 'Examen terminé : glissez le patient sur la consultation du médecin.']},
+    examen:{t:'Examens', e:['Passez la souris sur le patient : le titre de l\'examen demandé s\'affiche (aussi sous le bonhomme).', 'Examen terminé : cliquez sur le patient, « Saisir les résultats » (résultat, compte rendu, fichier PDF ou image de 2 Mo au plus) : le médecin prescripteur les reçoit.', 'Puis glissez le patient sur la consultation du médecin.']},   // MODIFIE 0.9.8 étape 2 : résultats
     hospit:{t:'Hospitalisation et lits', e:['Onglet « Lits » : lits libres et occupés de chaque unité.', 'Cliquez sur un patient puis « Changer de lit » si besoin.', 'Pharmacie : glissez-le vers la pharmacie, il garde son lit.', 'Sortie : glissez-le vers l\'admission (formalités), son lit est libéré.']},
     pharma:{t:'Pharmacie', e:['Le patient arrive avec son lit d\'hospitalisation indiqué sous le bonhomme.', 'Médicaments délivrés : glissez-le vers l\'hospitalisation ou l\'admission.']}
   };

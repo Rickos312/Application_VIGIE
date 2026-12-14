@@ -61,3 +61,21 @@ Un hôpital créé ici n'a pas d'état ERGI : il fonctionne comme un hôpital va
 - **Mot de passe** : sans serveur ERGI, VIGIE vérifie le mot de passe sur le poste. Le blocage après plusieurs échecs reste actif.
 - **Remise à zéro complète** : effacez la base (panneau de test), puis les données du site dans chaque navigateur, car VIGIE garde une copie sur chaque poste.
 - L'application testée est `app/index.html`. Après une modification de `src/`, reconstruisez-la (`cd src && python3 build.py base-v0.5.html ../app/index.html`) puis rechargez la page.
+
+## Scénario de test : dossier médical (étape 2)
+
+Il faut en plus un compte **Infirmier**, un compte **Laboratoire** et un compte **Pharmacie** (page Comptes > Parcours du patient). Ajoutez le **N° d'Ordre** du médecin : page Comptes > Médecin > bouton « N° d'Ordre ».
+
+1. **Enrôlement** puis **Caisse** : comme le scénario précédent. Après le paiement, la caisse propose « Envoyer vers Prise des paramètres ».
+2. **Infirmier** : cliquez sur le patient, « Prendre les paramètres » (essayez 38.6 °C : la fièvre s'affiche en orange), puis « Envoyer vers Consultation… ».
+3. **Médecin** : « Prendre en charge », puis « Dossier médical ».
+   - Antécédents > Modifier : saisissez une allergie.
+   - Remplissez la consultation (motif, diagnostic, code CIM-10).
+   - Nouvelle dictée : REC, parlez, STOP, écoutez, « Joindre au dossier ». Le navigateur demande le micro : autorisez-le. Le micro fonctionne sur `http://localhost:8080` ; depuis une autre machine du réseau (adresse 192.168…), il faut https.
+   - Nouvelle ordonnance : 2 médicaments, « Enregistrer et imprimer » (l'aperçu d'impression montre l'en-tête).
+   - Fermez, puis glissez le patient sur le laboratoire et cochez un examen (il passe d'abord à la caisse).
+4. **Caisse** : encaissez l'examen, envoyez au laboratoire.
+5. **Laboratoire** : « Saisir les résultats » : valeur, compte rendu et un PDF de moins de 2 Mo. Renvoyez le patient au médecin.
+6. **Médecin** : encadré « Résultats reçus » ; ouvrez le dossier médical : résultats et fichier. Envoyez le patient à la pharmacie.
+7. **Pharmacie** : « Chiffrer les médicaments » : l'ordonnance et les allergies s'affichent, les lignes sont pré-remplies.
+8. **Contrôle** : depuis la caisse ou l'administrateur, aucun contenu médical n'est visible.

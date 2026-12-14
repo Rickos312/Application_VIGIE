@@ -296,6 +296,12 @@ cd src && python3 build.py base-v0.5.html ../app/index.html && cd ../app && find
 2. Sur chaque poste : rechargez la page (`Cmd + Maj + R` sur Mac, `Ctrl + Maj + R` sur Windows) ; le bas du menu doit afficher 0.9.8.
 3. Rien à changer côté serveur : le service d'authentification accepte déjà les nouveaux rôles (lettres minuscules et `_`, 24 caractères au plus) et la validation de l'hôpital par ERGI est inchangée.
 4. Hôpitaux existants : leurs comptes (chefs de service, secrétariat, accueil, admission compris) continuent de se connecter ; les nouveaux comptes se créent sur la page Comptes. L'abonnement d'un nouvel hôpital s'enregistre dans la console ERGI (plus de choix de formule dans VIGIE).
+5. Étape 2 (dossier médical) <!-- AJOUTE 0.9.8 étape 2 --> : le dictaphone a besoin du micro. `deploiement/web/entetes-securite.conf` l'autorise désormais pour VIGIE seule (`microphone=(self)`) ; le fichier est repris par `deployer.sh` qui reconstruit l'image web. Vérification après déploiement :
+   ```bash
+   curl -sI https://<adresse de VIGIE>/ | grep -i permissions-policy
+   ```
+   doit afficher `microphone=(self)`. Le dictaphone ne fonctionne qu'en https (ou sur `localhost` pour l'environnement de test).
+6. Sur chaque poste médecin : la première dictée demande l'autorisation du micro ; répondre « Autoriser ».
 
 ## Passage à la 0.9.7 (reconnaissance faciale)
 

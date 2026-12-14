@@ -136,6 +136,7 @@
   function infosCompte(x, d){
     var o = {role:x.role, branche:grandDeSous(x.k).g, sous:x.k, svcFiche:x.svc || d.svc || '', fn:x.fn};
     if(x.medecin){ o.spec = d.spec; o.grade = d.grade; o.qp = +d.qp || qpDefaut(d.grade); o.fn = fnMedecin(d.spec, d.grade); }   // médecin : sans service (spécialité seulement)
+    if(x.medecin && String(d.ordre || '').trim()) o.ordre = String(d.ordre).trim().slice(0, 20);   // AJOUTE 0.9.8 étape 2 : N° d'Ordre des médecins (en-tête de l'ordonnance)
     if(x.labo){ var l = LABO[d.labo] || LABO['Prise de sang']; o.labo = LABO[d.labo] ? d.labo : 'Prise de sang'; o.ex = l[0]; o.svcFiche = l[1]; o.fn = l[2]; }
     if(x.svcOblig){ o.svc = d.svc; o.svcFiche = d.svc; if(x.k === 'major' && ORG.fonctionDuRole) o.fn = ORG.fonctionDuRole({role:'major', svc:d.svc}); }
     if(x.autre){ o.intitule = String(d.intitule || '').trim(); if(d.svc) o.svcFiche = d.svc; }
@@ -194,7 +195,8 @@
       var gr = d.grade || 'Généraliste';
       h += '<label>Grade<select id="' + pfx + 'grade" onchange="CPT.majQp(\'' + pfx + '\')">' + optsListe(GRADES, gr) + '</select></label>' +
         '<label>Spécialité<select id="' + pfx + 'spec">' + optsListe(specialites(), d.spec || '', 'Choisir…') + '</select></label>' +
-        '<label>Quote-part (F CFA)<input id="' + pfx + 'qp" type="number" min="0" step="500" value="' + (d.qp || qpDefaut(gr)) + '"></label>';
+        '<label>Quote-part (F CFA)<input id="' + pfx + 'qp" type="number" min="0" step="500" value="' + (d.qp || qpDefaut(gr)) + '"></label>' +
+        '<label>N° d\'Ordre des médecins<input id="' + pfx + 'ordre" maxlength="20" placeholder="Imprimé sur ses ordonnances" value="' + esc(d.ordre || '') + '"></label>';   // AJOUTE 0.9.8 étape 2
     }
     if(x.labo) h += '<label>Type d\'examen<select id="' + pfx + 'labo">' + optsListe(Object.keys(LABO), d.labo || 'Prise de sang') + '</select></label>';
     if(x.svcOblig) h += '<label>Service (obligatoire)<select id="' + pfx + 'svc">' + optsListe(servicesNoms(), d.svc || '', 'Choisir…') + '</select></label>';
@@ -204,7 +206,7 @@
   }
   function lireChamps(x, pfx){
     var v = function(k){ var e = document.getElementById(pfx + k); return e ? e.value.trim() : ''; };
-    return {grade:v('grade'), spec:v('spec'), qp:v('qp'), labo:v('labo'), svc:v('svc'), intitule:v('int')};
+    return {grade:v('grade'), spec:v('spec'), qp:v('qp'), ordre:v('ordre'), labo:v('labo'), svc:v('svc'), intitule:v('int')};   // MODIFIE 0.9.8 étape 2 : + N° d'Ordre
   }
   CPT.majQp = function(pfx){ var g = document.getElementById(pfx + 'grade'), q = document.getElementById(pfx + 'qp'); if(g && q) q.value = qpDefaut(g.value); };
 
@@ -220,7 +222,7 @@
         var off = c.actif === false;
         return '<tr><td><b>' + esc(c.nom) + '</b></td><td>' + esc(posteDe(c)) + '</td><td><code>' + esc(c.login) + '</code></td>' +
           '<td>' + (off ? '<span class="pill" style="--c:#9aa5b1"><i></i>Désactivé</span>' : '<span class="pill" style="--c:#1f9d55"><i></i>Actif</span>') + '</td>' +
-          '<td style="text-align:right;white-space:nowrap"><button class="btn sm" onclick="VG.regenConfirmer(\'' + esc(c.login) + '\')">Nouveau mot de passe</button> <button class="btn sm" onclick="VG.basculer(\'' + esc(c.login) + '\')">' + (off ? 'Réactiver' : 'Désactiver') + '</button></td></tr>';
+          '<td style="text-align:right;white-space:nowrap">' + (c.role === 'medecin' ? '<button class="btn sm" onclick="CPT.ordre(\'' + esc(c.login) + '\')" title="N° d\'Ordre des médecins">N° d\'Ordre' + (c.ordre ? ' : ' + esc(c.ordre) : ' à saisir') + '</button> ' : '') + '<button class="btn sm" onclick="VG.regenConfirmer(\'' + esc(c.login) + '\')">Nouveau mot de passe</button> <button class="btn sm" onclick="VG.basculer(\'' + esc(c.login) + '\')">' + (off ? 'Réactiver' : 'Désactiver') + '</button></td></tr>';
       }).join('');
     };
     var duGrand = []; g.sous.forEach(function(s){ var L = comptesDuSous(s); if(L.length) duGrand.push('<tr class="cpt-gt"><td colspan="5">' + esc(s.lib) + '</td></tr>' + lignes(L)); });
@@ -246,6 +248,20 @@
       '</div>' +
       (anciens.length ? '<div class="card" style="margin-top:14px"><h2>Anciens postes</h2><p class="mute" style="font-size:13px;margin-top:0">Chefs de service, secrétariat médical, accueil, admission : on n\'en crée plus, mais ces comptes se connectent toujours.</p><div style="overflow-x:auto"><table><tr><th>Nom</th><th>Poste</th><th>Identifiant</th><th>Statut</th><th></th></tr>' + lignes(anciens) + '</table></div></div>' : '');
     if(innerWidth < 900){ var gr = document.getElementById('cpt_grid'); if(gr) gr.style.gridTemplateColumns = '1fr'; }
+  };
+  /* AJOUTE 0.9.8 étape 2 : N° d'Ordre d'un médecin déjà créé (administrateur) */
+  CPT.ordre = function(login){
+    if(!USER || USER.role !== 'admin') return;   // SÉCURITÉ : administrateur seulement
+    var c = (S.comptes || []).find(function(y){ return y.login === login && y.role === 'medecin'; }); if(!c) return;
+    modal('N° d\'Ordre des médecins', '<p style="margin-top:0"><b>' + esc(c.nom) + '</b> · ' + esc(posteDe(c)) + '</p><label>N° d\'Ordre<input id="cpt_ord" maxlength="20" value="' + esc(c.ordre || '') + '"></label><p class="mute" style="font-size:13px">Imprimé dans l\'en-tête de ses ordonnances.</p>',
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="CPT.ordreOk(\'' + esc(login) + '\')">Enregistrer</button>');
+  };
+  CPT.ordreOk = function(login){
+    if(!USER || USER.role !== 'admin') return;   // SÉCURITÉ
+    var c = compteMod().find(function(y){ return y.login === login && y.role === 'medecin'; }); if(!c) return closeM();
+    var v = String((document.getElementById('cpt_ord') || {}).value || '').trim().slice(0, 20);
+    if(v) c.ordre = v; else delete c.ordre;
+    journal('N° d\'Ordre de ' + c.nom + ' : ' + (v || 'effacé') + ', par ' + USER.nom); save(); closeM(); render(); toast('N° d\'Ordre enregistré.');
   };
   CPT.grand = function(g){ if(!grand(g)) return; P.g = g; P.k = grand(g).sous[0].k; render(); };
   CPT.sous = function(k){ var x = sousDe(k); if(!x) return; P.k = k; P.g = grandDeSous(k).g; render(); };
@@ -319,7 +335,7 @@
           L.map(function(e){
             var i = W.arbo.indexOf(e), on = function(k){ return 'CPT.wSet(' + i + ',\'' + k + '\',this.value)'; };
             var h = '<div class="cpt-l"><input value="' + esc(e.nom) + '" placeholder="Nom et prénom" oninput="' + on('nom') + '" aria-label="Nom et prénom">';
-            if(x.medecin) h += '<select onchange="' + on('grade') + ';CPT.wQp(' + i + ')" aria-label="Grade">' + optsListe(GRADES, e.grade) + '</select><select onchange="' + on('spec') + '" aria-label="Spécialité">' + optsListe(specialites(), e.spec || '', 'Spécialité…') + '</select><input type="number" min="0" step="500" value="' + (e.qp || '') + '" oninput="' + on('qp') + '" placeholder="Quote-part (F CFA)" aria-label="Quote-part (F CFA)" title="Quote-part (F CFA)"><span class="mute" style="font-size:12px">F CFA (quote-part)</span>';
+            if(x.medecin) h += '<select onchange="' + on('grade') + ';CPT.wQp(' + i + ')" aria-label="Grade">' + optsListe(GRADES, e.grade) + '</select><select onchange="' + on('spec') + '" aria-label="Spécialité">' + optsListe(specialites(), e.spec || '', 'Spécialité…') + '</select><input type="number" min="0" step="500" value="' + (e.qp || '') + '" oninput="' + on('qp') + '" placeholder="Quote-part (F CFA)" aria-label="Quote-part (F CFA)" title="Quote-part (F CFA)"><span class="mute" style="font-size:12px">F CFA (quote-part)</span><input value="' + esc(e.ordre || '') + '" maxlength="20" oninput="' + on('ordre') + '" placeholder="N° d\'Ordre" aria-label="N° d\'Ordre des médecins" title="N° d\'Ordre des médecins">';   // MODIFIE 0.9.8 étape 2 : + N° d'Ordre
             if(x.labo) h += '<select onchange="' + on('labo') + '" aria-label="Type d\'examen">' + optsListe(Object.keys(LABO), e.labo || 'Prise de sang') + '</select>';
             if(x.svcOblig || x.autre) h += '<select onchange="' + on('svc') + '" aria-label="Service">' + optsListe(servicesNoms(), e.svc || '', x.svcOblig ? 'Service (obligatoire)…' : 'Service…') + '</select>';
             if(x.autre) h += '<input value="' + esc(e.intitule || '') + '" placeholder="Intitulé du poste" oninput="' + on('intitule') + '" aria-label="Intitulé du poste">';
@@ -392,7 +408,8 @@
     try{
       E.forEach(function(e, i){
         var m = MDP_PROVISOIRES[i], c = m && (S.comptes || []).find(function(y){ return y.login === m.login; }); if(!c) return;
-        ['branche', 'sous', 'spec', 'grade', 'qp', 'labo', 'ex', 'intitule', 'postes'].forEach(function(k){ if(e[k] !== undefined && e[k] !== '') c[k] = e[k]; });
+        ['branche', 'sous', 'spec', 'grade', 'qp', 'ordre', 'labo', 'ex', 'intitule', 'postes'].forEach(   // MODIFIE 0.9.8 étape 2 : + ordre
+          function(k){ if(e[k] !== undefined && e[k] !== '') c[k] = e[k]; });
         if(!e.svc) delete c.svc;   // le médecin et les postes sans service n'ont pas de service sur leur compte
         if(c.spec && window.PP && PP.ajouterSpec) PP.ajouterSpec(c.spec);
         m.g = e.branche; m.poste = posteDe(c);

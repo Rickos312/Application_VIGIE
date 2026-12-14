@@ -81,9 +81,36 @@ Modules `src/enrolement.js` et `src/caisse.js`, test `tests/t_patient.js` (circu
 - Page **Caisse et recettes** du DAF (le DG la consulte) : annulations à valider, recettes du jour par service, session en cours, clôtures, derniers reçus, restes dus.
 - **Tarifs** (Parcours patient > Organisation, administrateur) : examens, nuit en lit standard et VIP, soin infirmier, règle des nuits, code de l'hôpital.
 
-**Données de santé** : le dossier (nom, naissance, n° CNAMGS) est enregistré avec les données de l'hôpital. Le nom n'est visible que du bureau d'enrôlement, de la caisse et du médecin du patient ; les autres services voient l'identifiant. Avant la mise en ligne : déclaration à la CNPDCP et journal des accès aux dossiers (à faire).
+**Données de santé** : le dossier (nom, naissance, n° CNAMGS) est enregistré avec les données de l'hôpital. Le nom n'est visible que du bureau d'enrôlement, de la caisse et du médecin du patient ; les autres services voient l'identifiant. Avant la mise en ligne : déclaration à la CNPDCP (à faire). Le journal des accès au dossier médical est en place depuis l'étape 2.
 
-**Étape 2 (à venir)** : prise des paramètres par l'infirmière, dossier médical et consultation, dictaphone, ordonnance avec en-tête, résultats du laboratoire et de l'imagerie envoyés au médecin.
+### Étape 2 (14 décembre 2026) : dossier médical
+
+<!-- AJOUTE 0.9.8 étape 2 -->
+Module `src/dossier.js`, test `tests/t_dossier.js` (circuit enrôlement → caisse → paramètres → médecin → caisse → laboratoire → médecin → pharmacie).
+
+Le dossier ouvert à l'enrôlement suit le patient ; chaque service l'enrichit.
+
+**Prise des paramètres** (nouvelle case du parcours, entre la caisse et la consultation)
+- La caisse envoie d'abord le patient à la « Prise des paramètres » quand l'hôpital a un compte Infirmier et que les paramètres ne sont pas encore pris ; sinon directement au médecin.
+- L'infirmier saisit tension, pouls, température, fréquence respiratoire, saturation, poids, taille (IMC calculé), glycémie, douleur et ses observations. Une valeur impossible est refusée, une valeur inhabituelle s'affiche en orange.
+- Puis « Envoyer vers Consultation… ». Le médecin peut aussi prendre les paramètres ; l'infirmier les reprend en hospitalisation.
+
+**Dossier médical** (bouton « Dossier médical » du médecin)
+- À gauche, la synthèse : allergies (en rouge), antécédents (médicaux, chirurgicaux, gynéco-obstétricaux, familiaux, traitements, mode de vie), derniers paramètres, autres consultations de la venue, venues précédentes.
+- À droite, la consultation : motif, histoire de la maladie, examen clinique, diagnostic avec code CIM-10 facultatif, conduite à tenir. La saisie est gardée quand on ouvre une autre fenêtre (antécédents, dictée, ordonnance).
+- **Examens et résultats** : examens demandés (en glissant le patient sur le laboratoire ou l'imagerie) et résultats reçus.
+- **Ordonnance** : en-tête pré-rempli (logo, nom et coordonnées de l'établissement, service, médecin, grade, spécialité, **N° d'Ordre**, patient, âge, poids, allergies, date, numéro d'ordonnance), lignes médicament, posologie, durée, quantité, mentions ; enregistrée dans le dossier et imprimée.
+- **Dictaphone** : le médecin enregistre sa voix (10 minutes au plus), l'écoute, puis la joint au dossier. L'audio reste dans VIGIE : aucun service de transcription extérieur.
+
+**N° d'Ordre des médecins** : champ du compte Médecin (création de l'hôpital et page Comptes) ; pour un médecin déjà créé, bouton « N° d'Ordre » sur la page Comptes (administrateur).
+
+**Résultats du laboratoire et de l'imagerie** : « Saisir les résultats » (un résultat par examen, compte rendu, fichiers PDF, JPG, PNG ou WEBP de 2 Mo au plus ; pas de DICOM). Ils partent au médecin prescripteur : message automatique, encadré « Résultats reçus » dans son parcours, jeton « Résultats » sur le patient.
+
+**Pharmacie** : « Chiffrer les médicaments » affiche la dernière ordonnance et les allergies, et pré-remplit les lignes (médicament et quantité) ; la pharmacie ajoute les prix.
+
+**Fichiers** (dictées, comptes rendus) : enregistrés en ligne avec les données de l'hôpital, en documents de 700 Ko, et gardés sur le poste (IndexedDB). Coupure de connexion : le fichier reste sur le poste et part automatiquement au retour du réseau.
+
+**Qui voit quoi** : le médecin du patient (ou de sa salle) voit tout le dossier médical ; l'infirmier de sa salle, les paramètres, les allergies et l'ordonnance ; le laboratoire et l'imagerie, leurs examens ; la pharmacie, l'ordonnance et les allergies. L'administration, la caisse et l'enrôlement ne voient rien du contenu médical. Chaque ouverture du dossier médical est tracée (qui, quand).
 
 ## Nouveautés de la 0.9.7 : reconnaissance faciale (7 décembre 2026)
 
@@ -180,6 +207,7 @@ Compatibilité : les hôpitaux enregistrés avant la 0.9.6 sont lus tels quels e
 | Présence | Tableau de bord en direct : présents, retards, heures sup, relèves, sous-effectifs par service |
 | Absences et rapports RH | Registre pour la paie, retards, absents récurrents, exports CSV |
 | Parcours patient | Enrôlement (fiche, identifiant, badge QR), caisse, consultation, examens, hospitalisation, pharmacie, sortie ; trajet par badge (marche, attente) ; temps d'attente avec alertes |
+| Dossier médical | Paramètres (infirmier, avant le médecin), antécédents et allergies, consultation structurée (CIM-10), dictaphone joint au dossier, ordonnance imprimable avec en-tête et N° d'Ordre, résultats du laboratoire et de l'imagerie (comptes rendus, fichiers de 2 Mo au plus) envoyés au médecin prescripteur |
 | Caisse | Facture, reçus, annulations validées par le DAF, clôture de caisse, règle des nuits, tarifs, page Caisse et recettes |
 | Lits | Chaque service déclare ses lits, le major confirme ; libres en vert, occupés en rouge |
 | Paie et congés | Bulletins calculés à partir des heures pointées (CNSS, CNAMGS, IRPP, TCS), avances, livre de paie, congés |
@@ -195,7 +223,7 @@ VIGIE tourne sur le **VPS d'ERGI** (Hostinger), en conteneurs Docker, **indépen
 ```
 app/                Application assemblée (publiée par le conteneur vigie-web) : index.html, models/, vendor/
                     + pages et fichiers publics écrits à la main (03/12/2026) : mentions-legales.html, 404.html, robots.txt, sitemap.xml, icônes, apercu.jpg
-src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js ; 0.9.6 : patches_096.py, charge.js ; 0.9.7 : patches_097.py ; 0.9.8 : patches_098.py, comptes.js, enrolement.js, caisse.js)
+src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js ; 0.9.6 : patches_096.py, charge.js ; 0.9.7 : patches_097.py ; 0.9.8 : patches_098.py, comptes.js, enrolement.js, caisse.js, dossier.js)
 tests/              Tests automatiques (Playwright) : non-régression, parcours, paie, synchronisation, XSS, sécurité
 test-local/         Environnement de test local : VIGIE sans Firebase, base imitée partagée entre postes, panneau de test (voir test-local/LISEZMOI.md) <!-- AJOUTE 0.9.8 -->
 console/            Console Admin ERGI et service d'authentification (voir console/README.md)
@@ -241,7 +269,7 @@ cd src
 python3 build.py base-v0.5.html ../app/index.html
 ```
 
-`base-v0.5.html` est la version 0.5 figée : on ne le modifie jamais. Ses changements passent par `build.py` (SDK Firebase en local, configuration, envoi par transaction) et par les remplacements de `src/patches_094.py` à `src/patches_098.py`, chacun vérifié (le texte remplacé doit exister une seule fois) et commenté. Les modules `src/*.js` s'ajoutent ensuite, dans cet ordre : `pp.js`, `rh.js`, `accueil.js`, `secu.js`, `sync.js`, `organisation.js` (comptes rattachés au fichier du personnel), `officiel.js`, `charge.js`, `comptes.js` (comptes en arborescence), puis `enrolement.js` et `caisse.js`, branchés sur le parcours par les points d'accroche `PP.H` de `pp.js`. <!-- MODIFIE 0.9.8 -->
+`base-v0.5.html` est la version 0.5 figée : on ne le modifie jamais. Ses changements passent par `build.py` (SDK Firebase en local, configuration, envoi par transaction) et par les remplacements de `src/patches_094.py` à `src/patches_098.py`, chacun vérifié (le texte remplacé doit exister une seule fois) et commenté. Les modules `src/*.js` s'ajoutent ensuite, dans cet ordre : `pp.js`, `rh.js`, `accueil.js`, `secu.js`, `sync.js`, `organisation.js` (comptes rattachés au fichier du personnel), `officiel.js`, `charge.js`, `comptes.js` (comptes en arborescence), puis `enrolement.js`, `caisse.js` et `dossier.js`, branchés sur le parcours par les points d'accroche `PP.H` de `pp.js`. <!-- MODIFIE 0.9.8 -->
 
 ## Essayer VIGIE sur son ordinateur
 
@@ -268,6 +296,7 @@ node t_097.js       ../app       # reconnaissance faciale : un visage illisible 
 node t_charge.js    ../app       # montée en charge : 3 000 agents, morceaux, archives, IndexedDB (0.9.6) ; VIGIE_N=5000 pour 5 000 agents
 node t_comptes.js   ../app       # comptes en arborescence : 3 grands comptes, sous-comptes, médecin, labo, droits, anciens formulaires supprimés (0.9.8)
 node t_patient.js   ../app       # enrôlement, identifiant, badge, trajet, caisse (reçu, annulation, clôture, nuits), DAF (0.9.8)
+node t_dossier.js   ../app       # dossier médical : paramètres, consultation, dictaphone, ordonnance, N° d'Ordre, résultats, pharmacie, droits (0.9.8 étape 2)
 ```
 
 Firestore est imité dans les tests : aucune donnée réelle n'est utilisée.
