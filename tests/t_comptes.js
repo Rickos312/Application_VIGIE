@@ -79,30 +79,30 @@ async function connecter(page, login, mdp){
   await A.evaluate(() => go('equipe')); await A.waitForTimeout(400);
   ok('Page « Comptes » : 3 grands comptes', await A.evaluate(() => document.getElementById('title').firstChild.textContent === 'Comptes' && document.querySelectorAll('#view .cpt-c').length === 3));
   await A.evaluate(() => CPT.sous('dg')); await A.waitForTimeout(200);
-  ok('DG unique : création bloquée tant qu\'un DG est actif', await A.evaluate(() => !document.getElementById('cpt_pers') && /existe déjà/.test(document.getElementById('view').textContent)));
+  ok('DG unique : création bloquée tant qu\'un DG est actif', await A.evaluate(() => !document.getElementById('cpt_prenom') && /existe déjà/.test(document.getElementById('view').textContent)));   // MODIFIE (14/12/2026)
   const n0 = await A.evaluate(() => S.comptes.length);
   await A.evaluate(() => CPT.sous('medecin')); await A.waitForTimeout(200);
-  await A.evaluate(() => CPT.creer('inconnu')); await A.waitForTimeout(200);
-  ok('Personne absente du fichier du personnel : compte refusé', await A.evaluate(() => S.comptes.length) === n0);
+  await A.evaluate(() => CPT.creer()); await A.waitForTimeout(200);
+  ok('Sans prénom ni nom : compte refusé', await A.evaluate(() => S.comptes.length) === n0);   // MODIFIE (14/12/2026)
   const pid = await A.evaluate(() => { const p = {id:'t98', nom:'ONDO', prenom:'Marie', sexe:'F', fonction:'Gynécologue-obstétricien', poste:'Agent', statutPro:'Titulaire', categorie:'medical', serviceId:S.services.find(s => s.nom === 'Gynécologie-Obstétrique / Maternité').id, matricule:'T-98', equipe:'eqA'}; S.personnel.push(p); save(); render(); return p.id; });
   await A.waitForTimeout(200);
-  await A.evaluate(id => { document.getElementById('cpt_pers').value = id; document.getElementById('cpt_grade').value = 'Professeur'; CPT.majQp('cpt_'); document.getElementById('cpt_spec').value = 'Gynécologie-Obstétrique / Maternité'; }, pid);
+  await A.evaluate(id => { document.getElementById('cpt_civ').value = 'Dr'; document.getElementById('cpt_prenom').value = 'Marie'; document.getElementById('cpt_nom').value = 'Ondo'; document.getElementById('cpt_grade').value = 'Professeur'; CPT.majQp('cpt_'); document.getElementById('cpt_spec').value = 'Gynécologie-Obstétrique / Maternité'; }, pid);   // MODIFIE (14/12/2026) : nom saisi (fiche existante reprise)
   ok('Quote-part proposée selon le grade (Professeur : 25 000)', await A.evaluate(() => document.getElementById('cpt_qp').value === '25000'));
   await A.evaluate(() => { document.getElementById('cpt_qp').value = '30000'; CPT.creer(); }); await A.waitForTimeout(300);
   const cr = await A.evaluate(() => ({codes:[...document.querySelectorAll('#modal code')].map(x => x.textContent), c:S.comptes.find(c => c.pid === 't98')}));
-  ok('Médecin créé depuis le fichier du personnel : ' + cr.codes.join(' / '), cr.c && cr.c.login === 'dr.ondo' && cr.c.qp === 30000 && cr.c.grade === 'Professeur' && cr.c.nom === 'Dr Marie ONDO' && cr.codes.length === 2);
+  ok('Médecin créé, rattaché à la fiche existante du même nom : ' + cr.codes.join(' / '), cr.c && cr.c.login === 'dr.ondo' && cr.c.qp === 30000 && cr.c.grade === 'Professeur' && cr.c.nom === 'Dr Marie ONDO' && cr.codes.length === 2);
   ok('La fiche RH garde son service et sa fonction', await A.evaluate(() => { const p = S.personnel.find(x => x.id === 't98'); return svcNom(p.serviceId) === 'Gynécologie-Obstétrique / Maternité' && p.fonction === 'Gynécologue-obstétricien'; }));
   await A.evaluate(() => closeM());
   ok('Journal sans mot de passe', await A.evaluate(c => !S.journal.some(j => j.txt.includes(c)), cr.codes[1]));
   await A.evaluate(() => { CPT.sous('chq_autre'); }); await A.waitForTimeout(200);
-  await A.evaluate(id => { document.getElementById('cpt_pers').value = id; CPT.creer(); }, pid); await A.waitForTimeout(200);
+  await A.evaluate(() => { document.getElementById('cpt_prenom').value = 'Marie'; document.getElementById('cpt_nom').value = 'ONDO'; CPT.creer(); }); await A.waitForTimeout(200);   // MODIFIE (14/12/2026)
   ok('Autre sans intitulé refusé', await A.evaluate(() => !S.comptes.some(c => c.sous === 'chq_autre')));
-  await A.evaluate(id => { document.getElementById('cpt_pers').value = id; document.getElementById('cpt_int').value = 'Référente hygiène'; CPT.creer(); }, pid); await A.waitForTimeout(200);
+  await A.evaluate(() => { document.getElementById('cpt_civ').value = 'Mme'; document.getElementById('cpt_prenom').value = 'Marie'; document.getElementById('cpt_nom').value = 'ONDO'; document.getElementById('cpt_int').value = 'Référente hygiène'; CPT.creer(); }); await A.waitForTimeout(200);   // MODIFIE (14/12/2026)
   ok('Autre (Contrôle hygiène qualité) créé avec son intitulé', await A.evaluate(() => { const c = S.comptes.find(c => c.sous === 'chq_autre'); return c && c.intitule === 'Référente hygiène' && c.role === 'chq_autre'; }));
   await A.evaluate(() => closeM());
-  // AJOUTE (14/12/2026) : compte d'une NOUVELLE personne (fiche du personnel créée avec le compte) ; homonyme refusé
+  // AJOUTE (14/12/2026) : compte d'une NOUVELLE personne (fiche du personnel créée avec le compte) ; même nom : même fiche
   await A.evaluate(() => { CPT.sous('chq_dt'); }); await A.waitForTimeout(200);
-  ok('Formulaire : « Nouvelle personne » par défaut, « Déjà dans le Personnel » au choix', await A.evaluate(() => !!document.getElementById('cpt_prenom') && document.getElementById('cpt_nouv').style.display !== 'none' && document.getElementById('cpt_exist').style.display === 'none' && document.querySelectorAll('input[name="cpt_mode"]').length === 2));
+  ok('Formulaire : civilité, prénom, nom ; plus de liste « fichier du personnel »', await A.evaluate(() => !!document.getElementById('cpt_civ') && !!document.getElementById('cpt_prenom') && !!document.getElementById('cpt_nom') && !document.getElementById('cpt_pers') && !document.querySelector('input[name="cpt_mode"]')));
   const np0 = await A.evaluate(() => S.personnel.length);
   await A.evaluate(() => { CPT.creer(); }); await A.waitForTimeout(200);
   ok('Nouvelle personne sans nom : refusée', await A.evaluate(n => S.personnel.length === n && !S.comptes.some(c => c.sous === 'chq_dt'), np0));
@@ -112,9 +112,9 @@ async function connecter(page, login, mdp){
   ok('Journal : fiche du personnel créée', await A.evaluate(() => S.journal.some(j => /Compte créé : Mme Nadège BOUSSOUGOU .*fiche du personnel créée/.test(j.txt))));
   await A.evaluate(() => { closeM(); CPT.sous('chq_elec'); }); await A.waitForTimeout(200);
   await A.evaluate(() => { document.getElementById('cpt_prenom').value = 'Nadège'; document.getElementById('cpt_nom').value = 'BOUSSOUGOU'; CPT.creer(); }); await A.waitForTimeout(200);
-  ok('Homonyme d\'une personne du Personnel : refusé (à choisir dans la liste)', await A.evaluate(() => !S.comptes.some(c => c.sous === 'chq_elec') && S.personnel.filter(p => p.nom === 'BOUSSOUGOU').length === 1));
-  await A.evaluate(() => { document.getElementById('cpt_civ').value = 'M.'; document.getElementById('cpt_prenom').value = 'Serge'; document.getElementById('cpt_nom').value = 'Mba Obame'; CPT.creer(); }); await A.waitForTimeout(300);
-  ok('Électricien (Contrôle hygiène qualité) créé pour une nouvelle personne', await A.evaluate(() => { const c = S.comptes.find(c => c.sous === 'chq_elec'), p = c && S.personnel.find(x => x.id === c.pid); return c && p && c.nom === 'M. Serge MBA OBAME' && p.sexe === 'H' && svcNom(p.serviceId) === 'Maintenance biomédicale'; }));
+  ok('Même prénom et même nom : 2e compte rattaché à la même fiche (pas de doublon)', await A.evaluate(() => { const a = S.comptes.find(c => c.sous === 'chq_dt'), b = S.comptes.find(c => c.sous === 'chq_elec'); return a && b && a.pid === b.pid && S.personnel.filter(p => p.nom === 'BOUSSOUGOU').length === 1 && /existait déjà/.test(document.getElementById('modal').textContent); }));
+  await A.evaluate(() => { closeM(); CPT.sous('chq_plomb'); document.getElementById('cpt_civ').value = 'M.'; document.getElementById('cpt_prenom').value = 'Serge'; document.getElementById('cpt_nom').value = 'Mba Obame'; CPT.creer(); }); await A.waitForTimeout(300);
+  ok('Plombier (Contrôle hygiène qualité) créé pour une nouvelle personne', await A.evaluate(() => { const c = S.comptes.find(c => c.sous === 'chq_plomb'), p = c && S.personnel.find(x => x.id === c.pid); return c && p && c.nom === 'M. Serge MBA OBAME' && p.sexe === 'H' && svcNom(p.serviceId) === 'Maintenance biomédicale'; }));
   await A.evaluate(() => closeM());
   ok('Cartes des grands comptes : photo sans texte, texte sous la photo', await A.evaluate(() => { const c = document.querySelector('#view .cpt-c'), ph = c.querySelector('.phb'), tx = c.querySelector('.tx'); return !ph.textContent.trim() && ph.getBoundingClientRect().bottom <= tx.getBoundingClientRect().top + 1 && /Administration/.test(tx.textContent); }));
   await A.evaluate(() => { S.comptes.push({login:'chef.urgences', nom:'Dr Jean NDONG', role:'chef', svc:'Urgences', actif:true}); go('equipe'); }); await A.waitForTimeout(300);

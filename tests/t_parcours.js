@@ -46,12 +46,12 @@ async function calme(page){
   await A.evaluate(() => PP.vue('org')); await A.waitForTimeout(300);
   const acces = {};
   async function compte(nom, sous, extra, cle){   // MODIFIE 0.9.8 : création sur la page Comptes (sous-compte du « Parcours du patient »)
-    // la personne doit d'abord figurer dans le fichier du personnel (fiche RH), puis elle est choisie dans la liste
+    // MODIFIE (14/12/2026) : la personne se saisit sur la page Comptes ; une fiche du même nom est reprise (ici créée d'abord par la RH)
     const pid = await A.evaluate(n => { const d = decoupeNom(n); let p = S.personnel.find(x => x.nom === d.nom && x.prenom === d.prenom);
       if(!p){ p = {id:'t' + uid(), nom:d.nom, prenom:d.prenom, sexe:/^(Mme|Mlle)$/i.test(d.titre) ? 'F' : 'H', fonction:/^Dr$/i.test(d.titre) ? 'Médecin généraliste' : "Agent d'accueil", poste:'Agent', statutPro:'Titulaire', categorie:'medical', serviceId:S.services[0].id, matricule:'T-' + uid(), equipe:'eqA'}; S.personnel.push(p); save(); }
       return p.id; }, nom);
     await A.evaluate(k => { closeM(); go('equipe'); CPT.sous(k); }, sous); await A.waitForTimeout(200);
-    await A.evaluate(a => CPT.creer(a[0], a[1]), [pid, extra || {}]); await A.waitForTimeout(300);
+    await A.evaluate(a => { const d = decoupeNom(a[0]); CPT.creer({civ:d.titre, prenom:d.prenom, nom:d.nom}, a[1]); }, [nom, extra || {}]); await A.waitForTimeout(300);   // MODIFIE (14/12/2026)
     const c = await A.$$eval('#modal code', e => e.map(x => x.textContent));
     acces[cle] = {login:c[0], mdp:c[1]};
     await A.evaluate(() => closeM());

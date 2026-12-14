@@ -53,12 +53,12 @@ async function creer(A, hop, parcours){
 
   // ---------- 3. l'administrateur ne crée de compte que pour une personne du fichier du personnel (MODIFIE 0.9.8 : page Comptes, voir aussi t_comptes.js)
   await A.evaluate(() => { closeM(); go('equipe'); CPT.sous('major'); }); await A.waitForTimeout(500);
-  ok('Page Comptes : choix dans le fichier du personnel (plus de nom libre)', await A.evaluate(() => !!document.getElementById('cpt_pers') && !document.getElementById('ad_nom')));
+  ok('Page Comptes : la personne se saisit (civilité, prénom, nom), plus de liste du Personnel', await A.evaluate(() => !!document.getElementById('cpt_prenom') && !document.getElementById('cpt_pers') && !document.getElementById('ad_nom')));   // MODIFIE (14/12/2026)
   const n0 = await A.evaluate(() => S.comptes.length);
-  await A.evaluate(() => CPT.creer('inconnu', {svc:'Cardiologie'})); await A.waitForTimeout(300);
-  ok('Personne absente du fichier : compte refusé', await A.evaluate(() => S.comptes.length) === n0);
+  await A.evaluate(() => CPT.creer(null, {svc:'Cardiologie'})); await A.waitForTimeout(300);
+  ok('Sans prénom ni nom : compte refusé', await A.evaluate(() => S.comptes.length) === n0);   // MODIFIE (14/12/2026)
   const pid = await A.evaluate(() => { const p = {id:'t94', nom:'ONDO', prenom:'Marie', sexe:'F', fonction:"Infirmier diplômé d'État", poste:'Agent', statutPro:'Contractuel', categorie:'paramedical', serviceId:S.services.find(s => s.nom === 'Cardiologie').id, matricule:'T-94', equipe:'eqA'}; S.personnel.push(p); save(); return p.id; });
-  await A.evaluate(id => { closeM(); CPT.creer(id, {svc:'Cardiologie'}); }, pid); await A.waitForTimeout(400);
+  await A.evaluate(() => { closeM(); CPT.creer({civ:'Mme', prenom:'Marie', nom:'Ondo'}, {svc:'Cardiologie'}); }); await A.waitForTimeout(400);   // MODIFIE (14/12/2026) : même nom qu'une fiche existante : rattaché, pas de doublon
   const c = await A.evaluate(id => { const c = S.comptes.find(x => x.pid === id); const p = S.personnel.find(x => x.id === id); return c && {login:c.login, role:c.role, svc:c.svc, poste:p.poste, n:S.personnel.filter(x => x.nom === 'ONDO' && x.prenom === 'Marie').length}; }, pid);
   ok('Compte créé pour une personne du fichier, rattaché à sa fiche ' + JSON.stringify(c), c && c.role === 'major' && c.svc === 'Cardiologie' && c.poste === 'Major (surveillant de service)' && c.n === 1);
 
