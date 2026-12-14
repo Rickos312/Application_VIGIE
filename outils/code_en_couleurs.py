@@ -35,6 +35,8 @@ FICHIERS = [  # AJOUTE : liste ordonnee des fichiers a afficher
     'console/morceaux.js',  # AJOUTE 0.9.6 : lecture des morceaux par la console
     'src/patches_097.py',  # AJOUTE 0.9.7 : reconnaissance faciale
     'src/comptes.js',  # AJOUTE 0.9.8 : comptes en arborescence
+    'src/enrolement.js',  # AJOUTE 0.9.8 : bureau d'enrolement, badge, trajet
+    'src/caisse.js',  # AJOUTE 0.9.8 : caisse, recus, annulations, cloture, nuits
     'src/patches_098.py',  # AJOUTE 0.9.8 : creation de l'hopital sans formule ni paiement, anciens formulaires de comptes supprimes
 ]
 

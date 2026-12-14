@@ -44,7 +44,46 @@ Une seule page **Comptes** (Paramètres > Gérer les comptes, ou Administration 
 
 **Anciens postes** : on ne crée plus de chef de service, de secrétariat médical, d'accueil ni d'admission. Les comptes existants de ces postes se connectent toujours ; la page Comptes les liste à part.
 
-**Pas encore dans cette version** : la fiche patient et l'identifiant du bureau d'enrôlement (QR code, bracelet), la facture du patient, la case Caisse, la case Médecin unique et le compte Urgences. Le parcours garde le fonctionnement de la 0.9.7 (patients anonymes).
+### Étape 1 (14 décembre 2026) : enrôlement, caisse, trajet par badge
+
+<!-- AJOUTE 0.9.8 -->
+Modules `src/enrolement.js` et `src/caisse.js`, test `tests/t_patient.js` (circuit complet sur 6 postes).
+
+**Bureau d'enrôlement** (bouton « Nouveau patient (fiche) » du parcours)
+- Fiche patient : sexe, nom, prénom, date et lieu de naissance, profession, n° CNAMGS, téléphone, e-mail, type de consultation (Généraliste ou Professeur), médecin attribué avec le coût de sa prestation (quote-part).
+- « Enregistrer et générer le QR code » : identifiant patient, imprimé en QR code sur le badge.
+
+  | 01 | 03 97 | CHUL | 14 12 26 | 001 |
+  |---|---|---|---|---|
+  | sexe (01 masculin, 02 féminin) | mois et année de naissance | code de l'hôpital | date d'enregistrement | numéro du jour |
+
+  Le numéro du jour vient du compteur partagé du parcours : deux patients n'ont jamais le même identifiant. Le code de l'hôpital (initiales par défaut) se règle dans Parcours patient > Organisation.
+- Doublon refusé (même n° CNAMGS, ou même nom, prénom et date de naissance). Recherche par identifiant, n° CNAMGS, téléphone ou nom ; dossier avec toutes les venues ; nouvelle venue d'un patient déjà connu.
+- Patient sans fiche (urgence, identité inconnue) : saisie rapide dans la salle d'accueil ; « Compléter sa fiche » ensuite.
+- Le bureau d'enrôlement envoie le patient vers la caisse, le laboratoire, l'hospitalisation ou la sortie.
+
+**Le dossier suit le bonhomme** : chaque déplacement est noté dans la venue du patient (trajet).
+
+**Trajet par badge** (« Scanner un badge » : caméra, lecteur QR en USB ou saisie)
+- Badge à la sortie d'un service : le compteur de marche démarre.
+- Badge à l'entrée du service de destination : la marche s'arrête, l'attente commence.
+- « Prendre en charge » : l'attente s'arrête. Arrivée non badgée : comptée à la prise en charge.
+- Le dossier garde, pour chaque service : heure d'envoi, temps de marche, heure d'arrivée, attente, prise en charge.
+
+**Caisse** (nouvelle case Caisse du parcours)
+- Facture de la venue : consultation (enrôlement), examens (le médecin coche « le patient passe d'abord à la caisse », puis la caisse l'envoie au labo sans redemander les examens), médicaments (chiffrés par la pharmacie, remis seulement après paiement), nuits et soins d'hospitalisation. Tarif vide : « tarif à fixer ».
+- Les 4 fonctions :
+  1. **Encaisser** (espèces, mobile money, carte, chèque, prise en charge CNAMGS) avec un **reçu** numéroté et imprimable à chaque paiement.
+  2. **Annuler** un paiement saisi par erreur : le caissier demande avec un motif, le **DAF** valide ou refuse ; tout est dans le journal. La ligne redevient à payer.
+  3. **Clôturer la caisse** du jour : totaux par mode de paiement, annulations déduites, espèces attendues et comptées, écart ; nouvelle session.
+  4. **Règle des nuits** (réglage) : une nuit à chaque minuit passé dans le lit, ou par tranche de 24 h commencée ; lit standard ou VIP ; une nuit n'est jamais facturée deux fois.
+- Le service concerné est prévenu à chaque paiement : « Payé » sur le patient dans sa salle et message automatique (médecin, laboratoire, imagerie, pharmacie, hospitalisation ; bureau d'enrôlement quand tout est payé avant la sortie). Sortie avec un reste à payer : renvoi à la caisse ou sortie avec reste dû enregistré.
+- Page **Caisse et recettes** du DAF (le DG la consulte) : annulations à valider, recettes du jour par service, session en cours, clôtures, derniers reçus, restes dus.
+- **Tarifs** (Parcours patient > Organisation, administrateur) : examens, nuit en lit standard et VIP, soin infirmier, règle des nuits, code de l'hôpital.
+
+**Données de santé** : le dossier (nom, naissance, n° CNAMGS) est enregistré avec les données de l'hôpital. Le nom n'est visible que du bureau d'enrôlement, de la caisse et du médecin du patient ; les autres services voient l'identifiant. Avant la mise en ligne : déclaration à la CNPDCP et journal des accès aux dossiers (à faire).
+
+**Étape 2 (à venir)** : prise des paramètres par l'infirmière, dossier médical et consultation, dictaphone, ordonnance avec en-tête, résultats du laboratoire et de l'imagerie envoyés au médecin.
 
 ## Nouveautés de la 0.9.7 : reconnaissance faciale (7 décembre 2026)
 
@@ -140,7 +179,8 @@ Compatibilité : les hôpitaux enregistrés avant la 0.9.6 sont lus tels quels e
 | Pointage | Borne avec reconnaissance du visage (empreinte chiffrée, aucune photo conservée), puis QR code du badge |
 | Présence | Tableau de bord en direct : présents, retards, heures sup, relèves, sous-effectifs par service |
 | Absences et rapports RH | Registre pour la paie, retards, absents récurrents, exports CSV |
-| Parcours patient | Accueil, admission, consultation, examens, hospitalisation, pharmacie, sortie ; temps d'attente avec alertes ; patients anonymes (nom effacé 24 h après la sortie) |
+| Parcours patient | Enrôlement (fiche, identifiant, badge QR), caisse, consultation, examens, hospitalisation, pharmacie, sortie ; trajet par badge (marche, attente) ; temps d'attente avec alertes |
+| Caisse | Facture, reçus, annulations validées par le DAF, clôture de caisse, règle des nuits, tarifs, page Caisse et recettes |
 | Lits | Chaque service déclare ses lits, le major confirme ; libres en vert, occupés en rouge |
 | Paie et congés | Bulletins calculés à partir des heures pointées (CNSS, CNAMGS, IRPP, TCS), avances, livre de paie, congés |
 | Messagerie | Messages entre postes, avec priorité |
@@ -155,7 +195,7 @@ VIGIE tourne sur le **VPS d'ERGI** (Hostinger), en conteneurs Docker, **indépen
 ```
 app/                Application assemblée (publiée par le conteneur vigie-web) : index.html, models/, vendor/
                     + pages et fichiers publics écrits à la main (03/12/2026) : mentions-legales.html, 404.html, robots.txt, sitemap.xml, icônes, apercu.jpg
-src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js ; 0.9.6 : patches_096.py, charge.js ; 0.9.7 : patches_097.py ; 0.9.8 : patches_098.py, comptes.js)
+src/                Sources des modules et script d'assemblage de app/index.html (0.9.4 : patches_094.py, organisation.js ; 0.9.5 : patches_095.py, officiel.js ; 0.9.6 : patches_096.py, charge.js ; 0.9.7 : patches_097.py ; 0.9.8 : patches_098.py, comptes.js, enrolement.js, caisse.js)
 tests/              Tests automatiques (Playwright) : non-régression, parcours, paie, synchronisation, XSS, sécurité
 test-local/         Environnement de test local : VIGIE sans Firebase, base imitée partagée entre postes, panneau de test (voir test-local/LISEZMOI.md) <!-- AJOUTE 0.9.8 -->
 console/            Console Admin ERGI et service d'authentification (voir console/README.md)
@@ -201,7 +241,7 @@ cd src
 python3 build.py base-v0.5.html ../app/index.html
 ```
 
-`base-v0.5.html` est la version 0.5 figée : on ne le modifie jamais. Ses changements passent par `build.py` (SDK Firebase en local, configuration, envoi par transaction) et par les remplacements de `src/patches_094.py` à `src/patches_098.py`, chacun vérifié (le texte remplacé doit exister une seule fois) et commenté. Les modules `src/*.js` s'ajoutent ensuite, dans cet ordre : `pp.js`, `rh.js`, `accueil.js`, `secu.js`, `sync.js`, `organisation.js` (comptes rattachés au fichier du personnel), `officiel.js`, `charge.js`, puis `comptes.js` (comptes en arborescence), chargé en dernier. <!-- MODIFIE 0.9.8 -->
+`base-v0.5.html` est la version 0.5 figée : on ne le modifie jamais. Ses changements passent par `build.py` (SDK Firebase en local, configuration, envoi par transaction) et par les remplacements de `src/patches_094.py` à `src/patches_098.py`, chacun vérifié (le texte remplacé doit exister une seule fois) et commenté. Les modules `src/*.js` s'ajoutent ensuite, dans cet ordre : `pp.js`, `rh.js`, `accueil.js`, `secu.js`, `sync.js`, `organisation.js` (comptes rattachés au fichier du personnel), `officiel.js`, `charge.js`, `comptes.js` (comptes en arborescence), puis `enrolement.js` et `caisse.js`, branchés sur le parcours par les points d'accroche `PP.H` de `pp.js`. <!-- MODIFIE 0.9.8 -->
 
 ## Essayer VIGIE sur son ordinateur
 
@@ -227,6 +267,7 @@ node t_legal.js     ../app       # légal, Google, page 404 (0.9.5, 03/12/2026)
 node t_097.js       ../app       # reconnaissance faciale : un visage illisible ne bloque plus la borne (0.9.7)
 node t_charge.js    ../app       # montée en charge : 3 000 agents, morceaux, archives, IndexedDB (0.9.6) ; VIGIE_N=5000 pour 5 000 agents
 node t_comptes.js   ../app       # comptes en arborescence : 3 grands comptes, sous-comptes, médecin, labo, droits, anciens formulaires supprimés (0.9.8)
+node t_patient.js   ../app       # enrôlement, identifiant, badge, trajet, caisse (reçu, annulation, clôture, nuits), DAF (0.9.8)
 ```
 
 Firestore est imité dans les tests : aucune donnée réelle n'est utilisée.

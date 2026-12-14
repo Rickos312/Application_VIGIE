@@ -11,6 +11,8 @@ js6 = open('organisation.js', encoding='utf-8').read()   # AJOUTE 0.9.4 : heure 
 js7 = open('officiel.js', encoding='utf-8').read()   # AJOUTE 0.9.5 : version officielle (droits, mots de passe, departs, borne)
 js8 = open('charge.js', encoding='utf-8').read()   # AJOUTE 0.9.6 : montee en charge (morceaux en ligne, archives, IndexedDB)
 js9 = open('comptes.js', encoding='utf-8').read()   # AJOUTE 0.9.8 : comptes en arborescence (page Comptes, etape 2 de la creation de l'hopital)
+js10 = open('enrolement.js', encoding='utf-8').read()   # AJOUTE 0.9.8 : bureau d'enrolement (fiche, identifiant, badge QR, trajet)
+js11 = open('caisse.js', encoding='utf-8').read()   # AJOUTE 0.9.8 : caisse (facture, recus, annulations, cloture, nuits, tarifs)
 import os
 # Le service d'authentification est servi a la meme adresse que VIGIE (chemin /auth) : rien a ajouter.
 # S'il est sur une autre adresse, la declarer ici pour la CSP : VIGIE_AUTH_ORIGINE=https://auth.exemple.com
@@ -136,6 +138,6 @@ import patches_098   # AJOUTE 0.9.8 : comptes en arborescence, plus de formule n
 h = patches_098.appliquer(h)   # AJOUTE 0.9.8
 h = h.replace('</head>', '<style>\n' + css + '</style>\n</head>', 1)
 # MODIFIE 0.9.8 : + js9 (comptes.js), charge en dernier (avant : js8 en dernier)
-h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5, js6, js7, js8, js9)) + '</body>', 1)
+h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5, js6, js7, js8, js9, js10, js11)) + '</body>', 1)   # MODIFIE 0.9.8 : + enrolement.js, caisse.js
 open(out, 'w', encoding='utf-8').write(h)
 print(out, len(h))

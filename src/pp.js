@@ -12,6 +12,7 @@
      Méthode : ajout par-dessus, le code d'origine n'est pas modifié.
      ========================================================= */
   var PP = window.PP = {};
+  var H = PP.H = {};   // AJOUTE 0.9.8 : points d'accroche (enrolement.js, caisse.js)
   var VERSION = '0.9.8';   // MODIFIE 0.9.8 (avant : 0.9.7)
   var FB_VER = '10.14.1';
   // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
@@ -89,7 +90,7 @@
   function moi(){ return (USER && compteDe(USER.login)) || USER || {}; }
 
   /* ---------- organisation du parcours (enregistrée avec l'hôpital) ---------- */
-  var SEUILS_DEF = {accueil:[15, 30], admission:[20, 45], consult:[60, 120], examen:[60, 120], pharma:[20, 45]};
+  var SEUILS_DEF = {accueil:[15, 30], admission:[20, 45], caisse:[15, 30], consult:[60, 120], examen:[60, 120], pharma:[20, 45]};   // MODIFIE 0.9.8 : + caisse
   var EX_LABO = ['Prise de sang', 'Bilan sanguin', "Analyse d'urine", 'Test rapide (paludisme, glycémie)'];
   var EX_IMG = ['Radiographie', 'Échographie', 'Scanner', 'IRM'];
   var DEFAUT = {k:'', c:null};
@@ -129,6 +130,7 @@
     var c = cfg(), L = [];
     if(c.combine) L.push({id:'accueil', nom:'Accueil et Admission', type:'accueil', court:'Accueil et Admission'});
     else { L.push({id:'accueil', nom:'Accueil', type:'accueil'}); L.push({id:'admission', nom:'Admission', type:'admission'}); }
+    if(c.caisse !== false) L.push({id:'caisse', nom:'Caisse', type:'caisse'});   // AJOUTE 0.9.8 : case Caisse, à côté de l'admission
     c.specs.forEach(function(s){ L.push({id:'c:' + norm(s), nom:'Consultation ' + s, court:s, type:'consult', spec:s}); });
     if(c.labo) L.push({id:'x:labo', nom:'Laboratoire', type:'examen', ex:c.exLabo});
     if(c.img) L.push({id:'x:img', nom:'Imagerie (radiologie)', court:'Imagerie', type:'examen', ex:c.exImg});
@@ -144,6 +146,7 @@
     if(String(id).indexOf('c:') === 0) return 'Consultation';
     if(id === 'x:labo') return 'Laboratoire'; if(id === 'x:img') return 'Imagerie';
     if(id === 'hospit') return 'Hospitalisation'; if(id === 'pharma') return 'Pharmacie';
+    if(id === 'caisse') return 'Caisse';   // AJOUTE 0.9.8
     return id;
   }
   function typeDe(id){ var s = salle(id); if(s) return s.type; if(String(id).indexOf('c:') === 0) return 'consult'; if(String(id).indexOf('x:') === 0) return 'examen'; return id; }
@@ -163,7 +166,7 @@
     if(r === 'hospit') L.push('hospit');
     if(r === 'pharma') L.push('pharma');
     if(r === 'enrolement'){ L.push('accueil'); L.push(salleAdm()); }   // AJOUTE 0.9.8 : l'enrôlement tient l'accueil (et fait la sortie à l'admission)
-    if(r === 'caisse') L.push(salleAdm());   // AJOUTE 0.9.8 : la caisse tient l'admission (formalités, caisse) en attendant la case Caisse
+    if(r === 'caisse') L.push(salle('caisse') ? 'caisse' : salleAdm());   // MODIFIE 0.9.8 : la caisse tient la case Caisse
     if(r === 'infirmier') L.push('hospit');   // AJOUTE 0.9.8 : l'infirmier suit les patients hospitalisés
     (c.postes || []).forEach(function(p){ L.push(p === 'admission' ? salleAdm() : p); });
     if(cfg().combine && L.indexOf('accueil') > -1 && L.indexOf('admission') < 0){ /* combiné : même salle */ }
@@ -196,6 +199,7 @@
     var P = {
       accueil:'<path d="M12 2a4 4 0 1 1-4 4 4 4 0 0 1 4-4zm0 10c4.4 0 8 2 8 4.5V20H4v-3.5C4 14 7.6 12 12 12z"/>',
       admission:'<path d="M3 5h18v4H3zm0 6h18v8H3zm3 2v2h6v-2z"/>',
+      caisse:'<path d="M2 6h20v12H2zm2 2v8h16V8zm8 1.5A2.5 2.5 0 1 1 9.5 12 2.5 2.5 0 0 1 12 9.5zM5 10h2v4H5zm12 0h2v4h-2z"/>',   // AJOUTE 0.9.8
       consult:'<path d="M6 3v6a4 4 0 0 0 8 0V3h-2v6a2 2 0 0 1-4 0V3zm4 13v1a5 5 0 0 0 10 0v-3.3a2.5 2.5 0 1 0-2 0V17a3 3 0 0 1-6 0v-1z"/>',
       examen:'<path d="M9 2h6v2h-1v5l5 9a2 2 0 0 1-1.8 3H6.8A2 2 0 0 1 5 18l5-9V4H9zm1.3 12-2.5 5h8.4l-2.5-5z"/>',
       hospit:'<path d="M2 7h2v7h8V9h7a3 3 0 0 1 3 3v8h-2v-3H4v3H2zm5 1a2.5 2.5 0 1 1-2.5 2.5A2.5 2.5 0 0 1 7 8z"/>',
@@ -377,6 +381,7 @@
     var p = ST.pts[id]; if(!p) return;
     if(!peutAgir(p)) return toast("Ce patient est dans une autre salle : seul le service qui l'accueille peut le déplacer.");
     if(dest === p.sal) return;
+    if(H.avantDemander && H.avantDemander(p, dest)) return;   // AJOUTE 0.9.8 : examens déjà choisis et payés à la caisse
     var t = typeDe(dest);
     if(t === 'examen') return choisirExamens(id, dest);
     if(dest === 'hospit' && !(p.lit && litLibrePour(p, p.lit))) return choisirLit(id, null);
@@ -396,6 +401,7 @@
       p.archive = 1; archiver(p); ecrire(p);
       journalPP('Sortie du n° ' + p.num + ' après ' + duree(t - p.cree));
       toast('Sortie enregistrée : temps de parcours ' + duree(t - p.cree) + '.');
+      if(H.apresDeplacer) try{ H.apresDeplacer(p, de, dest, extra); }catch(e){}   // AJOUTE 0.9.8 : archivage du trajet dans le dossier
       redessiner(); return;
     }
     var tp = typeDe(dest);
@@ -412,11 +418,12 @@
     ecrire(p);
     ST.lastSal[p.id] = dest;
     journalPP('n° ' + p.num + ' envoyé vers ' + nomSalle(dest));
+    if(H.apresDeplacer) try{ H.apresDeplacer(p, de, dest, extra); }catch(e){}   // AJOUTE 0.9.8 : dossier transmis, facture, trajet
     redessiner();
   };
   PP.prendre = function(id){
     var p = ST.pts[id], e = p && etapeCourante(p); if(!e || !peutAgir(p)) return;
-    e.pc = maintenant(); e.par = USER.nom; ecrire(p); closeM(); redessiner();
+    e.pc = maintenant(); e.par = USER.nom; if(H.avantPrendre) try{ H.avantPrendre(p, e); }catch(x){} ecrire(p); closeM(); redessiner();   // MODIFIE 0.9.8 : + arrivée non badgée
     toast('Pris en charge par ' + USER.nom + '.');
   };
   PP.motif = function(id){
@@ -445,7 +452,8 @@
     modal('Examens demandés : ' + esc(s.nom),
       '<p style="margin-top:0"><b>' + esc(p.nom) + '</b> · n° ' + esc(p.num) + '</p><p class="mute" style="font-size:13px">Cochez le ou les examens. Seul le titre est affiché au service, jamais de détail médical.</p>' +
       '<div class="pp-chk">' + s.ex.map(function(x, i){ return '<label><input type="checkbox" name="pp_ex" value="' + esc(x) + '"' + (i === 0 && s.ex.length === 1 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>' +
-      '<label class="pp-cfg" style="display:block">Précision (facultatif, par exemple « de la tête »)<input type="text" id="pp_exp" maxlength="30"></label>',
+      '<label class="pp-cfg" style="display:block">Précision (facultatif, par exemple « de la tête »)<input type="text" id="pp_exp" maxlength="30"></label>' +
+      (H.examensCaisse && salle('caisse') && p.dossier && typeDe(p.sal) !== 'caisse' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="pp_excaisse" checked> Le patient passe d\'abord à la caisse pour payer ses examens</label>' : ''),   // AJOUTE 0.9.8
       '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="PP.examensOk(\'' + id + '\',\'' + dest + '\')">Envoyer au ' + (dest === 'x:img' ? 'service d\'imagerie' : 'laboratoire') + '</button>');
   }
   PP.examensOk = function(id, dest){
@@ -453,6 +461,8 @@
     if(!ex.length) return toast('Cochez au moins un examen.');
     var pr = (document.getElementById('pp_exp') || {}).value || '';
     if(pr.trim()) ex = ex.map(function(x, i){ return i === ex.length - 1 ? x + ' ' + pr.trim() : x; });
+    var cs = document.getElementById('pp_excaisse');   // AJOUTE 0.9.8 : paiement des examens avant le laboratoire
+    if(cs && cs.checked && H.examensCaisse){ closeM(); return H.examensCaisse(id, dest, ex, pr.trim()); }   // AJOUTE 0.9.8
     closeM(); PP.deplacer(id, dest, {ex:ex, prec:pr.trim()});
   };
 
@@ -563,7 +573,7 @@
     return '<div class="pp-tok l' + lv + (e && e.pc && !p.fin ? ' pc' : '') + (opts.nouv ? ' nouv' : '') + '" data-pid="' + p.id + '" data-drag="' + drag + '" title="' + esc(titre) + '">' +
       bonhomme(p.cat) + '<span class="nm">' + esc(p.nom) + '</span><span class="no">N° ' + esc(String(p.n)) + '</span>' +
       '<span class="tp" data-tot="' + p.cree + '">' + duree((p.fin || maintenant()) - p.cree) + '</span>' +
-      (e && !p.fin ? '<span class="ic" data-ici="' + e.t0 + '">ici ' + duree(maintenant() - e.t0) + '</span>' : '') + chip + '</div>';
+      (e && !p.fin ? '<span class="ic" data-ici="' + e.t0 + '">ici ' + duree(maintenant() - e.t0) + '</span>' : '') + chip + (H.jetonExtra ? H.jetonExtra(p) : '') + '</div>';   // MODIFIE 0.9.8 : + informations du dossier et de la caisse
   }
   function patientsDe(sid){
     return Object.keys(ST.pts).map(function(k){ return ST.pts[k]; }).filter(function(p){ return p && !p.fin && p.sal === sid; })
@@ -580,7 +590,8 @@
     if(s.type === 'hospit'){ var b = nbLits(mine ? svcHospit() || undefined : undefined); sub = '<div class="sub">Lits libres : <b>' + b.libres + '</b> sur ' + b.tot + '</div>'; }
     else if(L.length) sub = '<div class="sub">Temps moyen dans la salle : ' + att + '</div>';
     var form = '';
-    if(mine && s.id === 'accueil'){
+    if(mine && s.id === 'accueil' && H.formAccueil) form = H.formAccueil();   // AJOUTE 0.9.8 : fiche patient du bureau d'enrôlement (enrolement.js)
+    else if(mine && s.id === 'accueil'){
       form = '<div class="pp-new"><input id="pp_nom" placeholder="Nom du patient" maxlength="60" autocomplete="off" value="' + esc(ST.saisie) + '" oninput="PP.ST.saisie=this.value" onkeydown="if(event.key===\'Enter\'){event.preventDefault();}">' +
         '<div class="cats">' + Object.keys(CAT).map(function(k){ return '<button class="pp-cat" style="--c:' + CAT[k].c + '" onclick="PP.creer(\'' + k + '\')"><i></i>' + CAT[k].nom + '</button>'; }).join('') + '</div></div>';
     }
@@ -649,7 +660,7 @@
     preparer();
     var v = document.getElementById('view'); if(!v) return;
     var but = {
-      salles:"suivre en direct chaque patient, de l'accueil à la sortie, et le temps qu'il passe dans chaque salle. Les patients restent anonymes : seulement le nom, la catégorie et le numéro du jour.",
+      salles:"suivre en direct chaque patient, de l'accueil à la sortie, et le temps qu'il passe dans chaque salle. Chaque service voit le patient par son identifiant ; son nom n'est visible que du bureau d'enrôlement, de la caisse et de son médecin.",   // MODIFIE 0.9.8 : dossier patient (avant : patients anonymes)
       lits:"voir les lits d'hospitalisation libres et occupés, service par service. Chaque service déclare ses lits réels (chef de service ou compte Hospitalisation) et son major confirme le nombre.",
       hist:"mesurer les temps d'attente et de parcours, jour par jour et mois par mois, pour améliorer l'accueil des patients. Aucun nom n'est conservé : seulement le numéro et les temps.",
       org:"décrire le parcours de votre établissement : services présents, consultations, examens sur place, lits, seuils d'attente, et créer les comptes des postes."
@@ -688,7 +699,7 @@
     var mes = mesSalles();
     b.innerHTML = etatLigne() + '<span class="sp"></span>' +
       (mes.length && !gestion() ? '<label class="pp-son" style="font-size:13px"><input type="checkbox" ' + (ST.tout ? 'checked' : '') + ' onchange="PP.ST.tout=this.checked;PP.redessiner()"> Voir tout le parcours</label>' : '') +
-      (mes.length ? '<button class="btn sm" onclick="PP.basculerSon()">' + (sonActif() ? 'Son à l\'arrivée : activé' : 'Son à l\'arrivée : coupé') + '</button>' : '');
+      (mes.length ? '<button class="btn sm" onclick="PP.basculerSon()">' + (sonActif() ? 'Son à l\'arrivée : activé' : 'Son à l\'arrivée : coupé') + '</button>' : '') + (H.barreExtra ? H.barreExtra() : '');   // MODIFIE 0.9.8 : + scanner un badge
   }
   function vSalles(c){
     var mes = mesSalles();
@@ -702,7 +713,7 @@
   function dessinerPlateau(){
     var c = document.getElementById('pp_plateau'); if(!c) return;
     var k = document.getElementById('pp_kpi'); if(k) k.innerHTML = superviseur() ? kpis() : '';
-    var mes = mesSalles(), h = '', nouv = {};
+    var mes = mesSalles(), h = H.plateauAvant ? H.plateauAvant() : '', nouv = {};   // MODIFIE 0.9.8 : + panneau de la caisse
     Object.keys(NOUV).forEach(function(id){ if(maintenant() - NOUV[id] < 4000) nouv[id] = 1; else delete NOUV[id]; });
     if(mes.length && !gestion()){
       h += '<div class="pp-h3">' + (mes.length > 1 ? 'Mes salles' : 'Ma salle d\'attente') + '</div><div class="pp-board">' + mes.map(function(id){ return carteSalle(salle(id), true, nouv); }).join('') + '</div>';
@@ -772,6 +783,7 @@
       if(p.sal === 'hospit' && unites().length) acts += '<button class="btn" onclick="PP.changerLit(\'' + id + '\')">' + (p.lit ? 'Changer de lit' : 'Attribuer un lit') + '</button>';
     } else if(!p.fin) corps += '<p class="mute" style="font-size:12px;margin-top:10px">Ce patient est pris en charge par le service « ' + esc(nomSalle(p.sal)) + ' » : lui seul peut l\'envoyer à l\'étape suivante.</p>';
     if(peutLiberer(p)) acts += '<button class="btn dan" onclick="PP.liberer(\'' + id + '\')">Libérer le lit (transfert, décès…)</button>';
+    if(H.ouvrirExtra){ var hx = H.ouvrirExtra(p, agir) || {}; corps += hx.corps || ''; acts = (hx.avant || '') + acts + (hx.acts || ''); }   // AJOUTE 0.9.8 : dossier, trajet, facture (enrolement.js, caisse.js)
     modal('Parcours du patient', corps + (acts ? '<div class="pp-acts">' + acts + '</div>' : ''), '<button class="btn pri" onclick="closeM()">Fermer</button>');
   };
 
@@ -1058,10 +1070,11 @@
     h += '<div class="card pp-cfg"><h2 style="margin-top:0;font-size:16px">Hospitalisation et lits</h2><div class="opt"><input type="checkbox" id="pp_hos"' + (cf.hospit ? ' checked' : '') + '> L\'établissement hospitalise des patients</div>' +
       '<label>Lits</label><div class="pp-note" style="margin-top:0">Chaque service déclare ses lits (chef de service ou compte Hospitalisation) dans l\'onglet Lits, puis son major confirme le nombre. Aujourd\'hui : ' + nbLits().tot + ' lits déclarés dans ' + unites().length + ' service' + (unites().length > 1 ? 's' : '') + '.</div>' +
       '<label style="margin-top:14px">Seuils d\'attente (minutes passées dans la salle)</label><table class="pp-seuils"><tr><th>Étape</th><th>Orange</th><th>Rouge</th></tr>' +
-      [['accueil', 'Accueil'], ['admission', 'Admission'], ['consult', 'Consultation'], ['examen', 'Examens'], ['pharma', 'Pharmacie']].map(function(x){ return '<tr><td>' + x[1] + '</td><td><input type="number" min="1" id="pp_so_' + x[0] + '" value="' + se[x[0]][0] + '"></td><td><input type="number" min="1" id="pp_sr_' + x[0] + '" value="' + se[x[0]][1] + '"></td></tr>'; }).join('') + '</table>' +
+      [['accueil', 'Accueil'], ['admission', 'Admission'], ['caisse', 'Caisse'], ['consult', 'Consultation'], ['examen', 'Examens'], ['pharma', 'Pharmacie']].map(function(x){ return '<tr><td>' + x[1] + '</td><td><input type="number" min="1" id="pp_so_' + x[0] + '" value="' + se[x[0]][0] + '"></td><td><input type="number" min="1" id="pp_sr_' + x[0] + '" value="' + se[x[0]][1] + '"></td></tr>'; }).join('') + '</table>' +
       '<div class="pp-note">Au-delà du seuil orange, le patient s\'affiche en orange ; au-delà du rouge, en rouge. Tout le monde le voit.</div>' +
       '<button class="btn pri" style="width:100%;margin-top:14px" onclick="PP.enregOrg()">Enregistrer l\'organisation</button></div>';
     h += '</div>';
+    if(H.orgExtra) h += H.orgExtra();   // AJOUTE 0.9.8 : tarifs, règle des nuits, code de l'hôpital (caisse.js)
     h += '<div id="pp_comptes" style="margin-top:12px">' + carteComptes() + '</div>';
     c.innerHTML = h;
   }
@@ -1080,7 +1093,7 @@
     cf.img = document.getElementById('pp_img').checked; cf.exImg = lignes('pp_exi').slice(0, 30); if(!cf.exImg.length) cf.exImg = EX_IMG.slice();
     cf.pharma = document.getElementById('pp_pha').checked;
     cf.hospit = document.getElementById('pp_hos').checked;
-    ['accueil', 'admission', 'consult', 'examen', 'pharma'].forEach(function(k){
+    ['accueil', 'admission', 'caisse', 'consult', 'examen', 'pharma'].forEach(function(k){   // MODIFIE 0.9.8 : + caisse
       var o = parseInt(document.getElementById('pp_so_' + k).value, 10), r = parseInt(document.getElementById('pp_sr_' + k).value, 10);
       if(o > 0 && r > 0) cf.seuils[k] = [Math.min(o, r), Math.max(o, r)];
     });
@@ -1187,7 +1200,7 @@
   ];
   var GUIDE_ROLE = {
     enrolement:{t:"Créer un patient (bureau d'enrôlement)", e:['Votre salle est l\'accueil : écrivez le nom du patient puis cliquez sur sa catégorie (homme, femme, garçon, fille).', 'Glissez-le ensuite vers l\'admission (caisse).', 'En fin de parcours, vous faites aussi la sortie à l\'admission.']},   // AJOUTE 0.9.8
-    caisse:{t:'Caisse', e:['Votre salle est l\'admission : encaissez la consultation puis glissez le patient vers la consultation prévue.', 'Retour avec une ordonnance ou des examens : encaissez, puis renvoyez-le au service concerné.']},   // AJOUTE 0.9.8
+    caisse:{t:'Caisse', e:['Votre salle est la Caisse : cliquez sur le patient, cochez les lignes de sa facture, choisissez le mode de paiement et encaissez. Un reçu est imprimé à chaque paiement.', 'Le service concerné est prévenu du paiement ; envoyez ensuite le patient vers lui.', 'Annulation d\'un paiement : demande avec motif, validée par le DAF. En fin de journée : « Clôture de caisse ».']},   // AJOUTE 0.9.8
     infirmier:{t:'Infirmier', e:['Onglet « Lits » : lits libres et occupés de votre service.', 'Vous voyez les patients hospitalisés ; cliquez sur un patient pour voir son parcours.']},   // AJOUTE 0.9.8
     accueil:{t:'Créer un patient (accueil)', e:['Écrivez son nom dans votre salle.', 'Cliquez sur Homme, Femme, Petit garçon ou Petite fille.', 'VIGIE lui donne un numéro du jour et lance le chronomètre.', 'Glissez-le ensuite vers l\'admission. Erreur de saisie : cliquez sur le patient, « Erreur de saisie ».']},
     admission:{t:'Admission et sortie', e:['Faites les formalités et la caisse comme d\'habitude.', 'Glissez le patient sur la consultation prévue (gynécologie, pédiatrie…).', 'Retour avec des résultats : cliquez sur le patient, motif « Dépôt de résultats », payant ou gratuit.', 'En fin de parcours (« Sortie : formalités »), glissez le patient sur « Sortie ».']},
@@ -1243,6 +1256,9 @@
     return r;
   };
   /* Outils partagés avec le module Paie et congés */
+  /* AJOUTE 0.9.8 : fonctions internes pour enrolement.js et caisse.js */
+  PP.I = {ST:ST, cfg:cfg, salles:salles, salle:salle, nomSalle:nomSalle, typeDe:typeDe, mesSalles:mesSalles, peutAgir:peutAgir, etapeCourante:etapeCourante, ecrire:ecrire, numeroter:numeroter,
+    journalPP:journalPP, redessiner:redessiner, bonhomme:bonhomme, catDe:catDe, duree:duree, heure:heure, jourDe:jourDe, maintenant:maintenant, uidPP:uidPP, salleAdm:salleAdm, gestion:gestion, estLocal:estLocal, noterSalles:noterSalles};
   PP.fb = firebasePP; PP.hop = hopId; PP.cle = function(){ return cfg().cle; }; PP.local = estLocal;
   /* Version affichée */
   try{ var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION; }catch(e){}

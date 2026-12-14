@@ -43,6 +43,17 @@ Un hôpital créé ici n'a pas d'état ERGI : il fonctionne comme un hôpital va
 6. **Parcours patient** : l'administrateur organise le parcours (Parcours patient > Organisation), le bureau d'enrôlement crée un patient, la caisse le reçoit, etc.
 7. **Validation ERGI** : dans le panneau de test, mettez l'hôpital « En attente », rechargez : seul l'administrateur entre.
 
+## Scénario de test : enrôlement et caisse
+
+1. **Administrateur** : Parcours patient > Organisation > carte « Caisse : tarifs » : prix des examens, nuits (standard, VIP), soin, règle des nuits, code de l'hôpital.
+2. **Bureau d'enrôlement** (fenêtre privée) : « Nouveau patient (fiche) », remplissez la fiche, choisissez le médecin (le coût s'affiche), « Enregistrer et générer le QR code ». Notez l'identifiant (ex. 01 0397 CHUL 141226 001), puis « Envoyer à la caisse ».
+3. **Badge** : sans caméra, « Scanner un badge » puis tapez l'identifiant (sans espaces) et Entrée. À l'enrôlement : sortie (la marche démarre) ; à la caisse : arrivée.
+4. **Caisse** (autre fenêtre privée ou autre navigateur) : cliquez sur le patient, « Encaisser » : le reçu s'affiche. Puis « Envoyer vers Consultation… ».
+5. **Médecin** : le patient arrive « Payé ». Glissez-le vers le laboratoire : la case « passer d'abord à la caisse » est cochée.
+6. **Caisse** : encaissez l'examen, cliquez « Annuler » sur la ligne payée, donnez un motif.
+7. **DAF** : page « Caisse et recettes » : validez l'annulation. La caisse encaisse à nouveau, envoie au laboratoire, puis « Clôture de caisse ».
+8. **Dossier** : « Rechercher un patient » (enrôlement ou caisse) : dossier, venues, trajet (marche, attente) et facture.
+
 ## Bon à savoir
 
 - Deux comptes dans le même navigateur : utilisez une fenêtre privée ou un autre navigateur, sinon les sessions se mélangent.

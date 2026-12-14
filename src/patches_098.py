@@ -82,4 +82,14 @@ def appliquer(h):  # AJOUTE : applique toutes les modifications 0.9.8
     # ---------- 4. noms des roles accessibles aux modules
     h = remplacer(h, "  var ROLE_COURT = {", "  var ROLE_COURT = window.ROLE_COURT = {")   # MODIFIE 0.9.8 : comptes.js ajoute les nouveaux sous-comptes
     h = remplacer(h, "  var ROLE_MSG = {", "  var ROLE_MSG = window.ROLE_MSG = {")   # MODIFIE 0.9.8 : idem pour la messagerie
+
+    # ---------- 5. messages automatiques (paiement reçu, annulation…) pour enrolement.js et caisse.js
+    h = remplacer(h, "  function bloquer(b, oui){ if(b){ b.disabled = oui; b.textContent = oui ? 'Envoi…' : 'Envoyer'; } }\n",
+        "  function bloquer(b, oui){ if(b){ b.disabled = oui; b.textContent = oui ? 'Envoi…' : 'Envoyer'; } }\n"
+        "  VG.envoyerAuto = function(logins, txt, niv){   // AJOUTE 0.9.8 : message envoyé par VIGIE au nom du compte connecté\n"
+        "    if(!USER || !logins || !logins.length) return Promise.resolve(null);   // AJOUTE 0.9.8\n"
+        "    var parts = logins.concat([USER.login]).filter(function(l, i, a){ return l && a.indexOf(l) === i; });   // AJOUTE 0.9.8 : destinataires + expéditeur\n"
+        "    if(parts.length < 2) return Promise.resolve(null);   // AJOUTE 0.9.8 : pas de message à soi-même\n"
+        "    return envoyerDans(idConv(parts), parts, String(txt).slice(0, 2000), niv || 'normal').catch(function(){ return null; });   // AJOUTE 0.9.8 : hors ligne : pas de message, sans erreur\n"
+        "  };\n")
     return h

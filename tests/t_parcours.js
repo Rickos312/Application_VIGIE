@@ -54,8 +54,15 @@ async function calme(page){
     acces[cle] = {login:c[0], mdp:c[1]};
     await A.evaluate(() => closeM());
   }
-  await compte('Mme Prisca OBAME', 'enrolement', {}, 'accueil');   // MODIFIE 0.9.8 : bureau d'enrôlement (salle d'accueil)
-  await compte('M. Landry NZE', 'caisse', {}, 'admission');   // MODIFIE 0.9.8 : caisse (salle d'admission)
+  // MODIFIE 0.9.8 : accueil et admission sont d'anciens postes (on n'en crée plus, ils se connectent toujours) : comptes repris d'un hôpital existant.
+  // Le nouveau circuit (bureau d'enrôlement, caisse) est vérifié par t_patient.js.
+  async function ancien(nom, role, cle){
+    const r = await A.evaluate(a => { const d = decoupeNom(a[0]); const p = {id:'t' + uid(), nom:d.nom, prenom:d.prenom, sexe:/^(Mme|Mlle)$/i.test(d.titre) ? 'F' : 'H', fonction:"Agent d'accueil", poste:'Agent', statutPro:'Titulaire', categorie:'administratif', serviceId:S.services[0].id, matricule:'T-' + uid(), equipe:'eqA'}; S.personnel.push(p);
+      const mp = mdpProvisoire(); S.comptes.push(Object.assign({login:a[1], nom:a[0], role:a[1], actif:true, pid:p.id}, hacherMdp(mp))); save(); return {login:a[1], mdp:mp}; }, [nom, role]);
+    acces[cle] = r;
+  }
+  await ancien('Mme Prisca OBAME', 'accueil', 'accueil');   // MODIFIE 0.9.8
+  await ancien('M. Landry NZE', 'admission', 'admission');   // MODIFIE 0.9.8
   await compte('Dr Sylvie MINTSA', 'medecin', {spec:'Gynécologie', grade:'Généraliste', qp:15000}, 'medecin:Gynécologie');   // MODIFIE 0.9.8 : grade et quote-part
   await compte('Mme Annick ELLA', 'labo', {labo:'Prise de sang'}, 'examen');   // MODIFIE 0.9.8 : type d'examen
   await compte('Mme Josiane MBA', 'hospit', {}, 'hospit');
@@ -175,7 +182,7 @@ async function calme(page){
   ok('Page Comptes : 3 grands comptes', await A.locator('#view .cpt-c').count() === 3);   // MODIFIE 0.9.8
   // --- deux postes d'accueil créent des patients en même temps : numéros uniques
   await A.evaluate(() => { PP.ST.vue = 'org'; go('parc'); }); await A.waitForTimeout(400);
-  await compte('M. Yannick BOUSSOUGOU', 'enrolement', {}, 'accueil');   // MODIFIE 0.9.8
+  await compte('M. Yannick BOUSSOUGOU', 'enrolement', {}, 'accueil');   // MODIFIE 0.9.8 : nouveau compte Bureau d'enrôlement
   await A.waitForTimeout(2500);
   const G = await H.ordinateur(browser, 'accueil2', url);
   await connecter(G, HOP, acces.accueil.login, acces.accueil.mdp);
