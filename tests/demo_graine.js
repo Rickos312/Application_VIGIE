@@ -9,7 +9,11 @@ const COMPTES = [
   ['medecin', 'Dr Sylvie MINTSA', {spec:'Médecine générale', grade:'Généraliste', ordre:'GAB-1234'}],
   ['medecin', 'Pr Alain NZE', {spec:'Cardiologie', grade:'Professeur', ordre:'GAB-0042'}],
   ['infirmier', 'Mme Rose ONDO'], ['labo', 'Mme Annick ELLA', {labo:'Prise de sang'}], ['labo', 'M. Serge MOUELE', {labo:'Radiologie'}],
-  ['hospit', 'M. Rodrigue MBOUMBA'], ['pharma', 'M. Joël BIYOGHE'], ['daf', 'Mme Nadège MOUSSAVOU']
+  ['hospit', 'M. Rodrigue MBOUMBA'], ['pharma', 'M. Joël BIYOGHE'], ['daf', 'Mme Nadège MOUSSAVOU'],
+  // AJOUTE (14/12/2026) : transport (bracelet, temps de trajet) et tickets d'intervention du Contrôle hygiène qualité
+  ['major', 'Mme Pélagie MOUNDOUNGA', {svc:'Urgences'}], ['brancardier', 'M. Patrick MOUGOLA'], ['ambulancier', 'M. Jean-Noël KOMBILA'],
+  ['chq_dt', 'M. Rodrigue OBIANG'], ['chq_plomb', 'M. Firmin ONDO'], ['chq_elec', 'M. Steeve BIYOGO'], ['chq_info', 'Mlle Nadia MOUSSAVOU'],
+  ['chq_froid', 'M. Arsène NDONG'], ['chq_surface', 'Mme Odette FOGA']
 ];
 const log = m => console.log(m);
 (async () => {
@@ -30,7 +34,7 @@ const log = m => console.log(m);
       'Numération formule sanguine (NFS)':[6000, 3500], 'Glycémie':[3000, 1500], 'Goutte épaisse (paludisme)':[3500, 2000]};
     document.querySelectorAll('.ca_ex').forEach(e => { const n = e.dataset.n; e.value = (prix[n] || [5000])[0]; });
     document.querySelectorAll('.ca_exc').forEach(e => { const n = e.dataset.n; e.value = (prix[n] || [5000, 3000])[1]; });   // AJOUTE : tarifs avec CNAMGS
-    const v = (id, x) => { const e = document.getElementById(id); if(e) e.value = x; }; v('ca_ns', '20000'); v('ca_nv', '50000'); v('ca_so', '5000');
+    const v = (id, x) => { const e = document.getElementById(id); if(e) e.value = x; }; v('ca_ns', '15000'); v('ca_nsc', '10000'); v('ca_nv', '25000'); v('ca_nvc', '18000'); v('ca_so', '5000'); v('ca_soc', '3000');   // MODIFIE (14/12/2026) : nuits et soins sans / avec prise en charge, prix d'Eric
     CA.enregTarifs();
   });
   await A.waitForTimeout(2500);

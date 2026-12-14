@@ -40,14 +40,16 @@ PATIENTS = [
 ]
 OBS = [
     ('Aucun défaut bloquant', 'Tous les échanges entre comptes fonctionnent : chaque action d\'un poste est reçue par le poste suivant, et rien n\'est perdu.'),
-    ('Prix des nuits d\'hospitalisation', 'Les nuits (et le soin) n\'ont pas de prix par défaut, contrairement aux examens. Si l\'administrateur n\'a pas saisi ces prix dans « Organisation du parcours », '
-     'les nuits sont facturées 0 F, sans avertissement (constaté au 1er passage du test). Suggestion : un prix proposé par défaut, ou un message « prix des nuits à saisir ».'),
-    ('Délai de quelques secondes entre services', 'Un patient envoyé à la caisse y apparaît 1 à 3 secondes avant les dernières lignes de sa facture (ex. le soin ajouté par l\'hospitalisation). '
+    # MODIFIE (14/12/2026) : points réglés après le 1er compte rendu (réponses d'Eric)
+    ('Prix des nuits d\'hospitalisation (réglé)', 'Les nuits et les soins ont maintenant un prix par défaut, avec deux tarifs comme les examens (sans / avec prise en charge) : '
+     'nuit standard 15 000 / 10 000 F, nuit VIP 25 000 / 18 000 F, soin infirmier 5 000 / 3 000 F. Plus de nuit à 0 F (`tests/t_tarifs.js`).'),
+    ('Délai de quelques secondes entre services (validé par Eric)', 'Un patient envoyé à la caisse y apparaît 1 à 3 secondes avant les dernières lignes de sa facture (ex. le soin ajouté par l\'hospitalisation). '
      'Si la caisse encaisse dans ce délai, la ligne arrivée ensuite reste « à payer » et la sortie est bloquée jusqu\'au paiement : aucune perte d\'argent, mais un 2e passage en caisse. '
      'Suggestion : afficher « facture en cours de mise à jour » tant que le dossier n\'est pas arrivé.'),
-    ('DG', 'Le DG voit la page « Parcours patient » en consultation seule (historique anonyme : nombres et temps d\'attente), pas les salles avec les noms. C\'est le fonctionnement prévu.'),
-    ('Comptes sans fonctions propres', 'DAF mis à part, les comptes Comptable, Ambulancier, Brancardier et tous ceux du Contrôle hygiène qualité n\'ont pour l\'instant que la connexion et la messagerie '
-     '(l\'application l\'annonce : « fonctions propres dans une prochaine version »). Le test a donc fait passer les signalements techniques par la messagerie.'),
+    ('DG', 'Le DG voit la page « Parcours patient » en consultation seule (historique anonyme : nombres et temps d\'attente), pas les salles avec les noms. C\'est le fonctionnement prévu (confirmé par Eric).'),
+    ('Ambulancier, brancardier, Contrôle hygiène qualité (réglé)', 'L\'ambulancier et le brancardier scannent le bracelet : 1er scan = prise en charge et « Envoyer vers » (toutes les étapes du parcours), '
+     '2e scan = arrivée et temps de trajet (`tests/t_transport.js`). Le Contrôle hygiène qualité traite des tickets d\'intervention avec compteur de temps, clos par le demandeur satisfait '
+     '(`tests/t_tickets.js`). Dans ce test global, les signalements passent encore aussi par la messagerie. Seul le compte « Autre » de l\'Administration (Comptable) reste à la messagerie.'),
 ]
 
 L = []

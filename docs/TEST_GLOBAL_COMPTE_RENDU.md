@@ -77,39 +77,39 @@ Identifiants de connexion attribués par VIGIE (les mots de passe provisoires ne
 
 ### 2. Connexion de chaque compte sur son propre ordinateur
 
-1. ✅ DG — Dr Aurélien MBOUMBA (dg) connecté : page « dash », menu : Tableau de bord | Messages | Parcours patient | Rapports | Paie | Congés | Services | Personnel | Badges | Pointage du service | Paramètres | Caisse et recettes  
+1. ✅ DG — Dr Aurélien MBOUMBA (dg) connecté : page « dash », menu : Tableau de bord | Messages | Parcours patient | Rapports | Paie | Congés | Services | Personnel | Badges | Pointage du service | Paramètres | Caisse et recettes | Interventions  
    *Commentaire : Rôle : dg.*
-2. ✅ DAF — M. Gaston MAKAYA (daf) connecté : page « fin », menu : Messages | Caisse et recettes  
+2. ✅ DAF — M. Gaston MAKAYA (daf) connecté : page « fin », menu : Messages | Caisse et recettes | Interventions  
    *Commentaire : Rôle : daf.*
-3. ✅ RH — Mme Clarisse NTSAME (rh) connecté : page « dash », menu : Tableau de bord | Messages | Rapports | Paie | Congés | Services | Personnel | Badges | Pointage du service  
+3. ✅ RH — Mme Clarisse NTSAME (rh) connecté : page « dash », menu : Tableau de bord | Messages | Rapports | Paie | Congés | Services | Personnel | Badges | Pointage du service | Interventions  
    *Commentaire : Rôle : drh.*
-4. ✅ Comptable — Mme Inès LEYOUBOU (adm.comptable) connecté : page « msg », menu : Messages  
+4. ✅ Comptable — Mme Inès LEYOUBOU (adm.comptable) connecté : page « msg », menu : Messages | Interventions  
    *Commentaire : Rôle : adm_autre.*
-5. ✅ Enrôlement — Mme Prudence AKENDENGUE (enrolement) connecté : page « parc », menu : Parcours patient | Messages  
+5. ✅ Enrôlement — Mme Prudence AKENDENGUE (enrolement) connecté : page « parc », menu : Parcours patient | Messages | Interventions  
    *Commentaire : Rôle : enrolement.*
-6. ✅ Caisse — M. Rodrigue OBIANG (caisse) connecté : page « parc », menu : Parcours patient | Messages  
+6. ✅ Caisse — M. Rodrigue OBIANG (caisse) connecté : page « parc », menu : Parcours patient | Messages | Interventions  
    *Commentaire : Rôle : caisse.*
-7. ✅ Infirmier — M. Brice NDONG (infirmier) connecté : page « parc », menu : Parcours patient | Messages  
+7. ✅ Infirmier — M. Brice NDONG (infirmier) connecté : page « parc », menu : Parcours patient | Messages | Interventions  
    *Commentaire : Rôle : infirmier.*
-8. ✅ Médecin MG — Dr Félicité NDJAVE (dr.ndjave) connecté : page « parc », menu : Parcours patient | Messages  
+8. ✅ Médecin MG — Dr Félicité NDJAVE (dr.ndjave) connecté : page « parc », menu : Parcours patient | Messages | Interventions  
    *Commentaire : Rôle : medecin.*
-9. ✅ Cardiologue — Pr Octave MAGANGA (dr.maganga) connecté : page « parc », menu : Parcours patient | Messages  
+9. ✅ Cardiologue — Pr Octave MAGANGA (dr.maganga) connecté : page « parc », menu : Parcours patient | Messages | Interventions  
    *Commentaire : Rôle : medecin.*
-10. ✅ Labo — Mme Laetitia BOUANGA (labo.sang) connecté : page « parc », menu : Parcours patient | Messages  
+10. ✅ Labo — Mme Laetitia BOUANGA (labo.sang) connecté : page « parc », menu : Parcours patient | Messages | Interventions  
    *Commentaire : Rôle : examen.*
-11. ✅ Radiologie — M. Fabrice IVANGA (radiologie) connecté : page « parc », menu : Parcours patient | Messages  
+11. ✅ Radiologie — M. Fabrice IVANGA (radiologie) connecté : page « parc », menu : Parcours patient | Messages | Interventions  
    *Commentaire : Rôle : examen.*
-12. ✅ Hospitalisation — Mme Solange NZIENGUI (hospit) connecté : page « parc », menu : Parcours patient | Messages  
+12. ✅ Hospitalisation — Mme Solange NZIENGUI (hospit) connecté : page « parc », menu : Parcours patient | Messages | Interventions  
    *Commentaire : Rôle : hospit.*
-13. ✅ Major — Mme Huguette MOUELE (major.urgences) connecté : page « dash », menu : Tableau de bord | Messages | Parcours patient | Congés | Services | Pointage du service  
+13. ✅ Major — Mme Huguette MOUELE (major.urgences) connecté : page « dash », menu : Tableau de bord | Messages | Parcours patient | Congés | Services | Pointage du service | Interventions  
    *Commentaire : Rôle : major.*
-14. ✅ Pharmacie — M. Christian MOUSSOUNDA (pharmacie) connecté : page « parc », menu : Parcours patient | Messages  
+14. ✅ Pharmacie — M. Christian MOUSSOUNDA (pharmacie) connecté : page « parc », menu : Parcours patient | Messages | Interventions  
    *Commentaire : Rôle : pharma.*
-15. ✅ DT — M. Ulrich ENGONGA (dt) connecté : page « msg », menu : Messages  
+15. ✅ DT — M. Ulrich ENGONGA (dt) connecté : page « tic », menu : Messages | Interventions  
    *Commentaire : Rôle : chq_dt.*
-16. ✅ Surface — Mme Rosine MABIKA (surface) connecté : page « msg », menu : Messages  
+16. ✅ Surface — Mme Rosine MABIKA (surface) connecté : page « tic », menu : Messages | Interventions  
    *Commentaire : Rôle : chq_surface.*
-17. ✅ Plombier — M. Gildas OYANE (plombier) connecté : page « msg », menu : Messages  
+17. ✅ Plombier — M. Gildas OYANE (plombier) connecté : page « tic », menu : Messages | Interventions  
    *Commentaire : Rôle : chq_plomb.*
 
 ### 3. Patiente A : Mme Bérénice ALLOGO, assurée CNAMGS (enrôlement → caisse → paramètres → médecin → caisse → labo → médecin → pharmacie → caisse → sortie)
@@ -204,7 +204,8 @@ Identifiants de connexion attribués par VIGIE (les mots de passe provisoires ne
    *Commentaire : Contrôle hygiène qualité → Administration.*
 6. ✅ DAF → DT : réponse reçue  
    *Commentaire : Administration → Contrôle hygiène qualité.*
-7. ✅ Technicien de surface : page de travail = messagerie (fonctions propres prévues dans une prochaine version)
+7. ✅ Technicien de surface : page de travail = Interventions (tickets d'intervention)  
+   *Commentaire : Depuis le 14/12/2026, les comptes du Contrôle hygiène qualité arrivent sur leurs tickets.*
 
 ### 8. Cloisonnement : chaque compte reste dans son rôle
 
@@ -245,10 +246,10 @@ Identifiants de connexion attribués par VIGIE (les mots de passe provisoires ne
 ## Observations
 
 - **Aucun défaut bloquant** : Tous les échanges entre comptes fonctionnent : chaque action d'un poste est reçue par le poste suivant, et rien n'est perdu.
-- **Prix des nuits d'hospitalisation** : Les nuits (et le soin) n'ont pas de prix par défaut, contrairement aux examens. Si l'administrateur n'a pas saisi ces prix dans « Organisation du parcours », les nuits sont facturées 0 F, sans avertissement (constaté au 1er passage du test). Suggestion : un prix proposé par défaut, ou un message « prix des nuits à saisir ».
-- **Délai de quelques secondes entre services** : Un patient envoyé à la caisse y apparaît 1 à 3 secondes avant les dernières lignes de sa facture (ex. le soin ajouté par l'hospitalisation). Si la caisse encaisse dans ce délai, la ligne arrivée ensuite reste « à payer » et la sortie est bloquée jusqu'au paiement : aucune perte d'argent, mais un 2e passage en caisse. Suggestion : afficher « facture en cours de mise à jour » tant que le dossier n'est pas arrivé.
-- **DG** : Le DG voit la page « Parcours patient » en consultation seule (historique anonyme : nombres et temps d'attente), pas les salles avec les noms. C'est le fonctionnement prévu.
-- **Comptes sans fonctions propres** : DAF mis à part, les comptes Comptable, Ambulancier, Brancardier et tous ceux du Contrôle hygiène qualité n'ont pour l'instant que la connexion et la messagerie (l'application l'annonce : « fonctions propres dans une prochaine version »). Le test a donc fait passer les signalements techniques par la messagerie.
+- **Prix des nuits d'hospitalisation (réglé)** : Les nuits et les soins ont maintenant un prix par défaut, avec deux tarifs comme les examens (sans / avec prise en charge) : nuit standard 15 000 / 10 000 F, nuit VIP 25 000 / 18 000 F, soin infirmier 5 000 / 3 000 F. Plus de nuit à 0 F (`tests/t_tarifs.js`).
+- **Délai de quelques secondes entre services (validé par Eric)** : Un patient envoyé à la caisse y apparaît 1 à 3 secondes avant les dernières lignes de sa facture (ex. le soin ajouté par l'hospitalisation). Si la caisse encaisse dans ce délai, la ligne arrivée ensuite reste « à payer » et la sortie est bloquée jusqu'au paiement : aucune perte d'argent, mais un 2e passage en caisse. Suggestion : afficher « facture en cours de mise à jour » tant que le dossier n'est pas arrivé.
+- **DG** : Le DG voit la page « Parcours patient » en consultation seule (historique anonyme : nombres et temps d'attente), pas les salles avec les noms. C'est le fonctionnement prévu (confirmé par Eric).
+- **Ambulancier, brancardier, Contrôle hygiène qualité (réglé)** : L'ambulancier et le brancardier scannent le bracelet : 1er scan = prise en charge et « Envoyer vers » (toutes les étapes du parcours), 2e scan = arrivée et temps de trajet (`tests/t_transport.js`). Le Contrôle hygiène qualité traite des tickets d'intervention avec compteur de temps, clos par le demandeur satisfait (`tests/t_tickets.js`). Dans ce test global, les signalements passent encore aussi par la messagerie. Seul le compte « Autre » de l'Administration (Comptable) reste à la messagerie.
 
 ## Relancer le test
 

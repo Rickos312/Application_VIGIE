@@ -312,7 +312,7 @@ async function enroler(E, f){   // fiche patient saisie au bureau d'enrôlement 
   ok('DT → DAF : demande de régularisation d\'achat reçue', !!await recu(DF, 'régulariser l\'achat'), 'Contrôle hygiène qualité → Administration.');
   await message(DF, dt.login, 'Achat validé, imputé à la maintenance.');
   ok('DAF → DT : réponse reçue', !!await recu(DT, 'Achat validé'), 'Administration → Contrôle hygiène qualité.');
-  ok('Technicien de surface : page de travail = messagerie (fonctions propres prévues dans une prochaine version)', await SF.evaluate(() => USER.role === 'chq_surface'), '');
+  ok('Technicien de surface : page de travail = Interventions (tickets d\'intervention)', await SF.evaluate(() => USER.role === 'chq_surface' && ROLES[USER.role].menu[0] === 'tic'), 'Depuis le 14/12/2026, les comptes du Contrôle hygiène qualité arrivent sur leurs tickets.');   // MODIFIE 14/12/2026 : tickets.js
 
   // =====================================================================================================
   etape('8. Cloisonnement : chaque compte reste dans son rôle');

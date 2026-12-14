@@ -6264,7 +6264,9 @@ function exportRetards(){
     // AJOUTE 0.9.8 : sous-comptes du grand compte « Parcours du patient » (comptes.js)
     enrolement:{nom:"Enrôlement",                  txt:"accueil et bureau d'admission : crée le dossier du patient, l'envoie à la caisse, enregistre sa sortie"},   // AJOUTE 0.9.8 (MODIFIE refonte)
     caisse:    {nom:'Caisse',                      txt:"encaisse les prestations du patient, imprime les reçus et prévient le service suivant"},   // AJOUTE 0.9.8
-    infirmier: {nom:'Infirmier',                   txt:"prend les paramètres du patient avant le médecin, soigne les patients hospitalisés et suit les lits"}   // AJOUTE 0.9.8 (MODIFIE 0.9.8 étape 2 : + paramètres)
+    infirmier: {nom:'Infirmier',                   txt:"prend les paramètres du patient avant le médecin, soigne les patients hospitalisés et suit les lits"},   // AJOUTE 0.9.8 (MODIFIE 0.9.8 étape 2 : + paramètres) ; MODIFIE (14/12/2026) : virgule (entrées ci-dessous)
+    ambulancier:{nom:'Ambulancier',                txt:"scanne le bracelet, prend le patient en charge et l'emmène à l'étape choisie (temps de trajet mesuré)"},   // AJOUTE (14/12/2026) : transport.js
+    brancardier:{nom:'Brancardier',                txt:"scanne le bracelet, prend le patient en charge et l'emmène à l'étape choisie (temps de trajet mesuré)"}   // AJOUTE (14/12/2026) : transport.js
   };
   Object.keys(RPP).forEach(function(r){ if(!ROLES[r]) ROLES[r] = {nom:RPP[r].nom, menu:['parc', 'msg']}; });
   ['dg', 'admin', 'major', 'chef'].forEach(function(r){
@@ -6406,7 +6408,8 @@ function exportRetards(){
     if(cfg().combine && L.indexOf('accueil') > -1 && L.indexOf('admission') < 0){ /* combiné : même salle */ }
     return L.filter(function(id, i){ return ex.indexOf(id) > -1 && L.indexOf(id) === i; });
   }
-  function peutAgir(p){ return !!p && !p.fin && mesSalles().indexOf(p.sal) > -1; }
+  // MODIFIE (14/12/2026) : + H.peutAgirExtra (l'ambulancier ou le brancardier déplace le patient qu'il transporte : transport.js)
+  function peutAgir(p){ return !!p && !p.fin && (mesSalles().indexOf(p.sal) > -1 || !!(H.peutAgirExtra && H.peutAgirExtra(p))); }
   function voitLits(){ return cfg().hospit && !estDG() && (superviseur() || ['medecin', 'secretaire', 'hospit', 'pharma', 'infirmier'].indexOf(USER.role) > -1); }   // MODIFIE 0.9.8 : + infirmier
 
   /* ---------- catégories et bonshommes ---------- */
@@ -10067,7 +10070,10 @@ function exportRetards(){
           '<div class="form" style="grid-template-columns:minmax(0,1fr)">' + champsPropres(x, 'cpt_') + '</div>' +
           '<div class="mute" style="font-size:12px;margin:8px 0">La fiche du personnel de la personne est créée en même temps que son compte (service et fonction du poste) ; la RH la complète ensuite.</div>' +   // MODIFIE (14/12/2026)
           '<button class="btn pri" style="width:100%" onclick="CPT.creer()">Créer le compte</button>') +
-          (['daf', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.autre || x.k.indexOf('chq_') === 0 ? '<div class="mute" style="font-size:12px;margin-top:8px">Ce compte se connecte et a la messagerie ; ses fonctions propres viendront dans une prochaine version.</div>' : '') +
+          // SUPPRIME (14/12/2026) : (['daf', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.autre || x.k.indexOf('chq_') === 0 ? '… ses fonctions propres viendront dans une prochaine version.' : '')
+          (x.k === 'ambulancier' || x.k === 'brancardier' ? '<div class="mute" style="font-size:12px;margin-top:8px">Ce compte scanne le bracelet du patient, le prend en charge et l\'emmène à l\'étape choisie (temps de trajet mesuré) : page « Parcours patient ».</div>' : '') +   // AJOUTE (14/12/2026) : transport.js
+          (x.k.indexOf('chq_') === 0 ? '<div class="mute" style="font-size:12px;margin-top:8px">Ce compte traite les tickets d\'intervention ' + (x.k === 'chq_dt' ? 'de tous les métiers (attribution, suivi, délais)' : 'de son métier') + ' : page « Interventions ».</div>' : '') +   // AJOUTE (14/12/2026) : tickets.js
+          (x.autre && x.k.indexOf('chq_') !== 0 ? '<div class="mute" style="font-size:12px;margin-top:8px">Ce compte se connecte, a la messagerie et peut demander des interventions ; ses fonctions propres viendront dans une prochaine version.</div>' : '') +   // MODIFIE (14/12/2026) : seulement les postes « Autre » hors Contrôle hygiène qualité
         '</div>' +
       '</div>' +
       (anciens.length ? '<div class="card" style="margin-top:14px"><h2>Anciens postes</h2><p class="mute" style="font-size:13px;margin-top:0">Chefs de service, secrétariat médical, accueil, admission : on n\'en crée plus, mais ces comptes se connectent toujours.</p><div style="overflow-x:auto"><table><tr><th>Nom</th><th>Poste</th><th>Identifiant</th><th>Statut</th><th></th></tr>' + lignes(anciens) + '</table></div></div>' : '');
@@ -10353,6 +10359,7 @@ function exportRetards(){
   function voitNom(p){
     if(voitIdentite(p)) return true;
     if(!USER || ['admin', 'dg'].indexOf(USER.role) > -1) return false;   // SÉCURITÉ : pas de nom pour la direction
+    if(p && p.transport && p.transport.login === USER.login) return true;   // AJOUTE (14/12/2026) : l'ambulancier ou le brancardier voit le nom du patient qu'il transporte (vérification d'identité), pas des autres
     return !!p && I.mesSalles().indexOf(p.sal) > -1;
   }
   EN.voitNom = voitNom;
@@ -10814,6 +10821,12 @@ function exportRetards(){
         Le tarif choisi est écrit sur la ligne de la facture (dossier du patient),
         sur le reçu, à la clôture de caisse et sur la page du DAF, avec la part
         restant à réclamer à la CNAMGS (tarif sans − tarif avec).
+     7. AJOUTE (14/12/2026, demande d'Eric) : DEUX TARIFS POUR LES NUITS ET LES SOINS
+        D'HOSPITALISATION, sans et avec prise en charge (CNAMGS). Tarifs proposés :
+        nuit en lit standard 15 000 / 10 000, nuit en lit VIP 25 000 / 18 000, soin
+        infirmier 5 000 / 3 000 (F CFA). Comme pour les examens, la caisse choisit
+        le tarif sur chaque ligne ; le reçu, la clôture et la page du DAF montrent
+        le bilan de l'hospitalisation et la part à réclamer à la CNAMGS.
      ========================================================= */
   var VERSION = '0.9.8';
   if(!window.PP || !PP.I || !PP.H || !window.EN) return;
@@ -10823,7 +10836,11 @@ function exportRetards(){
   var F = EN.F, idL = EN.idLisible;
 
   function C(){ if(!S.caisse) S.caisse = {session:1, debut:Date.now(), recus:[], annul:[], clotures:[]}; var c = S.caisse; c.recus = c.recus || []; c.annul = c.annul || []; c.clotures = c.clotures || []; return c; }
-  function T(){ var t = (S.settings && S.settings.tarifs) || {}; return {ex:t.ex || {}, exC:t.exC || {}, nuitStd:+t.nuitStd || 0, nuitVip:+t.nuitVip || 0, soin:+t.soin || 0, regle:t.regle === '24h' ? '24h' : 'minuit'}; }
+  var HOSP_DEFAUT = {nuitStd:[15000, 10000], nuitVip:[25000, 18000], soin:[5000, 3000]};   // AJOUTE (14/12/2026) : [sans, avec prise en charge] en F CFA
+  function tarifH(t, k, i){ var v = t[k + (i ? 'C' : '')]; return i ? (v !== undefined && v !== '' ? Math.max(0, +v || 0) : HOSP_DEFAUT[k][1]) : ((+v || 0) > 0 ? +v : HOSP_DEFAUT[k][0]); }   // AJOUTE : tarif enregistré, sinon tarif proposé (un tarif « sans » vide ou à 0 reprend le tarif proposé)
+  // SUPPRIME : function T(){ … nuitStd:+t.nuitStd || 0, nuitVip:+t.nuitVip || 0, soin:+t.soin || 0 … } (nuits et soin à 0 F si l'administrateur ne les saisissait pas)
+  function T(){ var t = (S.settings && S.settings.tarifs) || {}; return {ex:t.ex || {}, exC:t.exC || {}, nuitStd:tarifH(t, 'nuitStd', 0), nuitStdC:tarifH(t, 'nuitStd', 1), nuitVip:tarifH(t, 'nuitVip', 0), nuitVipC:tarifH(t, 'nuitVip', 1), soin:tarifH(t, 'soin', 0), soinC:tarifH(t, 'soin', 1), regle:t.regle === '24h' ? '24h' : 'minuit'}; }   // MODIFIE (14/12/2026) : + tarifs avec prise en charge (nuitStdC, nuitVipC, soinC) et tarifs proposés par défaut
+  CA.HOSP_DEFAUT = HOSP_DEFAUT;   // AJOUTE
   CA.T = T;   // MODIFIE : T().exC = tarifs des examens avec CNAMGS
   function maint(){ return Date.now(); }
   function p2(n){ return (n < 10 ? '0' : '') + n; }
@@ -10851,10 +10868,15 @@ function exportRetards(){
     return {cle:k || nom, sans:sans, avec:avec};
   }
   CA.tarifsExamen = tarifsExamen;   // AJOUTE
+  function deuxTarifs(l){ return !!l && (l.k === 'exam' || l.k === 'nuit' || l.k === 'soin'); }   // AJOUTE (14/12/2026) : lignes à deux tarifs (examens, nuits, soins)
+  CA.deuxTarifs = deuxTarifs;   // AJOUTE
   function tarifLigne(l){   // AJOUTE : tarifs d'une ligne d'examen (lignes créées avant cette version : tarifs actuels)
+    if(l.k !== 'exam'){ if(deuxTarifs(l) && l.ts === undefined){ l.ts = l.mt; l.ta = l.mt; l.tarif = l.tarif || 'sans'; } return l; }   // AJOUTE (14/12/2026) : nuit ou soin facturé avant cette version : un seul tarif (inchangé)
     if(l.ts === undefined){ var x = tarifsExamen(l.lib); l.ex = l.ex || x.cle; l.ts = l.etat === 'paye' ? l.mt : x.sans; l.ta = x.avec; l.tarif = l.tarif || 'sans'; }
     return l;
   }
+  function partLigne(l){ return deuxTarifs(l) && l.tarif === 'avec' ? Math.max(0, (+l.ts || 0) - (+l.ta || 0)) : 0; }   // AJOUTE (14/12/2026) : part à réclamer à la CNAMGS
+  function nomHosp(l){ return l.k === 'soin' ? 'Soin infirmier' : (l.lit === 'vip' ? 'Nuit en lit VIP' : 'Nuit en lit standard'); }   // AJOUTE (14/12/2026) : ligne du bilan de l'hospitalisation
   function numRecu(){ var d = new Date(); return String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()) + '-' + Math.random().toString(36).slice(2, 4).toUpperCase(); }
   function msg(logins, txt){ try{ if(window.VG && VG.envoyerAuto && logins.length) VG.envoyerAuto(logins, txt, 'normal'); }catch(e){} }
 
@@ -10892,7 +10914,7 @@ function exportRetards(){
   var dem0 = H.avantDemander;
   H.avantDemander = function(p, dest){
     if(dem0 && dem0(p, dest)) return true;
-    if(p.exAttente && p.exAttente.dest === dest){ var x = p.exAttente; delete p.exAttente; PP.deplacer(p.id, dest, {ex:x.ex, prec:x.prec, dejaFacture:true}); return true; }
+    if(p.exAttente && p.exAttente.dest === dest){ var x = p.exAttente; p.exAttente = null; PP.deplacer(p.id, dest, {ex:x.ex, prec:x.prec, dejaFacture:true}); return true; }   // MODIFIE (14/12/2026) : p.exAttente = null au lieu de delete (l'écriture en ligne fusionne les champs : un champ supprimé revenait et pouvait servir une 2e fois sans paiement)
     if(dest === 'sortie' && p.dossier && reste(venue(p)) > 0){
       modal('Reste à payer', '<p>Il reste <b>' + F(reste(venue(p))) + '</b> à payer pour le patient ' + esc(idL(p.dossier)) + '.</p>',
         '<button class="btn" onclick="closeM()">Annuler</button>' + (I.salle('caisse') ? '<button class="btn pri" onclick="closeM();PP.deplacer(\'' + p.id + '\',\'caisse\')">Envoyer à la caisse</button>' : '') +
@@ -10920,18 +10942,20 @@ function exportRetards(){
   function factureHTML(p, edit){
     var v = venue(p); if(!v) return '';
     var lig = v.lignes.map(function(l){
-      if(l.k === 'exam') tarifLigne(l);   // AJOUTE : tarifs sans / avec CNAMGS
+      if(deuxTarifs(l)) tarifLigne(l);   // MODIFIE (14/12/2026) : examens, nuits et soins (SUPPRIME : if(l.k === 'exam'))
       var et = l.etat === 'paye' ? '<span class="ca-ok">Payé à ' + I.heure(l.pay.t) + ' (' + esc(l.pay.mode) + ')</span><br><span class="mute" style="font-size:11px">reçu ' + esc(l.pay.recu) + '</span>' : '<span class="ca-du">À payer</span>';
       if(l.annulDem) et += '<br><span class="ca-at">Annulation demandée</span>';
       var act = '';
       if(edit && l.etat === 'paye' && !l.annulDem) act = ' <button class="btn sm" onclick="CA.annuler(\'' + p.id + '\',\'' + l.id + '\')">Annuler</button>';
-      return '<tr><td>' + (edit && l.etat === 'du' ? '<input type="checkbox" name="ca_l" value="' + l.id + '" checked onchange="CA.majTotal(\'' + p.id + '\')">' : '') + '</td><td>' + esc(l.svc) + '</td><td>' + esc(l.lib) + (l.mt ? '' : ' <span class="ca-at">tarif à fixer</span>') + (l.k === 'exam' ? choixTarifHTML(p, l, edit) : '') + '</td><td class="n">' + F(l.mt) + '</td><td>' + et + act + '</td></tr>';
+      return '<tr><td>' + (edit && l.etat === 'du' ? '<input type="checkbox" name="ca_l" value="' + l.id + '" checked onchange="CA.majTotal(\'' + p.id + '\')">' : '') + '</td><td>' + esc(l.svc) + '</td><td>' + esc(l.lib) + (l.mt ? '' : ' <span class="ca-at">tarif à fixer</span>') + (deuxTarifs(l) ? choixTarifHTML(p, l, edit) : '') + '</td><td class="n">' + F(l.mt) + '</td><td>' + et + act + '</td></tr>';   // MODIFIE (14/12/2026) : choix du tarif aussi sur les nuits et les soins (SUPPRIME : l.k === 'exam' ?)
     }).join('');
     var nh = nuitsAFacturer(p), d = EN.D()[p.dossier], pc = v.lignes.reduce(function(a, l){ return a + (l.k === 'exam' && l.tarif === 'avec' ? l.ts - l.ta : 0); }, 0);   // MODIFIE : + n° CNAMGS et part CNAMGS (choix du tarif des examens)
-    return '<div class="card ca-f" style="margin-top:10px;padding:10px"><b>Facture</b>' + (d && v.lignes.some(function(l){ return l.k === 'exam'; }) ? ' <span class="mute" style="font-size:12px">· ' + (d.cnamgs ? 'n° CNAMGS du patient : ' + esc(d.cnamgs) : 'pas de n° CNAMGS dans la fiche') + '</span>' : '') + (v.resteDu ? ' <span class="ca-du">(sortie avec reste dû)</span>' : '') +
+    var ph = v.lignes.reduce(function(a, l){ return a + (l.k !== 'exam' ? partLigne(l) : 0); }, 0);   // AJOUTE (14/12/2026) : part CNAMGS des nuits et des soins ; choixTarifHTML aussi sur les nuits et les soins (MODIFIE ligne « deuxTarifs(l) ? choixTarifHTML »)
+    return '<div class="card ca-f" style="margin-top:10px;padding:10px"><b>Facture</b>' + (d && v.lignes.some(function(l){ return deuxTarifs(l); }) ? ' <span class="mute" style="font-size:12px">· ' + (d.cnamgs ? 'n° CNAMGS du patient : ' + esc(d.cnamgs) : 'pas de n° CNAMGS dans la fiche') + '</span>' : '') + (v.resteDu ? ' <span class="ca-du">(sortie avec reste dû)</span>' : '') +   // MODIFIE (14/12/2026) : n° CNAMGS affiché dès qu'une ligne a deux tarifs
       '<div style="overflow-x:auto"><table><tr><th></th><th>Service</th><th>Prestation</th><th>Montant</th><th>État</th></tr>' + (lig || '<tr><td colspan="5" class="mute">Aucune prestation.</td></tr>') + '</table></div>' +
       '<div class="ca-tot"><span>Total ' + F(total(v)) + '</span><span>Payé ' + F(total(v) - reste(v)) + '</span><b>Reste ' + F(reste(v)) + '</b></div>' +
       (pc ? '<div class="ca-tot mute" style="font-size:12px">Part CNAMGS des examens (à réclamer à la CNAMGS) : ' + F(pc) + '</div>' : '') +   // AJOUTE
+      (ph ? '<div class="ca-tot mute" style="font-size:12px">Part CNAMGS de l\'hospitalisation, nuits et soins (à réclamer à la CNAMGS) : ' + F(ph) + '</div>' : '') +   // AJOUTE (14/12/2026)
       (nh.n > 0 ? '<div class="pp-warn" style="margin:6px 0">Hospitalisation : ' + nh.n + ' nuit(s) pas encore facturée(s). <button class="btn sm" onclick="CA.nuits(\'' + p.id + '\')">Facturer les nuits</button></div>' : '') +
       (edit && lignesDu(v).length ? '<div class="row" style="gap:8px;justify-content:flex-end"><span id="ca_sel" style="font-size:14px"></span><select id="ca_mode">' + MODES.map(function(m){ return '<option>' + m + '</option>'; }).join('') + '</select><button class="btn pri" onclick="CA.encaisser(\'' + p.id + '\')">Encaisser</button></div>' : '') +
       '</div>';
@@ -10939,16 +10963,17 @@ function exportRetards(){
   /* AJOUTE : choix du tarif d'un examen (sans / avec CNAMGS) par la caisse ; sinon affichage du tarif retenu */
   function choixTarifHTML(p, l, edit){
     var h = l.presc ? '<br><span class="mute" style="font-size:11px">Demandé par ' + esc(l.presc) + '</span>' : '';
-    if(edit && l.etat === 'du' && !l.annulDem) return h + '<br><select class="ca-tarif" aria-label="Tarif de l\'examen" onchange="CA.tarif(\'' + p.id + '\',\'' + l.id + '\',this.value)" style="margin-top:4px;font-size:12px">' +
-      '<option value="sans"' + (l.tarif !== 'avec' ? ' selected' : '') + '>Sans CNAMGS : ' + F(l.ts) + '</option><option value="avec"' + (l.tarif === 'avec' ? ' selected' : '') + '>Avec CNAMGS : ' + F(l.ta) + '</option></select>';
-    return h + '<br><span class="mute" style="font-size:11px">Tarif ' + (l.tarif === 'avec' ? 'avec CNAMGS (part CNAMGS ' + F(l.ts - l.ta) + ')' : 'sans CNAMGS') + '</span>';
+    var ex = l.k === 'exam', ls = ex ? 'Sans CNAMGS' : 'Sans prise en charge', la = ex ? 'Avec CNAMGS' : 'Avec prise en charge CNAMGS';   // AJOUTE (14/12/2026) : libellés des nuits et des soins
+    if(edit && l.etat === 'du' && !l.annulDem) return h + '<br><select class="ca-tarif" aria-label="Tarif de ' + (ex ? 'l\'examen' : 'la prestation') + '" onchange="CA.tarif(\'' + p.id + '\',\'' + l.id + '\',this.value)" style="margin-top:4px;font-size:12px">' +   // MODIFIE (14/12/2026) : examen, nuit ou soin
+      '<option value="sans"' + (l.tarif !== 'avec' ? ' selected' : '') + '>' + ls + ' : ' + F(l.ts) + '</option><option value="avec"' + (l.tarif === 'avec' ? ' selected' : '') + '>' + la + ' : ' + F(l.ta) + '</option></select>';   // MODIFIE (14/12/2026) : libellés ls / la
+    return h + '<br><span class="mute" style="font-size:11px">Tarif ' + (l.tarif === 'avec' ? (ex ? 'avec CNAMGS' : 'avec prise en charge CNAMGS') + ' (part CNAMGS ' + F(l.ts - l.ta) + ')' : (ex ? 'sans CNAMGS' : 'sans prise en charge')) + '</span>';   // MODIFIE (14/12/2026)
   }
   CA.tarif = function(pid, lid, choix){   // AJOUTE
     if(!estCaisse()) return toast('Seule la caisse choisit le tarif.');   // SÉCURITÉ
-    var p = P(pid), v = venue(p), l = v && v.lignes.find(function(x){ return x.id === lid; }); if(!l || l.k !== 'exam' || l.etat !== 'du') return;   // SÉCURITÉ : une ligne payée ne change plus
+    var p = P(pid), v = venue(p), l = v && v.lignes.find(function(x){ return x.id === lid; }); if(!l || !deuxTarifs(l) || l.etat !== 'du' || l.annulDem) return;   // SÉCURITÉ : une ligne payée ne change plus ; MODIFIE (14/12/2026) : examens, nuits et soins (SUPPRIME : l.k !== 'exam')
     tarifLigne(l); l.tarif = choix === 'avec' ? 'avec' : 'sans'; l.mt = l.tarif === 'avec' ? l.ta : l.ts; l.partC = l.tarif === 'avec' ? l.ts - l.ta : 0; l.tarifPar = USER.nom; l.tarifT = maint();
     var d = EN.D()[p.dossier];
-    journal('Tarif ' + (l.tarif === 'avec' ? 'avec CNAMGS' : 'sans CNAMGS') + ' pour ' + l.lib + ' (' + F(l.mt) + ') : ' + idL(p.dossier) + (l.tarif === 'avec' && !(d && d.cnamgs) ? ', sans n° CNAMGS dans la fiche' : ''));
+    journal('Tarif ' + (l.tarif === 'avec' ? 'avec CNAMGS' : 'sans CNAMGS') + (l.k === 'exam' ? '' : ' (prise en charge)') + ' pour ' + l.lib + ' (' + F(l.mt) + ') : ' + idL(p.dossier) + (l.tarif === 'avec' && !(d && d.cnamgs) ? ', sans n° CNAMGS dans la fiche' : ''));   // MODIFIE (14/12/2026) : + « (prise en charge) » pour une nuit ou un soin
     save(); I.ecrire(p); PP.ouvrir(pid);
     if(l.tarif === 'avec' && !(d && d.cnamgs)) toast('Attention : pas de n° CNAMGS dans la fiche du patient.');
   };
@@ -10965,8 +10990,8 @@ function exportRetards(){
     if(!L.length) return toast('Cochez au moins une ligne à payer.');
     var mode = (document.getElementById('ca_mode') || {}).value || 'Espèces', t = maint(), n = numRecu(), c = C();
     L.forEach(function(l){ l.etat = 'paye'; l.pay = {mode:mode, t:t, recu:n, par:USER.nom}; });
-    var r = {n:n, t:t, pid:p.dossier, vid:v.id, num:p.num, mode:mode, lignes:L.map(function(l){ var o = {id:l.id, svc:l.svc, lib:l.lib, mt:l.mt, k:l.k}; if(l.k === 'exam'){ tarifLigne(l); o.ex = l.ex; o.tarif = l.tarif; o.partC = l.tarif === 'avec' ? l.ts - l.ta : 0; } return o; }), total:L.reduce(function(a, l){ return a + l.mt; }, 0), session:c.session, par:USER.nom, parLogin:USER.login};
-    c.recus.push(r);   // MODIFIE : les lignes d'examen du reçu portent le tarif choisi (sans / avec CNAMGS) et la part CNAMGS
+    var r = {n:n, t:t, pid:p.dossier, vid:v.id, num:p.num, mode:mode, lignes:L.map(function(l){ var o = {id:l.id, svc:l.svc, lib:l.lib, mt:l.mt, k:l.k}; if(l.k === 'exam'){ tarifLigne(l); o.ex = l.ex; o.tarif = l.tarif; o.partC = l.tarif === 'avec' ? l.ts - l.ta : 0; } else if(deuxTarifs(l)){ tarifLigne(l); o.tarif = l.tarif; o.partC = partLigne(l); o.nb = l.nb || 1; o.lit = l.lit || ''; } return o; }), total:L.reduce(function(a, l){ return a + l.mt; }, 0), session:c.session, par:USER.nom, parLogin:USER.login};
+    c.recus.push(r);   // MODIFIE : les lignes d'examen du reçu portent le tarif choisi (sans / avec CNAMGS) et la part CNAMGS ; MODIFIE (14/12/2026) : nuits et soins aussi (tarif, part CNAMGS, nombre de nuits, lit)
     journal('Paiement de ' + F(r.total) + ' (' + mode + ') pour ' + idL(p.dossier) + ', reçu ' + n);
     save();
     prevenir(p, v, r);
@@ -10992,9 +11017,9 @@ function exportRetards(){
     var r = C().recus.find(function(x){ return x.n === n; }); if(!r) return;
     var d = EN.D()[r.pid], hop = (S.settings && S.settings.hopital) || (S.etab && S.etab.nom) || '';
     var corps = '<div class="precu" id="ca_recu"><h2>' + esc(hop) + '</h2><div>Reçu n° <b>' + esc(r.n) + '</b></div><div>' + new Date(r.t).toLocaleString('fr-FR') + '</div><div>Patient : ' + esc(idL(r.pid)) + (d ? ' · ' + esc(EN.nomComplet(d)) : '') + '</div>' +
-      '<table style="margin-top:6px">' + r.lignes.map(function(l){ return '<tr><td>' + esc(l.svc) + ' · ' + esc(l.lib) + (l.k === 'exam' && l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'tarif CNAMGS' : 'sans CNAMGS') + ')</i>' : '') + '</td><td class="n">' + F(l.mt) + '</td></tr>'; }).join('') + '<tr><td><b>Total payé</b></td><td class="n"><b>' + F(r.total) + '</b></td></tr>' + (partRecu(r) ? '<tr><td>Part CNAMGS (non payée par le patient)</td><td class="n">' + F(partRecu(r)) + '</td></tr>' : '') + '</table>' +
+      '<table style="margin-top:6px">' + r.lignes.map(function(l){ return '<tr><td>' + esc(l.svc) + ' · ' + esc(l.lib) + (l.k === 'exam' && l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'tarif CNAMGS' : 'sans CNAMGS') + ')</i>' : (l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'prise en charge CNAMGS' : 'sans prise en charge') + ')</i>' : '')) + '</td><td class="n">' + F(l.mt) + '</td></tr>'; }).join('') + '<tr><td><b>Total payé</b></td><td class="n"><b>' + F(r.total) + '</b></td></tr>' + (partRecu(r) ? '<tr><td>Part CNAMGS (non payée par le patient)</td><td class="n">' + F(partRecu(r)) + '</td></tr>' : '') + '</table>' +   // MODIFIE (14/12/2026) : tarif des nuits et soins sur le reçu
       '<div style="margin-top:4px">Mode : ' + esc(r.mode) + ' · Caisse : ' + esc(r.par) + '</div></div>';
-    var p = EN.ppDuDossier(r.pid);   // MODIFIE (reçu ci-dessus) : tarif de chaque examen et part CNAMGS
+    var p = EN.ppDuDossier(r.pid);   // MODIFIE (reçu ci-dessus) : tarif de chaque examen et part CNAMGS ; MODIFIE (14/12/2026) : tarif des nuits et des soins
     modal('Reçu de paiement', corps, '<button class="btn" onclick="CA.imprimerRecu(\'' + r.n + '\')">Imprimer le reçu</button>' + (p ? '<button class="btn pri" onclick="closeM();PP.ouvrir(\'' + p.id + '\')">Retour au patient</button>' : '') + '<button class="btn" onclick="closeM()">Fermer</button>');
   };
   function partRecu(r){ return (r.lignes || []).reduce(function(a, l){ return a + (+l.partC || 0); }, 0); }   // AJOUTE
@@ -11013,6 +11038,7 @@ function exportRetards(){
     if(m.length < 4) return toast('Indiquez le motif de l\'annulation.');
     var a = {id:'a' + uid(), t:maint(), pid:p.dossier, vid:v.id, lid:lid, lib:l.lib, mt:l.mt, mode:l.pay.mode, recu:l.pay.recu, motif:m.slice(0, 300), dem:USER.nom, demLogin:USER.login, etat:'attente'};
     if(l.k === 'exam'){ tarifLigne(l); a.k = 'exam'; a.ex = l.ex; a.tarif = l.tarif; a.partC = l.tarif === 'avec' ? l.ts - l.ta : 0; }   // AJOUTE : examen annulé retiré du bilan des examens
+    else if(deuxTarifs(l)){ tarifLigne(l); a.k = l.k; a.tarif = l.tarif; a.partC = partLigne(l); a.nb = l.nb || 1; a.lit = l.lit || ''; }   // AJOUTE (14/12/2026) : nuit ou soin annulé retiré du bilan de l'hospitalisation
     C().annul.push(a); l.annulDem = a.id;
     journal('Demande d\'annulation : ' + l.lib + ' (' + F(l.mt) + ', reçu ' + l.pay.recu + ') pour ' + idL(p.dossier) + ', motif : ' + a.motif);
     save(); msg(comptesRole(function(c){ return c.role === 'daf'; }), 'Demande d\'annulation de paiement à valider : ' + l.lib + ', ' + F(l.mt) + ', reçu ' + l.pay.recu + ', patient ' + idL(p.dossier) + '. Motif : ' + a.motif + '. Page « Caisse et recettes ».');
@@ -11034,7 +11060,7 @@ function exportRetards(){
   function stats(session){
     var c = C(), R = c.recus.filter(function(r){ return r.session === session; }), A = c.annul.filter(function(a){ return a.etat === 'validee' && a.sessionV === session; });
     var pm = MODES.map(function(m){ var enc = R.filter(function(r){ return r.mode === m; }).reduce(function(s, r){ return s + r.total; }, 0), ann = A.filter(function(a){ return a.mode === m; }).reduce(function(s, a){ return s + a.mt; }, 0); return {m:m, enc:enc, ann:ann, net:enc - ann}; });
-    return {R:R, A:A, pm:pm, net:pm.reduce(function(s, x){ return s + x.net; }, 0), esp:pm[0].net, ex:bilanExamens(R, A)};   // MODIFIE : + bilan des examens
+    return {R:R, A:A, pm:pm, net:pm.reduce(function(s, x){ return s + x.net; }, 0), esp:pm[0].net, ex:bilanExamens(R, A), hosp:bilanHosp(R, A)};   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + bilan de l'hospitalisation
   }
   /* AJOUTE : bilan des examens payés, par examen et par tarif (annulations validées déduites) */
   function bilanExamens(R, A){
@@ -11045,17 +11071,26 @@ function exportRetards(){
     return Object.keys(m).map(function(k){ return m[k]; }).filter(function(x){ return x.nb; }).sort(function(a, b){ return a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : a.tarif < b.tarif ? 1 : -1; });
   }
   CA.bilanExamens = bilanExamens;   // AJOUTE
-  function tableExamens(L){   // AJOUTE
-    if(!L || !L.length) return '<p class="mute">Aucun examen payé.</p>';
+  /* AJOUTE (14/12/2026) : bilan de l'hospitalisation payée (nuits standard, nuits VIP, soins), par tarif ; nb = nombre de nuits ou de soins */
+  function bilanHosp(R, A){
+    var m = {};
+    function ajout(l, s){ var nom = nomHosp(l), tarif = l.tarif || 'sans', k = nom + '|' + tarif, x = m[k] = m[k] || {ex:nom, tarif:tarif, nb:0, mt:0, partC:0}; x.nb += s * (+l.nb || 1); x.mt += s * l.mt; x.partC += s * (+l.partC || 0); }
+    R.forEach(function(r){ r.lignes.forEach(function(l){ if(l.k === 'nuit' || l.k === 'soin') ajout(l, 1); }); });
+    A.forEach(function(a){ if(a.k === 'nuit' || a.k === 'soin') ajout(a, -1); });
+    return Object.keys(m).map(function(k){ return m[k]; }).filter(function(x){ return x.nb; }).sort(function(a, b){ return a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : a.tarif < b.tarif ? 1 : -1; });
+  }
+  CA.bilanHosp = bilanHosp;   // AJOUTE (14/12/2026)
+  function tableExamens(L, hosp){   // AJOUTE ; MODIFIE (14/12/2026) : hosp = tableau de l'hospitalisation (nuits et soins)
+    if(!L || !L.length) return '<p class="mute">' + (hosp ? 'Aucune nuit ni aucun soin payé.' : 'Aucun examen payé.') + '</p>';   // MODIFIE (14/12/2026)
     var t = L.reduce(function(a, x){ return {nb:a.nb + x.nb, mt:a.mt + x.mt, pc:a.pc + x.partC}; }, {nb:0, mt:0, pc:0});
-    return '<table class="ca-f"><tr><th>Examen</th><th>Tarif</th><th>Nombre</th><th>Encaissé</th><th>Part CNAMGS</th></tr>' + L.map(function(x){ return '<tr><td>' + esc(x.ex) + '</td><td>' + (x.tarif === 'avec' ? 'Avec CNAMGS' : 'Sans CNAMGS') + '</td><td class="n">' + x.nb + '</td><td class="n">' + F(x.mt) + '</td><td class="n">' + (x.partC ? F(x.partC) : '—') + '</td></tr>'; }).join('') +
+    return '<table class="ca-f"><tr><th>' + (hosp ? 'Prestation' : 'Examen') + '</th><th>Tarif</th><th>Nombre</th><th>Encaissé</th><th>Part CNAMGS</th></tr>' + L.map(function(x){ return '<tr><td>' + esc(x.ex) + '</td><td>' + (x.tarif === 'avec' ? (hosp ? 'Avec prise en charge' : 'Avec CNAMGS') : (hosp ? 'Sans prise en charge' : 'Sans CNAMGS')) + '</td><td class="n">' + x.nb + '</td><td class="n">' + F(x.mt) + '</td><td class="n">' + (x.partC ? F(x.partC) : '—') + '</td></tr>'; }).join('') +   // MODIFIE (14/12/2026) : colonnes et libellés du tableau de l'hospitalisation
       '<tr><td><b>Total</b></td><td></td><td class="n"><b>' + t.nb + '</b></td><td class="n"><b>' + F(t.mt) + '</b></td><td class="n"><b>' + F(t.pc) + '</b></td></tr></table><div class="mute" style="font-size:11px">Part CNAMGS : montant à réclamer à la CNAMGS (tarif sans CNAMGS − tarif payé par l\'assuré).</div>';
   }
   function tableStats(s){ return '<table class="ca-f"><tr><th>Mode</th><th>Encaissé</th><th>Annulé</th><th>Net</th></tr>' + s.pm.map(function(x){ return '<tr><td>' + x.m + '</td><td class="n">' + F(x.enc) + '</td><td class="n">' + (x.ann ? '− ' + F(x.ann) : '—') + '</td><td class="n"><b>' + F(x.net) + '</b></td></tr>'; }).join('') + '<tr><td><b>Total</b></td><td></td><td></td><td class="n"><b>' + F(s.net) + '</b></td></tr></table>'; }
   CA.cloture = function(){
     if(!estCaisse()) return toast('Seule la caisse clôture.');   // SÉCURITÉ
     var c = C(), s = stats(c.session);
-    modal('Clôture de caisse', '<p class="mute" style="margin-top:0">Session n° ' + c.session + ', ouverte le ' + new Date(c.debut).toLocaleString('fr-FR') + ' · ' + s.R.length + ' reçu(s) · ' + s.A.length + ' annulation(s) validée(s)</p>' + tableStats(s) + '<h3 style="font-size:14px;margin:10px 0 4px">Examens</h3>' + tableExamens(s.ex) +   // MODIFIE : + bilan des examens
+    modal('Clôture de caisse', '<p class="mute" style="margin-top:0">Session n° ' + c.session + ', ouverte le ' + new Date(c.debut).toLocaleString('fr-FR') + ' · ' + s.R.length + ' reçu(s) · ' + s.A.length + ' annulation(s) validée(s)</p>' + tableStats(s) + '<h3 style="font-size:14px;margin:10px 0 4px">Examens</h3>' + tableExamens(s.ex) + '<h3 style="font-size:14px;margin:10px 0 4px">Hospitalisation : nuits et soins</h3>' + tableExamens(s.hosp, true) +   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + hospitalisation
       '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">Espèces comptées dans le tiroir (F CFA)<input id="ca_esp" type="number" min="0" step="1" style="width:100%;margin-top:4px" oninput="CA.majEcart(' + s.esp + ')"></label><div id="ca_ec" class="mute" style="margin-top:4px">Espèces attendues : ' + F(s.esp) + '</div>',
       '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="CA.clotureOk()">Clôturer la caisse</button>');
   };
@@ -11063,17 +11098,18 @@ function exportRetards(){
   CA.clotureOk = function(){
     var e = document.getElementById('ca_esp'); if(!e || e.value === '') return toast('Indiquez les espèces comptées.');
     var c = C(), s = stats(c.session), compte = Math.max(0, +e.value || 0), fin = maint();
-    var k = {session:c.session, debut:c.debut, fin:fin, par:USER.nom, pm:s.pm, net:s.net, nbRecus:s.R.length, nbAnnul:s.A.length, esp:s.esp, compte:compte, ecart:compte - s.esp, ex:s.ex};   // MODIFIE : + bilan des examens
+    var k = {session:c.session, debut:c.debut, fin:fin, par:USER.nom, pm:s.pm, net:s.net, nbRecus:s.R.length, nbAnnul:s.A.length, esp:s.esp, compte:compte, ecart:compte - s.esp, ex:s.ex, hosp:s.hosp};   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + hospitalisation
     c.clotures.unshift(k); c.session++; c.debut = fin;
     journal('Clôture de caisse, session ' + k.session + ' : ' + F(k.net) + ' net, espèces attendues ' + F(k.esp) + ', comptées ' + F(compte) + ', écart ' + F(k.ecart));
     var kx = (k.ex || []).reduce(function(a, x){ return {nb:a.nb + x.nb, mt:a.mt + x.mt, pc:a.pc + x.partC}; }, {nb:0, mt:0, pc:0});   // AJOUTE
-    save(); msg(comptesRole(function(x){ return x.role === 'daf'; }), 'Clôture de caisse (session ' + k.session + ') : ' + F(k.net) + ' net, ' + k.nbRecus + ' reçu(s), écart espèces ' + F(k.ecart) + (kx.nb ? '. Examens : ' + kx.nb + ' payé(s), ' + F(kx.mt) + ', part CNAMGS à réclamer ' + F(kx.pc) : '') + '.');   // MODIFIE : + examens
+    var kh = (k.hosp || []).reduce(function(a, x){ return {mt:a.mt + x.mt, pc:a.pc + x.partC}; }, {mt:0, pc:0});   // AJOUTE (14/12/2026)
+    save(); msg(comptesRole(function(x){ return x.role === 'daf'; }), 'Clôture de caisse (session ' + k.session + ') : ' + F(k.net) + ' net, ' + k.nbRecus + ' reçu(s), écart espèces ' + F(k.ecart) + (kx.nb ? '. Examens : ' + kx.nb + ' payé(s), ' + F(kx.mt) + ', part CNAMGS à réclamer ' + F(kx.pc) : '') + (kh.mt ? '. Hospitalisation (nuits et soins) : ' + F(kh.mt) + ', part CNAMGS à réclamer ' + F(kh.pc) : '') + '.');   // MODIFIE : + examens ; MODIFIE (14/12/2026) : + hospitalisation
     CA.voirCloture(k.session);
   };
   CA.voirCloture = function(session){
     var k = C().clotures.find(function(x){ return x.session === session; }); if(!k) return;
     var h = '<div class="precu" id="ca_clo" style="width:auto"><h2>Clôture de caisse · session ' + k.session + '</h2><div>' + new Date(k.debut).toLocaleString('fr-FR') + ' → ' + new Date(k.fin).toLocaleString('fr-FR') + ' · par ' + esc(k.par) + '</div>' + tableStats(k) +
-      '<div style="margin-top:6px">Reçus : ' + k.nbRecus + ' · annulations : ' + k.nbAnnul + '<br>Espèces attendues : ' + F(k.esp) + ' · comptées : ' + F(k.compte) + ' · <b>écart : ' + (k.ecart > 0 ? '+' : '') + F(k.ecart) + '</b></div>' + (k.ex ? '<h3 style="font-size:14px;margin:10px 0 4px">Examens</h3>' + tableExamens(k.ex) : '') + '</div>';   // MODIFIE : + examens
+      '<div style="margin-top:6px">Reçus : ' + k.nbRecus + ' · annulations : ' + k.nbAnnul + '<br>Espèces attendues : ' + F(k.esp) + ' · comptées : ' + F(k.compte) + ' · <b>écart : ' + (k.ecart > 0 ? '+' : '') + F(k.ecart) + '</b></div>' + (k.ex ? '<h3 style="font-size:14px;margin:10px 0 4px">Examens</h3>' + tableExamens(k.ex) : '') + (k.hosp ? '<h3 style="font-size:14px;margin:10px 0 4px">Hospitalisation : nuits et soins</h3>' + tableExamens(k.hosp, true) : '') + '</div>';   // MODIFIE : + examens ; MODIFIE (14/12/2026) : + hospitalisation
     modal('Clôture de caisse', h, '<button class="btn" onclick="EN.imprimer(document.getElementById(\'ca_clo\').outerHTML)">Imprimer</button><button class="btn pri" onclick="closeM()">Fermer</button>');
     render();
   };
@@ -11092,25 +11128,26 @@ function exportRetards(){
     if(nh.n <= 0) return toast('Toutes les nuits passées sont déjà facturées.');
     var t = T();
     modal('Facturer les nuits', '<p>Arrivée en hospitalisation : <b>' + new Date(nh.debut).toLocaleString('fr-FR') + '</b><br>Règle : ' + (t.regle === '24h' ? 'une nuit par tranche de 24 h commencée' : 'une nuit à chaque minuit passé dans le lit') + '<br>Nuits : ' + nh.total + ' · déjà facturées : ' + nh.deja + ' · <b>à facturer : ' + nh.n + '</b></p>' +
-      '<label style="font-size:13px;font-weight:600">Lit<select id="ca_lit" style="width:100%;margin-top:4px"><option value="std"' + (v.lit !== 'vip' ? ' selected' : '') + '>Lit standard (chambre de 4) : ' + F(t.nuitStd) + ' la nuit</option><option value="vip"' + (v.lit === 'vip' ? ' selected' : '') + '>Lit VIP (chambre de 2, rideau séparateur) : ' + F(t.nuitVip) + ' la nuit</option></select></label>',
+      '<label style="font-size:13px;font-weight:600">Lit<select id="ca_lit" style="width:100%;margin-top:4px"><option value="std"' + (v.lit !== 'vip' ? ' selected' : '') + '>Lit standard (chambre de 4) : ' + F(t.nuitStd) + ' la nuit (' + F(t.nuitStdC) + ' avec prise en charge)</option><option value="vip"' + (v.lit === 'vip' ? ' selected' : '') + '>Lit VIP (chambre de 2, rideau séparateur) : ' + F(t.nuitVip) + ' la nuit (' + F(t.nuitVipC) + ' avec prise en charge)</option></select></label><p class="mute" style="font-size:12px">La caisse choisit ensuite le tarif sans ou avec prise en charge (CNAMGS) sur la facture.</p>',   // MODIFIE (14/12/2026) : les deux tarifs de la nuit
       '<button class="btn" onclick="PP.ouvrir(\'' + pid + '\')">Retour</button><button class="btn pri" onclick="CA.nuitsOk(\'' + pid + '\')">Facturer ' + nh.n + ' nuit(s)</button>');
   };
   CA.nuitsOk = function(pid){
     var p = P(pid), v = venue(p), nh = nuitsAFacturer(p); if(!v || nh.n <= 0) return closeM();
-    var lit = (document.getElementById('ca_lit') || {}).value === 'vip' ? 'vip' : 'std', t = T(), prix = lit === 'vip' ? t.nuitVip : t.nuitStd;
+    var lit = (document.getElementById('ca_lit') || {}).value === 'vip' ? 'vip' : 'std', t = T(), prix = lit === 'vip' ? t.nuitVip : t.nuitStd, prixC = lit === 'vip' ? t.nuitVipC : t.nuitStdC;   // MODIFIE (14/12/2026) : + prixC (avec prise en charge)
     v.lit = lit;
-    ajouterLigne(p, {k:'nuit', svc:'Hospitalisation', lib:nh.n + ' nuit' + (nh.n > 1 ? 's' : '') + ' en lit ' + (lit === 'vip' ? 'VIP' : 'standard') + ' (nuits ' + (nh.deja + 1) + (nh.n > 1 ? ' à ' + nh.total : '') + ')', mt:nh.n * prix});
+    ajouterLigne(p, {k:'nuit', svc:'Hospitalisation', lib:nh.n + ' nuit' + (nh.n > 1 ? 's' : '') + ' en lit ' + (lit === 'vip' ? 'VIP' : 'standard') + ' (nuits ' + (nh.deja + 1) + (nh.n > 1 ? ' à ' + nh.total : '') + ')', mt:nh.n * prix, nb:nh.n, lit:lit, ts:nh.n * prix, ta:Math.min(nh.n * prixC, nh.n * prix), tarif:'sans', partC:0});   // MODIFIE (14/12/2026) : deux tarifs, « sans prise en charge » tant que la caisse n'a pas choisi
     v.nuitsFact = nh.total;
     journal(nh.n + ' nuit(s) facturée(s) pour ' + idL(p.dossier));
     save(); I.ecrire(p); PP.ouvrir(pid);
   };
   CA.soin = function(pid){
-    modal('Ajouter un soin', '<label style="font-size:13px;font-weight:600">Soin<input id="ca_sl" value="Soin infirmier" style="width:100%;margin-top:4px" placeholder="Pansement, perfusion…"></label><label style="font-size:13px;font-weight:600;display:block;margin-top:8px">Montant (F CFA)<input id="ca_sm" type="number" min="0" value="' + T().soin + '" style="width:100%;margin-top:4px"></label>',
+    modal('Ajouter un soin', '<label style="font-size:13px;font-weight:600">Soin<input id="ca_sl" value="Soin infirmier" style="width:100%;margin-top:4px" placeholder="Pansement, perfusion…"></label><label style="font-size:13px;font-weight:600;display:block;margin-top:8px">Montant sans prise en charge (F CFA)<input id="ca_sm" type="number" min="0" value="' + T().soin + '" style="width:100%;margin-top:4px"></label><label style="font-size:13px;font-weight:600;display:block;margin-top:8px">Montant avec prise en charge CNAMGS (F CFA)<input id="ca_smc" type="number" min="0" value="' + T().soinC + '" style="width:100%;margin-top:4px"></label><p class="mute" style="font-size:12px">La caisse choisit le tarif sur la facture.</p>',   // MODIFIE (14/12/2026) : deux montants (sans / avec prise en charge)
       '<button class="btn" onclick="PP.ouvrir(\'' + pid + '\')">Retour</button><button class="btn pri" onclick="CA.soinOk(\'' + pid + '\')">Ajouter à la facture</button>');
   };
   CA.soinOk = function(pid){
     var p = P(pid), lib = ((document.getElementById('ca_sl') || {}).value || '').trim() || 'Soin infirmier', mt = Math.max(0, +(document.getElementById('ca_sm') || {}).value || 0);
-    if(!ajouterLigne(p, {k:'soin', svc:'Hospitalisation', lib:lib.slice(0, 80), mt:mt})) return closeM();
+    var ec = document.getElementById('ca_smc'), mtc = ec && ec.value !== '' ? Math.min(mt, Math.max(0, +ec.value || 0)) : Math.min(mt, T().soinC);   // AJOUTE (14/12/2026) : montant avec prise en charge (jamais plus cher que sans)
+    if(!ajouterLigne(p, {k:'soin', svc:'Hospitalisation', lib:lib.slice(0, 80), mt:mt, nb:1, ts:mt, ta:mtc, tarif:'sans', partC:0})) return closeM();   // MODIFIE (14/12/2026) : deux tarifs
     journal('Soin ajouté : ' + lib + ' pour ' + idL(p.dossier)); save(); I.ecrire(p); PP.ouvrir(pid);
   };
   function ligneMed(){ return '<div class="row" style="gap:6px;margin-top:6px"><input class="ca_mn" placeholder="Médicament" style="flex:2"><input class="ca_mq" type="number" min="1" value="1" style="width:70px" title="Quantité"><input class="ca_mp" type="number" min="0" placeholder="Prix unitaire" style="width:120px"></div>'; }
@@ -11182,7 +11219,12 @@ function exportRetards(){
       '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start"><div>' +
       '<label>Code de l\'hôpital (identifiant patient)<input id="ca_code" maxlength="8" value="' + esc(EN.codeHop()) + '"></label><div class="pp-note">Exemple d\'identifiant : 01 0397 <b>' + esc(EN.codeHop()) + '</b> 141226 001.</div>' +
       '<label>Règle de calcul des nuits</label><div class="opt"><input type="radio" name="ca_regle" value="minuit"' + (t.regle === 'minuit' ? ' checked' : '') + '> Une nuit à chaque minuit passé dans le lit</div><div class="opt"><input type="radio" name="ca_regle" value="24h"' + (t.regle === '24h' ? ' checked' : '') + '> Une nuit par tranche de 24 h commencée</div>' +
-      '<label>Nuit en lit standard (chambre de 4)<input id="ca_ns" type="number" min="0" value="' + (t.nuitStd || '') + '"></label><label>Nuit en lit VIP (chambre de 2)<input id="ca_nv" type="number" min="0" value="' + (t.nuitVip || '') + '"></label><label>Soin infirmier (montant proposé)<input id="ca_so" type="number" min="0" value="' + (t.soin || '') + '"></label></div>' +
+      // SUPPRIME : trois champs à un seul tarif (ca_ns, ca_nv, ca_so) ; MODIFIE (14/12/2026) : tableau à deux tarifs (sans / avec prise en charge)
+      '<label>Hospitalisation</label><table class="pp-seuils"><tr><th></th><th>Sans prise en charge</th><th>Avec prise en charge</th></tr>' +
+      '<tr><td>Nuit en lit standard (chambre de 4)</td><td><input id="ca_ns" type="number" min="0" aria-label="Nuit standard sans prise en charge" value="' + t.nuitStd + '"></td><td><input id="ca_nsc" type="number" min="0" aria-label="Nuit standard avec prise en charge" value="' + t.nuitStdC + '"></td></tr>' +
+      '<tr><td>Nuit en lit VIP (chambre de 2)</td><td><input id="ca_nv" type="number" min="0" aria-label="Nuit VIP sans prise en charge" value="' + t.nuitVip + '"></td><td><input id="ca_nvc" type="number" min="0" aria-label="Nuit VIP avec prise en charge" value="' + t.nuitVipC + '"></td></tr>' +
+      '<tr><td>Soin infirmier</td><td><input id="ca_so" type="number" min="0" aria-label="Soin sans prise en charge" value="' + t.soin + '"></td><td><input id="ca_soc" type="number" min="0" aria-label="Soin avec prise en charge" value="' + t.soinC + '"></td></tr></table>' +
+      '<div class="pp-note">Tarifs proposés : nuit standard 15 000 / 10 000, nuit VIP 25 000 / 18 000, soin 5 000 / 3 000. La caisse choisit le tarif sur chaque ligne.</div></div>' +
       '<div><label>Examens du laboratoire et de l\'imagerie</label><table class="pp-seuils"><tr><th></th><th>Sans CNAMGS</th><th>Avec CNAMGS</th></tr>' + ex.map(function(x, i){ var tx = tarifsExamen(x); return '<tr><td>' + esc(x) + '</td><td><input type="number" min="0" class="ca_ex" data-n="' + esc(x) + '" aria-label="' + esc(x) + ' sans CNAMGS" value="' + (tx.sans || '') + '"></td><td><input type="number" min="0" class="ca_exc" data-n="' + esc(x) + '" aria-label="' + esc(x) + ' avec CNAMGS" value="' + (tx.avec || '') + '"></td></tr>'; }).join('') + '</table><div class="pp-note">Deux tarifs par examen : sans CNAMGS et avec CNAMGS (montant payé par l\'assuré). La caisse choisit le tarif à chaque examen. Un tarif vide apparaît « tarif à fixer » sur la facture.</div></div></div>' +   // MODIFIE : deux tarifs (sans / avec CNAMGS)
       '<button class="btn pri" style="width:100%;margin-top:12px" onclick="CA.enregTarifs()">Enregistrer les tarifs</button></div>';
   };
@@ -11192,7 +11234,8 @@ function exportRetards(){
     if(!code) return toast('Indiquez le code de l\'hôpital (lettres et chiffres).');
     var ex = {}; document.querySelectorAll('.ca_ex').forEach(function(e){ if(e.value !== '') ex[e.dataset.n] = Math.max(0, +e.value || 0); });
     var exC = {}; document.querySelectorAll('.ca_exc').forEach(function(e){ if(e.value !== '') exC[e.dataset.n] = Math.max(0, +e.value || 0); });   // AJOUTE : tarifs avec CNAMGS
-    S.settings.tarifs = {ex:ex, exC:exC, nuitStd:Math.max(0, +document.getElementById('ca_ns').value || 0), nuitVip:Math.max(0, +document.getElementById('ca_nv').value || 0), soin:Math.max(0, +document.getElementById('ca_so').value || 0), regle:r && r.value === '24h' ? '24h' : 'minuit'};
+    var vN = function(id, d){ var e = document.getElementById(id); return e && e.value !== '' ? Math.max(0, +e.value || 0) : d; };   // AJOUTE (14/12/2026) : champ vide = tarif proposé
+    S.settings.tarifs = {ex:ex, exC:exC, nuitStd:vN('ca_ns', t.nuitStd), nuitStdC:vN('ca_nsc', t.nuitStdC), nuitVip:vN('ca_nv', t.nuitVip), nuitVipC:vN('ca_nvc', t.nuitVipC), soin:vN('ca_so', t.soin), soinC:vN('ca_soc', t.soinC), regle:r && r.value === '24h' ? '24h' : 'minuit'};   // MODIFIE (14/12/2026) : + tarifs avec prise en charge
     S.settings.codeHop = code;
     // MODIFIE ci-dessus : S.settings.tarifs.exC (tarifs avec CNAMGS)
     journal('Tarifs de la caisse enregistrés (règle des nuits : ' + (S.settings.tarifs.regle === '24h' ? 'tranche de 24 h' : 'minuit') + ', code ' + code + ')');
@@ -11211,7 +11254,7 @@ function exportRetards(){
     var c = C(), s = stats(c.session), daf = estDAF(), A = c.annul.slice().reverse(), att = A.filter(function(a){ return a.etat === 'attente'; });
     var j = new Date().toDateString(), Rj = c.recus.filter(function(r){ return new Date(r.t).toDateString() === j; });
     var parSvc = {}; Rj.forEach(function(r){ r.lignes.forEach(function(l){ parSvc[l.svc] = (parSvc[l.svc] || 0) + l.mt; }); });
-    var Aj = c.annul.filter(function(a){ return a.etat === 'validee' && a.tv && new Date(a.tv).toDateString() === j; }), exJ = bilanExamens(Rj, Aj);   // AJOUTE : examens du jour
+    var Aj = c.annul.filter(function(a){ return a.etat === 'validee' && a.tv && new Date(a.tv).toDateString() === j; }), exJ = bilanExamens(Rj, Aj), hoJ = bilanHosp(Rj, Aj);   // AJOUTE : examens du jour ; MODIFIE (14/12/2026) : + hospitalisation du jour
     var dus = []; Object.keys(EN.D()).forEach(function(k){ (EN.D()[k].venues || []).forEach(function(v){ var rr = reste(v); if(rr && v.fin) dus.push({id:k, v:v, r:rr}); }); });
     $('#view').innerHTML =
       (daf ? '' : '<div class="note" style="margin-bottom:12px">Consultation seule : les annulations sont validées par le DAF.</div>') +
@@ -11221,6 +11264,7 @@ function exportRetards(){
       '<div class="card"><h2>Recettes du jour par service</h2>' + (Object.keys(parSvc).length ? '<table class="ca-f">' + Object.keys(parSvc).map(function(k){ return '<tr><td>' + esc(k) + '</td><td class="n">' + F(parSvc[k]) + '</td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucun paiement aujourd\'hui.</p>') +
       '<h2 style="margin-top:14px">Session en cours</h2>' + tableStats(s) + '</div>' +
       '<div class="card"><h2>Examens payés aujourd\'hui (sans / avec CNAMGS)</h2>' + tableExamens(exJ) + '</div>' +   // AJOUTE
+      '<div class="card"><h2>Hospitalisation payée aujourd\'hui : nuits et soins (sans / avec prise en charge)</h2>' + tableExamens(hoJ, true) + '</div>' +   // AJOUTE (14/12/2026)
       '<div class="card"><h2>Clôtures de caisse</h2>' + (c.clotures.length ? '<table class="ca-f"><tr><th>Session</th><th>Fin</th><th>Net</th><th>Écart espèces</th><th></th></tr>' + c.clotures.slice(0, 40).map(function(k){ return '<tr><td>' + k.session + '</td><td>' + new Date(k.fin).toLocaleString('fr-FR') + '<br><span class="mute">' + esc(k.par) + '</span></td><td class="n">' + F(k.net) + '</td><td class="n ' + (k.ecart ? 'ca-du' : 'ca-ok') + '">' + (k.ecart > 0 ? '+' : '') + F(k.ecart) + '</td><td><button class="btn sm" onclick="CA.voirCloture(' + k.session + ')">Voir</button></td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucune clôture.</p>') + '</div>' +
       '<div class="card"><h2>Derniers reçus</h2>' + (c.recus.length ? '<table class="ca-f">' + c.recus.slice(-30).reverse().map(function(r){ return '<tr><td>' + new Date(r.t).toLocaleString('fr-FR') + '<br><span class="mute">' + esc(r.n) + '</span></td><td>' + esc(idL(r.pid)) + '</td><td>' + esc(r.mode) + '</td><td class="n">' + F(r.total) + '</td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucun reçu.</p>') + '</div>' +
       (dus.length ? '<div class="card"><h2>Restes dus après la sortie</h2><table class="ca-f">' + dus.map(function(x){ return '<tr><td>' + esc(idL(x.id)) + '</td><td>' + new Date(x.v.fin).toLocaleDateString('fr-FR') + '</td><td class="n ca-du">' + F(x.r) + '</td></tr>'; }).join('') + '</table></div>' : '') +
@@ -11787,6 +11831,583 @@ function exportRetards(){
     var h = plat0 ? plat0() : '';
     var L = resultatsNonLus(); if(!L.length) return h;
     return h + '<div class="card" style="margin-bottom:12px;border-left:4px solid #1fc7b6"><b>Résultats reçus (' + L.length + ')</b>' + L.slice(0, 12).map(function(x){ return '<div class="row" style="justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap"><span><span class="en-id">' + esc(idL(x.did)) + '</span> · ' + esc(x.r.svcNom) + ' : ' + esc(x.r.ex.join(', ')) + ' · ' + dateH(x.r.t) + '</span><button class="btn sm pri" onclick="DM.consult(\'' + x.did + '\',\'' + x.vid + '\')">Ouvrir le dossier médical</button></div>'; }).join('') + '</div>';
+  };
+})();
+
+</script>
+<script>
+(function(){
+  'use strict';
+  /* =========================================================
+     VIGIE 0.9.8 (14/12/2026) – TRANSPORT DES PATIENTS : AMBULANCIER ET BRANCARDIER
+     ERGI SYSTEMS NUMERIC
+     Fichier AJOUTE (demande d'Eric du 14/12/2026) : chaque ligne de ce fichier est un ajout.
+     Même logique que le parcours du patient et le bracelet :
+       1er scan du bracelet  = prise en charge du transport ; l'agent choisit « Envoyer vers »
+                               (liste de toutes les étapes du parcours, et la sortie). Le patient
+                               part aussitôt vers cette étape : le service d'arrivée le voit
+                               « en route vers vous » (le trajet commence).
+       2e scan du bracelet   = arrivée : fin du trajet, temps de trajet enregistré (parcours,
+                               dossier du patient, journal des transports). L'attente dans le
+                               service commence ; le service prend ensuite le patient en charge.
+     Sortie (retour à domicile, transfert en ambulance) : le patient sort au 2e scan, si tout est payé.
+     SÉCURITÉ :
+       - l'agent ne déplace que le patient qu'il transporte (H.peutAgirExtra, pp.js) ;
+       - il voit le nom de ce patient seulement (vérification d'identité, enrolement.js), aucun
+         contenu médical (pas de dossier, pas de facture) ;
+       - un patient déjà transporté par un autre agent est refusé.
+     ========================================================= */
+  if(!window.PP || !PP.I || !PP.H || !window.EN) return;
+  var I = PP.I, H = PP.H;
+  var TR = window.TR = {};
+  var ROLES_TR = ['ambulancier', 'brancardier'];
+  var MODES = {brancardier:['Brancard', 'Fauteuil roulant', 'Lit', 'À pied, accompagné'], ambulancier:['Ambulance', 'Brancard', 'Fauteuil roulant']};
+  var FORCE = null;   // patient en cours de déplacement par l'agent (droit limité à cet appel)
+
+  function maint(){ return Date.now(); }
+  function estTransport(){ return !!USER && ROLES_TR.indexOf(USER.role) > -1; }
+  TR.estTransport = estTransport;
+  function P(pid){ return I.ST.pts[pid]; }
+  function idL(id){ return EN.idLisible(id || ''); }
+  function nomVu(p){ var d = p && p.dossier && EN.D()[p.dossier]; return d && EN.voitNom(p) ? EN.nomComplet(d) : ''; }
+  function journal(t){ S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:'Transport : ' + t + ', par ' + (USER ? USER.nom : '')}); if(S.journal.length > 400) S.journal.length = 400; }
+  function nomDest(id){ return id === 'sortie' ? 'Sortie' : I.nomSalle(id); }
+  function registre(){ if(!Array.isArray(S.transports)) S.transports = []; return S.transports; }   // journal des transports (synchronisé, fusion par id)
+  function msg(logins, txt){ logins = (logins || []).filter(function(l){ return l && USER && l !== USER.login; }); if(logins.length && window.VG && VG.envoyerAuto) try{ VG.envoyerAuto(logins, txt, 'info'); }catch(e){} }
+  function comptesSalle(sid){   // comptes qui tiennent une salle (pour les prévenir de l'arrivée)
+    var t = I.typeDe(sid);
+    return (S.comptes || []).filter(function(c){
+      if(c.actif === false) return false;
+      if(t === 'hospit') return c.role === 'hospit' || c.role === 'infirmier';
+      if(t === 'pharma') return c.role === 'pharma';
+      if(t === 'caisse') return c.role === 'caisse';
+      if(t === 'param') return c.role === 'infirmier';
+      if(t === 'accueil' || t === 'admission') return c.role === 'enrolement';
+      if(t === 'examen') return c.role === 'examen' && ((c.ex === 'img') === (sid === 'x:img'));
+      if(t === 'consult'){ var s = I.salle(sid); return c.role === 'medecin' && (!c.spec || !s || s.spec === c.spec); }
+      return false;
+    }).map(function(c){ return c.login; });
+  }
+
+  /* SÉCURITÉ : l'agent ne déplace que le patient qu'il est en train d'envoyer ou de déposer (pp.js : peutAgir) */
+  H.peutAgirExtra = function(p){ return estTransport() && !!p && FORCE === p.id; };
+
+  var css = document.createElement('style');
+  css.textContent = '.tr-pan{margin-bottom:12px}.tr-pan .row{flex-wrap:wrap;gap:8px}.tr-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}.tr-k div{background:#f2f6fa;border-radius:8px;padding:8px 10px}.tr-k b{display:block;font-size:18px}' +
+    '.tr-l{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid #dfe7ee;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:14px}.chip.tr{background:#e8f1fb;color:#1d5fa8}';
+  document.head.appendChild(css);
+
+  /* ---------------------------------------------------------------- scan du bracelet */
+  TR.scanner = function(){
+    if(!estTransport()) return toast('Réservé à l\'ambulancier et au brancardier.');
+    modal('Scanner un bracelet', '<div class="en-scan"><video id="tr_v" playsinline muted></video><div class="mute" id="tr_vl" style="font-size:13px;margin:6px 0">Démarrage de la caméra…</div>' +
+      '<label style="font-size:13px;font-weight:600">Ou douchette / saisie de l\'identifiant<input id="tr_code" autocomplete="off" placeholder="Identifiant du patient" style="width:100%;margin-top:4px" onkeydown="if(event.key===\'Enter\'){TR.scan(this.value);}"></label>' +
+      '<div class="mute" style="font-size:12px;margin-top:6px">1er scan : prise en charge et choix de la destination · 2e scan : arrivée (fin du trajet).</div></div>',
+      '<button class="btn" onclick="TR.scan(document.getElementById(\'tr_code\').value)">Valider</button><button class="btn" onclick="closeM()">Fermer</button>');
+    setTimeout(function(){ var i = document.getElementById('tr_code'); if(i) i.focus(); }, 60);
+    var v = document.getElementById('tr_v'), l = document.getElementById('tr_vl');
+    if(EN.lecteur) EN.lecteur(v, function(code){ if(EN.arreterLecteur) EN.arreterLecteur(); TR.scan(code); }, function(t){ if(l) l.textContent = t; }, true);
+  };
+  /* Rend {type, msg, p} : prise | arrivee | autre | termine | inconnu | vide */
+  TR.scan = function(code){
+    if(!estTransport()) return {type:'refus', msg:'Réservé à l\'ambulancier et au brancardier.'};
+    var id = EN.normId(code); if(!id) return {type:'vide', msg:'Code vide.'};
+    var p = EN.ppDuDossier(id), d = EN.D()[id];
+    if(!p){ var r0 = d ? {type:'termine', msg:'Ce patient n\'a pas de parcours en cours.'} : {type:'inconnu', msg:'Bracelet inconnu : ' + idL(id)}; closeM(); toast(r0.msg); return r0; }
+    if(p.transport && p.transport.login === USER.login){ TR.arrivee(p.id); return {type:'arrivee', p:p}; }
+    if(p.transport){ var r1 = {type:'autre', p:p, msg:'Déjà pris en charge par ' + p.transport.nom + ' (' + p.transport.mode + ') depuis ' + I.heure(p.transport.t0) + '.'}; closeM(); toast(r1.msg); return r1; }
+    TR.fiche(p.id); return {type:'prise', p:p};
+  };
+
+  /* ---------------------------------------------------------------- 1er scan : prise en charge, envoyer vers */
+  TR.fiche = function(pid){
+    var p = P(pid); if(!p || p.fin || !estTransport()) return;
+    if(p.transport) return toast('Déjà pris en charge par ' + p.transport.nom + '.');
+    var dests = I.salles().filter(function(s){ return s.id !== p.sal; });
+    var modes = MODES[USER.role] || MODES.brancardier;
+    modal('Transport du patient',
+      '<div class="pp-head">' + I.bonhomme(p.cat) + '<div><b>' + esc(p.dossier ? idL(p.dossier) : 'N° ' + p.num) + '</b><div class="mute">N° du jour ' + esc(p.num) + ' · ' + esc(I.catDe(p.cat).nom) + '</div><div class="mute">Actuellement : <b>' + esc(nomDest(p.sal)) + '</b> depuis ' + I.heure((I.etapeCourante(p) || {}).t0 || p.cree) + '</div></div></div>' +
+      '<div class="pp-cfg" style="display:grid;gap:10px;margin-top:12px"><label>Envoyer vers (toutes les étapes du parcours)<select id="tr_dest"><option value="">Choisissez l\'étape…</option>' +
+      dests.map(function(s){ return '<option value="' + esc(s.id) + '">' + esc(s.nom) + '</option>'; }).join('') + '<option value="sortie">Sortie (domicile, transfert)</option></select></label>' +
+      '<label>Moyen de transport<select id="tr_mode">' + modes.map(function(m){ return '<option>' + esc(m) + '</option>'; }).join('') + '</select></label></div>' +
+      '<p class="mute" style="font-size:12px">Le trajet commence maintenant. Scannez de nouveau le bracelet à l\'arrivée : le temps de trajet est enregistré. Le nom du patient s\'affiche après la prise en charge, pour vérifier son identité.</p>',
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="TR.prendre(\'' + p.id + '\')">Prendre en charge et partir</button>');
+  };
+  TR.prendre = function(pid, dest, mode){
+    if(!estTransport()) return toast('Réservé à l\'ambulancier et au brancardier.');   // SÉCURITÉ
+    var p = P(pid); if(!p || p.fin) return closeM();
+    if(p.transport) return toast('Déjà pris en charge par ' + p.transport.nom + '.');   // SÉCURITÉ : un seul agent par patient
+    dest = dest || (document.getElementById('tr_dest') || {}).value || '';
+    mode = mode || (document.getElementById('tr_mode') || {}).value || (MODES[USER.role] || MODES.brancardier)[0];
+    if(!dest) return toast('Choisissez l\'étape où vous emmenez le patient.');
+    if(dest !== 'sortie' && !I.salle(dest)) return toast('Étape inconnue.');
+    if(dest === p.sal) return toast('Le patient est déjà à cette étape.');
+    if(dest === 'sortie' && window.CA && p.dossier && CA.reste(p) > 0) return toast('Sortie impossible : il reste ' + EN.F(CA.reste(p)) + ' à payer. Emmenez d\'abord le patient à la caisse.');   // règle de la caisse
+    var t = maint();
+    p.transport = {id:'tr' + I.uidPP(), login:USER.login, nom:USER.nom, role:USER.role, mode:String(mode).slice(0, 30), t0:t, de:p.sal, vers:dest};
+    if(dest !== 'sortie'){
+      var extra = {};
+      if(I.typeDe(dest) === 'examen'){
+        if(p.exAttente && p.exAttente.dest === dest){ extra = {ex:p.exAttente.ex, prec:p.exAttente.prec, dejaFacture:true}; p.exAttente = null; }   // examens déjà choisis et payés à la caisse (null et non delete : l'écriture en ligne fusionne les champs, un champ supprimé reviendrait)
+        else extra = {ex:[], dejaFacture:true};   // examens à préciser par le service (rien n'est facturé par le transport)
+      }
+      if(dest === 'hospit' && !p.lit) extra.sansLit = true;   // en attente de lit : le service d'hospitalisation l'attribue
+      FORCE = p.id;
+      try{ PP.deplacer(p.id, dest, extra); } finally { FORCE = null; }
+      var e = I.etapeCourante(p); if(e && e.s === dest){ e.tr = {login:USER.login, nom:USER.nom, role:USER.role, mode:p.transport.mode}; }
+      msg(comptesSalle(dest), 'Patient ' + (p.dossier ? idL(p.dossier) : 'n° ' + p.num) + ' en route vers ' + nomDest(dest) + ' (' + p.transport.mode + ', ' + USER.nom + ').');
+    }
+    I.ecrire(p);
+    journal('prise en charge de ' + (p.dossier ? idL(p.dossier) : 'n° ' + p.num) + ' : ' + nomDest(p.transport.de) + ' → ' + nomDest(dest) + ' (' + p.transport.mode + ')');
+    save(); closeM(); I.redessiner();
+    var nom = nomVu(p);
+    toast('Transport commencé' + (nom ? ' : ' + nom : '') + ' → ' + nomDest(dest) + '. Scannez le bracelet à l\'arrivée.');
+    return p.transport;
+  };
+
+  /* ---------------------------------------------------------------- 2e scan : arrivée, temps de trajet */
+  TR.arrivee = function(pid){
+    if(!estTransport()) return toast('Réservé à l\'ambulancier et au brancardier.');   // SÉCURITÉ
+    var p = P(pid); if(!p || !p.transport) return closeM();
+    if(p.transport.login !== USER.login) return toast('Ce transport est fait par ' + p.transport.nom + '.');   // SÉCURITÉ
+    var t = maint(), x = p.transport, dur = t - x.t0;
+    if(x.vers === 'sortie' && window.CA && p.dossier && CA.reste(p) > 0) return toast('Sortie impossible : il reste ' + EN.F(CA.reste(p)) + ' à payer.');
+    var rec = {id:x.id, num:p.num, pid:p.dossier || '', login:x.login, nom:x.nom, role:x.role, mode:x.mode, de:x.de, vers:x.vers, t0:x.t0, t1:t, dur:dur, jour:I.jourDe(t)};
+    p.transports = (p.transports || []).concat([rec]);
+    p.transport = null;   // MODIFIE (14/12/2026) : null et non delete, sinon la fusion de l'écriture en ligne remet l'ancien transport
+    var v = EN.venueDe(p); if(v){ v.transports = (v.transports || []).concat([rec]); }   // dans le dossier du patient
+    registre().unshift(rec); if(S.transports.length > 2000) S.transports.length = 2000;
+    if(x.vers === 'sortie'){ FORCE = p.id; try{ PP.deplacer(p.id, 'sortie'); } finally { FORCE = null; } }
+    else {
+      var e = I.etapeCourante(p);
+      if(e && e.s === x.vers && !e.ar && !e.pc){ e.ar = t; e.arPar = USER.nom; e.arTr = true; }   // arrivée = fin du trajet (comme le 1er scan du service)
+      I.ecrire(p);
+    }
+    journal('arrivée de ' + (p.dossier ? idL(p.dossier) : 'n° ' + p.num) + ' en ' + nomDest(x.vers) + ', trajet ' + I.duree(dur));
+    save(); closeM(); I.redessiner();
+    toast('Arrivée en ' + nomDest(x.vers) + ' : trajet ' + I.duree(dur) + '.');
+    return rec;
+  };
+  /* Erreur de prise en charge : l'agent rend le patient (il reste à l'étape où il a été envoyé) */
+  TR.rendre = function(pid){
+    var p = P(pid); if(!p || !p.transport || !estTransport() || p.transport.login !== USER.login) return;
+    journal('transport annulé pour ' + (p.dossier ? idL(p.dossier) : 'n° ' + p.num) + ' (' + nomDest(p.transport.vers) + ')');
+    p.transport = null; I.ecrire(p); save(); closeM(); I.redessiner(); toast('Transport annulé.');   // MODIFIE : null (voir TR.arrivee)
+  };
+
+  /* ---------------------------------------------------------------- affichage dans le parcours */
+  var jeton0 = H.jetonExtra;
+  H.jetonExtra = function(p){
+    var h = jeton0 ? jeton0(p) : '';
+    if(p && p.transport && !p.fin) h += '<span class="chip tr">En transport · ' + esc(p.transport.mode) + '</span>';
+    return h;
+  };
+  var ouvrir0 = H.ouvrirExtra;
+  H.ouvrirExtra = function(p, agir){
+    var r = ouvrir0 ? ouvrir0(p, agir) || {} : {}, c = '', a = '';
+    if(p && p.transport && !p.fin) c += '<p class="pp-note" style="margin-top:10px">En transport vers <b>' + esc(nomDest(p.transport.vers)) + '</b> depuis ' + I.heure(p.transport.t0) + ' (' + esc(p.transport.mode) + ', ' + esc(p.transport.nom) + ').</p>';
+    var L = (p && p.transports) || [];
+    if(L.length && !estTransport()) c += '<p class="mute" style="font-size:12px;margin:6px 0 0">Transports : ' + L.map(function(x){ return esc(nomDest(x.de)) + ' → ' + esc(nomDest(x.vers)) + ' en ' + I.duree(x.dur) + ' (' + esc(x.mode) + ')'; }).join(' · ') + '</p>';
+    if(estTransport() && p && !p.fin){
+      if(!p.transport) a += '<button class="btn pri" onclick="TR.fiche(\'' + p.id + '\')">Prendre en charge le transport</button>';
+      else if(p.transport.login === USER.login) a += '<button class="btn pri" onclick="TR.arrivee(\'' + p.id + '\')">Arrivée (fin du trajet)</button><button class="btn" onclick="TR.rendre(\'' + p.id + '\')">Annuler le transport</button>';
+    }
+    return {corps:(r.corps || '') + c, acts:(r.acts || '') + a, avant:r.avant || ''};
+  };
+  function mesDuJour(){ var j = I.jourDe(maint()); return registre().filter(function(x){ return x.login === USER.login && x.jour === j; }); }
+  TR.mesDuJour = mesDuJour;
+  var plat0 = H.plateauAvant;
+  H.plateauAvant = function(){
+    var h = plat0 ? plat0() : '';
+    if(!estTransport()) return h;
+    var t = maint(), enc = Object.keys(I.ST.pts).map(function(k){ return I.ST.pts[k]; }).filter(function(p){ return p && !p.fin && p.transport && p.transport.login === USER.login; });
+    var J = mesDuJour(), moy = J.length ? J.reduce(function(a, x){ return a + x.dur; }, 0) / J.length : 0;
+    return h + '<div class="card tr-pan"><div class="row" style="justify-content:space-between"><b>' + (USER.role === 'ambulancier' ? 'Ambulance' : 'Brancardage') + ' · ' + esc(USER.nom) + '</b><button class="btn pri" onclick="TR.scanner()">Scanner un bracelet</button></div>' +
+      '<div class="tr-k"><div><span class="mute">En cours</span><b>' + enc.length + '</b></div><div><span class="mute">Transports aujourd\'hui</span><b>' + J.length + '</b></div><div><span class="mute">Trajet moyen</span><b>' + (J.length ? I.duree(moy) : '—') + '</b></div></div>' +
+      (enc.length ? enc.map(function(p){ var nom = nomVu(p); return '<div class="tr-l"><span><b>' + esc(p.dossier ? idL(p.dossier) : 'N° ' + p.num) + '</b>' + (nom ? ' · ' + esc(nom) : '') + '<br><small class="mute">' + esc(nomDest(p.transport.de)) + ' → <b>' + esc(nomDest(p.transport.vers)) + '</b> · ' + esc(p.transport.mode) + ' · depuis ' + I.duree(t - p.transport.t0) + '</small></span><button class="btn sm pri" onclick="TR.arrivee(\'' + p.id + '\')">Arrivée</button></div>'; }).join('') : '<p class="mute" style="font-size:13px;margin:4px 0">Aucun transport en cours. Scannez le bracelet du patient pour le prendre en charge, ou cliquez sur lui.</p>') +
+      (J.length ? '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px">Mes transports du jour (' + J.length + ')</summary><div style="overflow-x:auto"><table class="pp-tbl" style="margin-top:6px"><tr><th>Départ</th><th>Patient</th><th>Trajet</th><th>Moyen</th><th>Durée</th></tr>' +
+        J.map(function(x){ return '<tr><td>' + I.heure(x.t0) + '</td><td>' + esc(x.pid ? idL(x.pid) : 'n° ' + x.num) + '</td><td>' + esc(nomDest(x.de)) + ' → ' + esc(nomDest(x.vers)) + '</td><td>' + esc(x.mode) + '</td><td>' + I.duree(x.dur) + '</td></tr>'; }).join('') + '</table></div></details>' : '') + '</div>';
+  };
+})();
+
+</script>
+<script>
+(function(){
+  'use strict';
+  /* =========================================================
+     VIGIE 0.9.8 (14/12/2026) – TICKETS D'INTERVENTION (CONTRÔLE HYGIÈNE QUALITÉ)
+     ERGI SYSTEMS NUMERIC
+     Fichier AJOUTE (demande d'Eric du 14/12/2026) : chaque ligne de ce fichier est un ajout.
+     Inspiré des gestionnaires de tickets connus (GLPI, Jira Service Management, Zendesk),
+     en restant simple :
+       1. Tout compte (un service, une personne) DEMANDE une intervention : quoi, où, quel
+          métier (électricité, plomberie, froid, informatique, hygiène, autre), quelle priorité.
+       2. Le ticket arrive dans la FILE DU MÉTIER (les comptes du Contrôle hygiène qualité de ce
+          métier) et chez le DT. Un technicien le prend (« Je prends ») ou le DT l'attribue.
+       3. Le technicien DÉMARRE l'intervention (compteur de temps), peut la mettre en PAUSE
+          (attente d'une pièce…) et la reprendre, puis la TERMINE avec un compte rendu.
+       4. Le DEMANDEUR (la personne ou son service) confirme : satisfait → ticket CLOS (note de
+          1 à 5) ; pas satisfait → ticket ROUVERT et renvoyé au technicien.
+     Compteurs : délai d'intervention (demande → début de l'intervention), temps de réalisation
+     (temps passé « en cours », pauses déduites), durée totale (demande → résolution).
+     Priorités et délais cibles : urgente 30 min / 4 h, haute 2 h / 24 h, normale 8 h / 3 jours,
+     basse 24 h / 7 jours (début de l'intervention / résolution). Un ticket hors délai est « en retard ».
+     Les tickets sont enregistrés avec l'hôpital (S.tickets), synchronisés entre les postes.
+     SÉCURITÉ : chacun voit ses demandes et celles de son service ; un technicien voit la file
+     de son métier ; le DT, l'administrateur et le DG voient tout (le DG en lecture). Seul le
+     technicien attribué fait avancer l'intervention ; seul le demandeur (ou son service) clôt.
+     ========================================================= */
+  if(typeof ROLES === 'undefined' || typeof MENU === 'undefined') return;   // ROLES et MENU sont des const globales (pas sur window)
+  var TK = window.TK = {};
+  var METIERS = [
+    {k:'elec', nom:'Électricité', role:'chq_elec'},
+    {k:'plomb', nom:'Plomberie', role:'chq_plomb'},
+    {k:'froid', nom:'Froid et climatisation', role:'chq_froid'},
+    {k:'info', nom:'Informatique', role:'chq_info'},
+    {k:'hyg', nom:'Hygiène et nettoyage', role:'chq_surface'},
+    {k:'autre', nom:'Autre (maintenance générale)', role:'chq_autre'}
+  ];
+  var MIN = 60000, HEURE = 60 * MIN, JOUR = 24 * HEURE;
+  var PRIO = {
+    urgente:{nom:'Urgente', c:'#d63b3b', prise:30 * MIN, resol:4 * HEURE, niv:'urgent'},
+    haute:{nom:'Haute', c:'#e07b00', prise:2 * HEURE, resol:JOUR, niv:'prio'},
+    normale:{nom:'Normale', c:'#1f6fb2', prise:8 * HEURE, resol:3 * JOUR, niv:'normal'},
+    basse:{nom:'Basse', c:'#6b7a89', prise:JOUR, resol:7 * JOUR, niv:'normal'}
+  };
+  var ETATS = {
+    nouveau:{nom:'Nouveau', c:'#1f6fb2'}, attribue:{nom:'Attribué', c:'#6a4fb3'}, en_cours:{nom:'En cours', c:'#e07b00'},
+    en_pause:{nom:'En pause', c:'#9a6b00'}, resolu:{nom:'Résolu : à confirmer', c:'#1f9d55'}, clos:{nom:'Clos', c:'#55606b'}, annule:{nom:'Annulé', c:'#9aa5b1'}
+  };
+  var OUVERTS = ['nouveau', 'attribue', 'en_cours', 'en_pause'];
+  TK.METIERS = METIERS; TK.PRIO = PRIO; TK.ETATS = ETATS;
+  var ST = {filtre:'', minuteur:null};
+
+  function maint(){ return Date.now(); }
+  function L(){ if(!S) return []; if(!Array.isArray(S.tickets)) S.tickets = []; return S.tickets; }
+  function T(id){ return L().find(function(t){ return t.id === id; }); }
+  function metier(k){ return METIERS.find(function(m){ return m.k === k; }) || METIERS[METIERS.length - 1]; }
+  function compte(login){ return (S.comptes || []).find(function(c){ return c.login === login; }); }
+  function actifs(f){ return (S.comptes || []).filter(function(c){ return c.actif !== false && f(c); }); }
+  function p2(n){ return (n < 10 ? '0' : '') + n; }
+  function numero(){ var d = new Date(); return 'INT-' + String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '-' + Math.random().toString(36).slice(2, 4).toUpperCase(); }
+  function uid(){ return 'tk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function heure(t){ return t ? new Date(t).toLocaleString('fr-FR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : ''; }
+  function duree(ms){ ms = Math.max(0, ms || 0); var s = Math.floor(ms / 1000), j = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return j ? j + ' j ' + h + ' h' : h ? h + ' h ' + p2(m) + ' min' : m + ' min ' + p2(x) + ' s'; }
+  TK.duree = duree;
+  function journal(t){ S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:'Intervention : ' + t + ', par ' + (USER ? USER.nom : '')}); if(S.journal.length > 400) S.journal.length = 400; }
+  function msg(logins, txt, niv){ logins = (logins || []).filter(function(l, i, a){ return l && USER && l !== USER.login && a.indexOf(l) === i; }); if(logins.length && window.VG && VG.envoyerAuto) try{ VG.envoyerAuto(logins, txt, niv || 'normal'); }catch(e){} }
+  function hist(t, txt){ t.hist = t.hist || []; t.hist.push({t:maint(), par:USER.nom, login:USER.login, txt:txt}); }
+
+  /* ---------------------------------------------------------------- rôles et droits */
+  function role(){ return USER ? USER.role : ''; }
+  function estDT(){ return role() === 'chq_dt'; }
+  function estGest(){ return estDT() || role() === 'admin'; }   // pilotage : attribution, priorité, annulation
+  function estLecteur(){ return role() === 'dg'; }   // direction : tout voir, en lecture
+  function estChq(){ return role().indexOf('chq_') === 0; }
+  function estTech(t){ return !!USER && metier(t.cat).role === role(); }
+  function estAssigne(t){ return !!USER && !!t.assig && t.assig.login === USER.login; }
+  function estDemandeur(t){ return !!USER && !!t.dem && (t.dem.login === USER.login || t.dem.role === role()); }   // la personne ou son service (même poste)
+  function voit(t){ return !!USER && (estGest() || estLecteur() || estDemandeur(t) || estTech(t) || estAssigne(t)); }
+  TK.voit = voit;
+  function techniciens(cat){ var r = metier(cat).role; return actifs(function(c){ return c.role === r; }); }
+  function dts(){ return actifs(function(c){ return c.role === 'chq_dt'; }); }
+  function intervenants(){ return actifs(function(c){ return String(c.role).indexOf('chq_') === 0; }); }
+
+  /* ---------------------------------------------------------------- compteurs */
+  function tempsReal(t, a){ a = a || maint(); return (t.seg || []).reduce(function(s, x){ return s + ((x.t1 || (t.etat === 'en_cours' ? a : x.t0)) - x.t0); }, 0); }
+  function delaiInterv(t, a){ return (t.tPrise || a || maint()) - t.cree; }
+  function dureeTot(t, a){ return (t.tResolu || (t.etat === 'clos' || t.etat === 'annule' ? t.tClos : 0) || a || maint()) - t.cree; }
+  function enRetard(t, a){
+    a = a || maint(); var p = PRIO[t.prio] || PRIO.normale;
+    if(OUVERTS.indexOf(t.etat) < 0) return false;
+    if(!t.tPrise && a - t.cree > p.prise) return 'prise';
+    if(a - t.cree > p.resol) return 'resol';
+    return false;
+  }
+  TK.tempsReal = tempsReal; TK.delaiInterv = delaiInterv; TK.enRetard = enRetard;
+
+  /* ---------------------------------------------------------------- styles */
+  var css = document.createElement('style');
+  css.textContent = '.tk-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:0 0 12px}.tk-k div{background:#fff;border:1px solid #dfe7ee;border-radius:10px;padding:10px 12px}.tk-k b{display:block;font-size:20px}.tk-k span{font-size:12px;color:#5b6b7a}' +
+    '.tk-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tk-tabs button{border:1px solid #cfd9e2;background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer;font-size:13px}.tk-tabs button.on{background:#12304a;color:#fff;border-color:#12304a}' +
+    '.tk-l{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;border:1px solid #dfe7ee;border-left:5px solid var(--p,#1f6fb2);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff;cursor:pointer}.tk-l:hover{background:#f6f9fc}' +
+    '.tk-l small{color:#5b6b7a}.tk-chip{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;color:#fff;background:var(--c,#1f6fb2);margin-right:4px}.tk-ret{color:#c0392b;font-weight:700;font-size:12px}' +
+    '.tk-cpt{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}.tk-cpt div{background:#f2f6fa;border-radius:8px;padding:8px 10px}.tk-cpt b{display:block;font-size:17px}.tk-cpt span{font-size:12px;color:#5b6b7a}' +
+    '.tk-h{font-size:13px;border-left:2px solid #dfe7ee;margin:6px 0 0 4px;padding-left:10px}.tk-h div{margin-bottom:4px}.tk-f label{display:block;font-size:13px;font-weight:600;margin-top:8px}.tk-f input,.tk-f select,.tk-f textarea{width:100%;margin-top:4px}' +
+    '.tk-etoiles{display:flex;gap:6px;margin-top:6px}.tk-etoiles label{font-weight:400}';
+  document.head.appendChild(css);
+  function chip(txt, c){ return '<span class="tk-chip" style="--c:' + c + '">' + esc(txt) + '</span>'; }
+
+  /* ---------------------------------------------------------------- 1. nouvelle demande */
+  TK.nouveau = function(cat){
+    if(!USER) return;
+    modal('Demander une intervention', '<div class="tk-f">' +
+      '<label>Objet de la demande<input id="tk_titre" maxlength="90" placeholder="Ex. : prise électrique qui chauffe, fuite sous le lavabo"></label>' +
+      '<label>Lieu (service, salle, chambre)<input id="tk_lieu" maxlength="80" placeholder="Ex. : Urgences, salle de soins 2"></label>' +
+      '<label>Métier concerné<select id="tk_cat">' + METIERS.map(function(m){ return '<option value="' + m.k + '"' + (m.k === cat ? ' selected' : '') + '>' + esc(m.nom) + '</option>'; }).join('') + '</select></label>' +
+      '<label>Priorité<select id="tk_prio">' + Object.keys(PRIO).map(function(k){ var p = PRIO[k]; return '<option value="' + k + '"' + (k === 'normale' ? ' selected' : '') + '>' + p.nom + ' (début sous ' + duree(p.prise).replace(/ 00 s$| 0 s$/, '') + ', résolution sous ' + duree(p.resol).replace(/ 00 min$| 0 h$/, '') + ')</option>'; }).join('') + '</select></label>' +
+      '<label>Description<textarea id="tk_desc" maxlength="1000" style="min-height:80px" placeholder="Ce que vous constatez, depuis quand, risques pour les patients…"></textarea></label>' +
+      '<div id="tk_err" class="ca-du" style="margin-top:6px;font-size:13px"></div></div>',
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="TK.creer()">Envoyer la demande</button>');
+    setTimeout(function(){ var i = document.getElementById('tk_titre'); if(i) i.focus(); }, 50);
+  };
+  TK.creer = function(o){
+    if(!USER) return null;
+    var g = function(id){ var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
+    o = o || {titre:g('tk_titre'), lieu:g('tk_lieu'), cat:g('tk_cat'), prio:g('tk_prio'), desc:g('tk_desc')};
+    var titre = String(o.titre || '').trim().slice(0, 90), lieu = String(o.lieu || '').trim().slice(0, 80);
+    var er = document.getElementById('tk_err');
+    if(titre.length < 3){ if(er) er.textContent = 'Indiquez l\'objet de la demande.'; else toast('Indiquez l\'objet de la demande.'); return null; }
+    if(!lieu){ if(er) er.textContent = 'Indiquez le lieu de l\'intervention.'; else toast('Indiquez le lieu de l\'intervention.'); return null; }
+    var t = {id:uid(), num:numero(), titre:titre, lieu:lieu, cat:metier(o.cat).k, prio:PRIO[o.prio] ? o.prio : 'normale', desc:String(o.desc || '').trim().slice(0, 1000), etat:'nouveau',
+      dem:{login:USER.login, nom:USER.nom, role:USER.role}, cree:maint(), assig:null, seg:[], hist:[], com:[], reouv:0};
+    hist(t, 'Demande créée (' + metier(t.cat).nom + ', priorité ' + PRIO[t.prio].nom.toLowerCase() + ')');
+    L().unshift(t); if(S.tickets.length > 3000) S.tickets.length = 3000;
+    journal('demande ' + t.num + ' : ' + t.titre + ' (' + t.lieu + ')');
+    save(); closeM();
+    msg(techniciens(t.cat).concat(dts()).map(function(c){ return c.login; }), 'Nouvelle demande d\'intervention ' + t.num + ' (' + metier(t.cat).nom + ', priorité ' + PRIO[t.prio].nom.toLowerCase() + ') : ' + t.titre + ' — ' + t.lieu + '. Page « Interventions ».', PRIO[t.prio].niv);
+    toast('Demande envoyée : ' + t.num + '.');
+    if(VIEW === 'tic') render();
+    return t;
+  };
+
+  /* ---------------------------------------------------------------- 2. prise en charge, attribution */
+  TK.prendre = function(id){
+    var t = T(id); if(!t) return;
+    if(!(estTech(t) || estDT()) || ['nouveau', 'attribue'].indexOf(t.etat) < 0 || (t.assig && t.assig.login !== USER.login && t.etat !== 'nouveau')) return toast('Vous ne pouvez pas prendre ce ticket.');   // SÉCURITÉ
+    t.assig = {login:USER.login, nom:USER.nom}; t.tAssig = maint(); t.etat = 'attribue';
+    hist(t, 'Pris par ' + USER.nom); journal(t.num + ' pris par ' + USER.nom);
+    save(); msg([t.dem.login], 'Votre demande ' + t.num + ' (' + t.titre + ') est prise en charge par ' + USER.nom + '.');
+    TK.ouvrir(id);
+  };
+  TK.attribuer = function(id, login){
+    var t = T(id); if(!t) return;
+    if(!estGest()) return toast('Seul le DT attribue les interventions.');   // SÉCURITÉ
+    if(OUVERTS.indexOf(t.etat) < 0) return toast('Ce ticket n\'est plus ouvert.');
+    login = login || (document.getElementById('tk_assig') || {}).value || '';
+    var c = compte(login); if(!c || String(c.role).indexOf('chq_') !== 0 || c.actif === false) return toast('Choisissez un intervenant du Contrôle hygiène qualité.');   // SÉCURITÉ
+    var ancien = t.assig ? t.assig.login : '';
+    if(t.etat === 'en_cours'){ var s = (t.seg || [])[t.seg.length - 1]; if(s && !s.t1) s.t1 = maint(); t.etat = 'en_pause'; }   // changement d'intervenant : le compteur s'arrête
+    t.assig = {login:c.login, nom:c.nom}; t.tAssig = maint(); if(t.etat === 'nouveau') t.etat = 'attribue';
+    hist(t, 'Attribué à ' + c.nom + ' par ' + USER.nom); journal(t.num + ' attribué à ' + c.nom);
+    save(); msg([c.login], 'Intervention ' + t.num + ' qui vous est attribuée (priorité ' + PRIO[t.prio].nom.toLowerCase() + ') : ' + t.titre + ' — ' + t.lieu + '.', PRIO[t.prio].niv);
+    if(ancien && ancien !== c.login) msg([ancien], 'L\'intervention ' + t.num + ' a été attribuée à ' + c.nom + '.');
+    TK.ouvrir(id);
+  };
+  TK.priorite = function(id, prio){
+    var t = T(id); if(!t || !estGest() || !PRIO[prio] || OUVERTS.indexOf(t.etat) < 0) return;   // SÉCURITÉ
+    t.prio = prio; hist(t, 'Priorité : ' + PRIO[prio].nom.toLowerCase()); save(); TK.ouvrir(id);
+  };
+
+  /* ---------------------------------------------------------------- 3. intervention : démarrer, pause, reprendre, terminer */
+  TK.demarrer = function(id){
+    var t = T(id); if(!t) return;
+    if(!estAssigne(t) || ['attribue', 'en_pause'].indexOf(t.etat) < 0) return toast('Seul l\'intervenant attribué démarre l\'intervention.');   // SÉCURITÉ
+    var a = maint(), reprise = t.etat === 'en_pause';
+    t.seg = t.seg || []; t.seg.push({t0:a, t1:0, par:USER.nom}); t.etat = 'en_cours';
+    if(!t.tPrise){ t.tPrise = a; }
+    hist(t, reprise ? 'Intervention reprise' : 'Intervention démarrée (délai d\'intervention ' + duree(a - t.cree) + ')');
+    journal(t.num + (reprise ? ' repris' : ' démarré'));
+    save(); if(!reprise) msg([t.dem.login], 'Intervention ' + t.num + ' démarrée par ' + USER.nom + ' : ' + t.titre + '.');
+    TK.ouvrir(id);
+  };
+  TK.pause = function(id){
+    var t = T(id); if(!t) return;
+    if(!estAssigne(t) || t.etat !== 'en_cours') return;   // SÉCURITÉ
+    var m = String((document.getElementById('tk_pmotif') || {}).value || '').trim();
+    if(!document.getElementById('tk_pmotif')){
+      return modal('Mettre en pause', '<div class="tk-f"><label>Motif de la pause<select id="tk_pmotif"><option>Attente d\'une pièce</option><option>Attente d\'accès au local</option><option>Intervention extérieure nécessaire</option><option>Autre urgence</option><option>Fin de service</option></select></label></div>',
+        '<button class="btn" onclick="TK.ouvrir(\'' + id + '\')">Retour</button><button class="btn pri" onclick="TK.pause(\'' + id + '\')">Mettre en pause</button>');
+    }
+    var s = t.seg[t.seg.length - 1]; if(s && !s.t1) s.t1 = maint();
+    t.etat = 'en_pause'; hist(t, 'En pause : ' + m.slice(0, 80)); journal(t.num + ' en pause'); save(); TK.ouvrir(id);
+  };
+  TK.terminer = function(id){
+    var t = T(id); if(!t) return;
+    if(!estAssigne(t) || ['en_cours', 'en_pause'].indexOf(t.etat) < 0) return toast('Seul l\'intervenant attribué termine l\'intervention.');   // SÉCURITÉ
+    var z = document.getElementById('tk_cr');
+    if(!z){
+      return modal('Terminer l\'intervention', '<div class="tk-f"><label>Compte rendu (obligatoire)<textarea id="tk_cr" maxlength="1000" style="min-height:90px" placeholder="Ce qui a été fait, pièces changées, conseils…"></textarea></label><div id="tk_err" class="ca-du" style="font-size:13px;margin-top:6px"></div></div><p class="mute" style="font-size:12px">Le demandeur confirme ensuite que tout est en ordre : il clôt le ticket ou le rouvre.</p>',
+        '<button class="btn" onclick="TK.ouvrir(\'' + id + '\')">Retour</button><button class="btn pri" onclick="TK.terminer(\'' + id + '\')">Intervention terminée</button>');
+    }
+    var cr = String(z.value || '').trim();
+    if(cr.length < 4){ var e = document.getElementById('tk_err'); if(e) e.textContent = 'Écrivez le compte rendu de l\'intervention.'; return; }
+    var a = maint(), s = t.seg[t.seg.length - 1]; if(s && !s.t1) s.t1 = a;
+    t.etat = 'resolu'; t.tResolu = a; t.cr = cr.slice(0, 1000);
+    hist(t, 'Intervention terminée (réalisation ' + duree(tempsReal(t, a)) + ') : ' + t.cr);
+    journal(t.num + ' terminé, réalisation ' + duree(tempsReal(t, a)));
+    save(); msg([t.dem.login], 'Intervention ' + t.num + ' terminée par ' + USER.nom + ' : ' + t.titre + '. Compte rendu : ' + t.cr + '. Merci de confirmer sur la page « Interventions » (satisfait : clôture ; sinon : réouverture).', 'prio');
+    TK.ouvrir(id);
+  };
+
+  /* ---------------------------------------------------------------- 4. le demandeur : clôture (satisfait) ou réouverture */
+  TK.cloturer = function(id, note, com){
+    var t = T(id); if(!t) return;
+    if(!estDemandeur(t) || t.etat !== 'resolu') return toast('Seul le demandeur (ou son service) clôt le ticket, après l\'intervention.');   // SÉCURITÉ
+    if(note === undefined){ var r = document.querySelector('input[name="tk_note"]:checked'); note = r ? +r.value : 0; com = String((document.getElementById('tk_scom') || {}).value || ''); }
+    note = Math.max(0, Math.min(5, Math.round(+note || 0)));
+    if(!note) return toast('Donnez une note de satisfaction (1 à 5).');
+    t.etat = 'clos'; t.tClos = maint(); t.sat = {note:note, com:String(com || '').trim().slice(0, 300), par:USER.nom};
+    hist(t, 'Clos par ' + USER.nom + ' : satisfaction ' + note + '/5' + (t.sat.com ? ' (' + t.sat.com + ')' : ''));
+    journal(t.num + ' clos, satisfaction ' + note + '/5');
+    save(); if(t.assig) msg([t.assig.login], 'Intervention ' + t.num + ' close par le demandeur : satisfaction ' + note + '/5.');
+    TK.ouvrir(id);
+  };
+  TK.rouvrir = function(id, motif){
+    var t = T(id); if(!t) return;
+    if(!estDemandeur(t) || t.etat !== 'resolu') return;   // SÉCURITÉ
+    if(motif === undefined) motif = String((document.getElementById('tk_scom') || {}).value || '').trim();
+    if(String(motif).length < 4) return toast('Expliquez ce qui ne va pas (zone « Commentaire »).');
+    t.etat = t.assig ? 'attribue' : 'nouveau'; t.reouv = (t.reouv || 0) + 1; t.tResolu = 0;   // 0 et non delete : un champ supprimé peut revenir par la fusion en ligne
+    hist(t, 'Rouvert par ' + USER.nom + ' (pas satisfait) : ' + String(motif).slice(0, 300));
+    journal(t.num + ' rouvert');
+    save(); msg((t.assig ? [t.assig.login] : []).concat(dts().map(function(c){ return c.login; })), 'Intervention ' + t.num + ' ROUVERTE par le demandeur : ' + String(motif).slice(0, 300), 'prio');
+    TK.ouvrir(id);
+  };
+  TK.annuler = function(id){
+    var t = T(id); if(!t) return;
+    var ok = (estDemandeur(t) && ['nouveau', 'attribue'].indexOf(t.etat) > -1) || (estGest() && OUVERTS.indexOf(t.etat) > -1);
+    if(!ok) return toast('Ce ticket ne peut plus être annulé.');   // SÉCURITÉ
+    var s = (t.seg || [])[(t.seg || []).length - 1]; if(s && !s.t1) s.t1 = maint();
+    t.etat = 'annule'; t.tClos = maint(); hist(t, 'Annulé par ' + USER.nom); journal(t.num + ' annulé');
+    save(); if(t.assig) msg([t.assig.login], 'Intervention ' + t.num + ' annulée par ' + USER.nom + '.');
+    TK.ouvrir(id);
+  };
+  TK.commenter = function(id){
+    var t = T(id), z = document.getElementById('tk_com'); if(!t || !z || !voit(t) || estLecteur()) return;
+    var x = String(z.value || '').trim(); if(!x) return;
+    t.com = t.com || []; t.com.push({t:maint(), par:USER.nom, login:USER.login, txt:x.slice(0, 600)});
+    save();
+    var dest = [t.dem.login].concat(t.assig ? [t.assig.login] : []);
+    msg(dest, 'Commentaire sur l\'intervention ' + t.num + ' (' + USER.nom + ') : ' + x.slice(0, 300));
+    TK.ouvrir(id);
+  };
+
+  /* ---------------------------------------------------------------- fiche d'un ticket */
+  function compteurs(t){
+    var a = maint();
+    return '<div class="tk-cpt">' +
+      '<div><span>Délai d\'intervention' + (t.tPrise ? '' : ' (en attente)') + '</span><b' + (t.tPrise ? '' : ' data-tk-t0="' + t.cree + '"') + '>' + duree(delaiInterv(t, a)) + '</b></div>' +
+      '<div><span>Temps de réalisation</span><b' + (t.etat === 'en_cours' ? ' data-tk-t0="' + (t.seg[t.seg.length - 1].t0) + '" data-tk-base="' + (tempsReal(t, a) - (a - t.seg[t.seg.length - 1].t0)) + '"' : '') + '>' + duree(tempsReal(t, a)) + '</b></div>' +
+      '<div><span>Durée totale</span><b' + (OUVERTS.indexOf(t.etat) > -1 ? ' data-tk-t0="' + t.cree + '"' : '') + '>' + duree(dureeTot(t, a)) + '</b></div>' +
+      '<div><span>Délais cibles (' + PRIO[t.prio].nom.toLowerCase() + ')</span><b style="font-size:13px">début ' + duree(PRIO[t.prio].prise).replace(/ 00 s$| 0 s$/, '') + ' · fin ' + duree(PRIO[t.prio].resol).replace(/ 00 min$| 0 h$/, '') + '</b></div></div>';
+  }
+  TK.ouvrir = function(id){
+    var t = T(id); if(!t) return closeM();
+    if(!voit(t)) return toast('Ce ticket ne vous concerne pas.');   // SÉCURITÉ
+    var m = metier(t.cat), r = enRetard(t), acts = '';
+    var c = '<div><b style="font-size:16px">' + esc(t.titre) + '</b><div class="mute" style="font-size:13px">' + esc(t.num) + ' · ' + esc(t.lieu) + ' · ' + esc(m.nom) + '</div>' +
+      '<div style="margin-top:6px">' + chip(ETATS[t.etat].nom, ETATS[t.etat].c) + chip('Priorité ' + PRIO[t.prio].nom.toLowerCase(), PRIO[t.prio].c) + (r ? ' <span class="tk-ret">En retard (' + (r === 'prise' ? 'début' : 'résolution') + ')</span>' : '') + (t.reouv ? ' <span class="mute" style="font-size:12px">rouvert ' + t.reouv + ' fois</span>' : '') + '</div>' +
+      '<p style="font-size:13px;margin:8px 0">Demandé par <b>' + esc(t.dem.nom) + '</b> le ' + heure(t.cree) + ' · Intervenant : <b>' + (t.assig ? esc(t.assig.nom) : 'pas encore attribué') + '</b></p>' +
+      (t.desc ? '<p style="font-size:14px;white-space:pre-wrap;margin:6px 0">' + esc(t.desc) + '</p>' : '') + compteurs(t) +
+      (t.cr ? '<div class="pp-note" style="margin:6px 0"><b>Compte rendu :</b> ' + esc(t.cr) + '</div>' : '') +
+      (t.sat ? '<div class="pp-note" style="margin:6px 0"><b>Satisfaction :</b> ' + t.sat.note + '/5' + (t.sat.com ? ' · ' + esc(t.sat.com) : '') + '</div>' : '') +
+      '<details style="margin-top:8px"' + ((t.com || []).length ? ' open' : '') + '><summary style="cursor:pointer;font-size:13px">Historique et commentaires</summary><div class="tk-h">' +
+      (t.hist || []).concat((t.com || []).map(function(x){ return {t:x.t, par:x.par, txt:'« ' + x.txt + ' »'}; })).sort(function(a, b){ return a.t - b.t; }).map(function(x){ return '<div><span class="mute">' + heure(x.t) + ' · ' + esc(x.par) + '</span><br>' + esc(x.txt) + '</div>'; }).join('') + '</div></details></div>';
+    // actions selon le rôle et l'état
+    if(OUVERTS.indexOf(t.etat) > -1){
+      if((estTech(t) || estDT()) && (t.etat === 'nouveau' || (t.etat === 'attribue' && !t.assig))) acts += '<button class="btn pri" onclick="TK.prendre(\'' + t.id + '\')">Je prends</button>';
+      if(estAssigne(t) && t.etat === 'attribue') acts += '<button class="btn pri" onclick="TK.demarrer(\'' + t.id + '\')">Démarrer l\'intervention</button>';
+      if(estAssigne(t) && t.etat === 'en_pause') acts += '<button class="btn pri" onclick="TK.demarrer(\'' + t.id + '\')">Reprendre</button>';
+      if(estAssigne(t) && t.etat === 'en_cours') acts += '<button class="btn" onclick="TK.pause(\'' + t.id + '\')">Pause</button>';
+      if(estAssigne(t) && (t.etat === 'en_cours' || t.etat === 'en_pause')) acts += '<button class="btn pri" onclick="TK.terminer(\'' + t.id + '\')">Terminer</button>';
+      if(estGest()){
+        c += '<div class="pp-cfg" style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-top:10px"><label style="font-size:13px;font-weight:600">Attribuer à<select id="tk_assig">' + intervenants().map(function(x){ return '<option value="' + esc(x.login) + '"' + (t.assig && t.assig.login === x.login ? ' selected' : (!t.assig && x.role === m.role ? ' selected' : '')) + '>' + esc(x.nom) + ' · ' + esc((window.ROLE_COURT && ROLE_COURT[x.role]) || x.role) + '</option>'; }).join('') + '</select></label><button class="btn" onclick="TK.attribuer(\'' + t.id + '\')">Attribuer</button>' +
+          '<label style="font-size:13px;font-weight:600">Priorité<select onchange="TK.priorite(\'' + t.id + '\',this.value)">' + Object.keys(PRIO).map(function(k){ return '<option value="' + k + '"' + (k === t.prio ? ' selected' : '') + '>' + PRIO[k].nom + '</option>'; }).join('') + '</select></label><span></span></div>';
+      }
+      if((estDemandeur(t) && ['nouveau', 'attribue'].indexOf(t.etat) > -1) || estGest()) acts += '<button class="btn dan" onclick="TK.annuler(\'' + t.id + '\')">Annuler la demande</button>';
+    }
+    if(t.etat === 'resolu' && estDemandeur(t)){
+      c += '<div class="card" style="margin-top:10px;padding:10px"><b>L\'intervention vous satisfait-elle ?</b><div class="tk-etoiles">' + [1, 2, 3, 4, 5].map(function(n){ return '<label><input type="radio" name="tk_note" value="' + n + '"' + (n === 5 ? ' checked' : '') + '> ' + n + '</label>'; }).join('') + '<span class="mute" style="font-size:12px">(5 = très satisfait)</span></div>' +
+        '<label style="display:block;font-size:13px;font-weight:600;margin-top:6px">Commentaire (obligatoire pour rouvrir)<textarea id="tk_scom" maxlength="300" style="width:100%;margin-top:4px"></textarea></label></div>';
+      acts += '<button class="btn pri" onclick="TK.cloturer(\'' + t.id + '\')">Satisfait : clôturer</button><button class="btn dan" onclick="TK.rouvrir(\'' + t.id + '\')">Pas satisfait : rouvrir</button>';
+    }
+    if(!estLecteur() && t.etat !== 'annule') c += '<div class="row" style="gap:6px;margin-top:10px"><input id="tk_com" maxlength="600" placeholder="Ajouter un commentaire…" style="flex:1"><button class="btn sm" onclick="TK.commenter(\'' + t.id + '\')">Commenter</button></div>';
+    modal('Intervention ' + esc(t.num), c + (acts ? '<div class="pp-acts">' + acts + '</div>' : ''), '<button class="btn pri" onclick="closeM()">Fermer</button>');
+    demarrerMinuteur();
+  };
+  function demarrerMinuteur(){
+    if(ST.minuteur) return;
+    ST.minuteur = setInterval(function(){
+      var z = document.querySelectorAll('[data-tk-t0]'); if(!z.length && VIEW !== 'tic'){ clearInterval(ST.minuteur); ST.minuteur = null; return; }
+      var a = maint(); Array.prototype.forEach.call(z, function(e){ e.textContent = duree((+e.getAttribute('data-tk-base') || 0) + a - (+e.getAttribute('data-tk-t0'))); });
+    }, 1000);
+  }
+
+  /* ---------------------------------------------------------------- page « Interventions » */
+  function visibles(){ return L().filter(voit); }
+  function onglets(){
+    var o = [['mes', 'Mes demandes']];
+    if(estChq() && !estDT()) o.unshift(['file', 'Ma file (' + metier((METIERS.find(function(m){ return m.role === role(); }) || {}).k).nom + ')']);
+    if(estChq()) o.splice(1, 0, ['moi', 'Attribuées à moi']);
+    if(estGest() || estLecteur()) o.unshift(['tous', 'Tous les tickets']);
+    o.push(['clos', 'Clos et annulés']);
+    return o;
+  }
+  function filtrer(f){
+    var V = visibles();
+    if(f === 'clos') return V.filter(function(t){ return t.etat === 'clos' || t.etat === 'annule'; });
+    V = V.filter(function(t){ return t.etat !== 'clos' && t.etat !== 'annule'; });
+    if(f === 'mes') return V.filter(estDemandeur);
+    if(f === 'moi') return V.filter(estAssigne);
+    if(f === 'file') return V.filter(estTech);
+    return V;
+  }
+  TK.filtrer = filtrer;
+  function ordre(a, b){ var po = ['urgente', 'haute', 'normale', 'basse'], ea = OUVERTS.indexOf(a.etat) > -1 ? 0 : 1, eb = OUVERTS.indexOf(b.etat) > -1 ? 0 : 1; return ea - eb || (!!enRetard(b) - !!enRetard(a)) || po.indexOf(a.prio) - po.indexOf(b.prio) || b.cree - a.cree; }
+  function ligne(t){
+    var r = enRetard(t), a = maint();
+    return '<div class="tk-l" style="--p:' + PRIO[t.prio].c + '" onclick="TK.ouvrir(\'' + t.id + '\')" role="button" tabindex="0"><div><b>' + esc(t.titre) + '</b> ' + (r ? '<span class="tk-ret">En retard</span>' : '') + '<br><small>' + esc(t.num) + ' · ' + esc(t.lieu) + ' · ' + esc(metier(t.cat).nom) + ' · demandé par ' + esc(t.dem.nom) + ' le ' + heure(t.cree) + (t.assig ? ' · intervenant : ' + esc(t.assig.nom) : '') + '</small></div>' +
+      '<div style="text-align:right">' + chip(ETATS[t.etat].nom, ETATS[t.etat].c) + chip(PRIO[t.prio].nom, PRIO[t.prio].c) + '<br><small>' + (t.etat === 'en_cours' ? 'en cours : <b data-tk-t0="' + t.seg[t.seg.length - 1].t0 + '" data-tk-base="' + (tempsReal(t, a) - (a - t.seg[t.seg.length - 1].t0)) + '">' + duree(tempsReal(t, a)) + '</b>' : t.tPrise ? 'réalisation ' + duree(tempsReal(t, a)) : 'attente ' + duree(a - t.cree)) + '</small></div></div>';
+  }
+  function kpis(V){
+    var a = maint(), ouv = V.filter(function(t){ return OUVERTS.indexOf(t.etat) > -1; }), pris = V.filter(function(t){ return t.tPrise; }), fin = V.filter(function(t){ return t.tResolu; }), sat = V.filter(function(t){ return t.sat; });
+    var moy = function(L, f){ return L.length ? L.reduce(function(s, t){ return s + f(t); }, 0) / L.length : 0; };
+    return '<div class="tk-k"><div><span>Ouverts</span><b>' + ouv.length + '</b></div><div><span>En cours</span><b>' + V.filter(function(t){ return t.etat === 'en_cours'; }).length + '</b></div>' +
+      '<div><span>En retard</span><b style="color:' + (V.filter(function(t){ return enRetard(t, a); }).length ? '#c0392b' : 'inherit') + '">' + V.filter(function(t){ return enRetard(t, a); }).length + '</b></div>' +
+      '<div><span>Terminés, à confirmer</span><b>' + V.filter(function(t){ return t.etat === 'resolu'; }).length + '</b></div>' +
+      '<div><span>Délai d\'intervention moyen</span><b>' + (pris.length ? duree(moy(pris, function(t){ return t.tPrise - t.cree; })) : '—') + '</b></div>' +
+      '<div><span>Temps de réalisation moyen</span><b>' + (fin.length ? duree(moy(fin, function(t){ return tempsReal(t, a); })) : '—') + '</b></div>' +
+      '<div><span>Satisfaction moyenne</span><b>' + (sat.length ? (Math.round(moy(sat, function(t){ return t.sat.note; }) * 10) / 10).toString().replace('.', ',') + ' / 5' : '—') + '</b></div></div>';
+  }
+  TK.vue = function(f){ ST.filtre = f; render(); };
+  function vTickets(){
+    var o = onglets(); if(!o.some(function(x){ return x[0] === ST.filtre; })) ST.filtre = o[0][0];
+    var V = filtrer(ST.filtre).sort(ordre), tous = visibles();
+    $('#view').innerHTML =
+      '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px"><p class="mute" style="margin:0;max-width:720px;font-size:14px">' + (estChq() ? 'Les demandes d\'intervention de tous les services arrivent ici. Prenez un ticket, démarrez l\'intervention (le temps est compté), terminez-la avec un compte rendu : le demandeur confirme et clôt le ticket.' : 'Signalez une panne ou un besoin (électricité, plomberie, froid, informatique, hygiène…). Le Contrôle hygiène qualité intervient ; vous clôturez le ticket quand tout est en ordre.') + '</p>' +
+      (estLecteur() ? '' : '<button class="btn pri" onclick="TK.nouveau()">+ Demander une intervention</button>') + '</div>' +
+      kpis(estGest() || estLecteur() || estChq() ? tous.filter(function(t){ return estGest() || estLecteur() || estDT() || estTech(t) || estAssigne(t); }) : tous.filter(estDemandeur)) +
+      '<div class="tk-tabs">' + o.map(function(x){ return '<button class="' + (x[0] === ST.filtre ? 'on' : '') + '" onclick="TK.vue(\'' + x[0] + '\')">' + esc(x[1]) + ' (' + filtrer(x[0]).length + ')</button>'; }).join('') + '</div>' +
+      (V.length ? V.slice(0, 300).map(ligne).join('') : '<div class="card"><p class="mute" style="margin:0">Aucun ticket ici.</p></div>');
+    demarrerMinuteur();
+  }
+
+  /* ---------------------------------------------------------------- menu « Interventions » pour tous les comptes */
+  MENU.push(['tic', 'Interventions']);
+  ICON.tic = '<path d="M22.7 19 13.6 9.9c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/>';
+  function ajouterMenu(){
+    Object.keys(ROLES).forEach(function(r){
+      var m = ROLES[r] && ROLES[r].menu; if(!m || m.indexOf('tic') > -1) return;
+      if(String(r).indexOf('chq_') === 0) m.unshift('tic');   // Contrôle hygiène qualité : la page de travail est « Interventions »
+      else m.push('tic');   // les autres comptes : demander une intervention et suivre leurs demandes
+    });
+  }
+  ajouterMenu();
+  TK.ajouterMenu = ajouterMenu;
+  var render0 = window.render;
+  window.render = function(){
+    if(USER && ROLES[USER.role] && ROLES[USER.role].menu.indexOf('tic') < 0) ajouterMenu();   // rôle créé plus tard
+    if(USER && VIEW === 'tic'){
+      if(!ROLES[USER.role] || ROLES[USER.role].menu.indexOf('tic') < 0){ VIEW = ROLES[USER.role] ? ROLES[USER.role].menu[0] : 'dash'; return render0.apply(this, arguments); }   // SÉCURITÉ
+      VIEW = 'msg';   // cadre de la page (menu, titre) : la messagerie est ouverte à tous les comptes
+      try{ render0.apply(this, arguments); }catch(e){} finally { VIEW = 'tic'; }
+      try{ nav(); }catch(e){}
+      var ti = document.getElementById('title'); if(ti && ti.firstChild) ti.firstChild.textContent = 'Interventions';
+      try{ vTickets(); }catch(e){ if(window.console) console.error(e); }
+      return;
+    }
+    return render0.apply(this, arguments);
   };
 })();
 

@@ -20,7 +20,9 @@ Branche `vigie-0.9.8-comptes`, partie de `deploiement-vps-docker` (0.9.7, commit
 | (Claude Code) | Page Comptes : chaque compte est créé en saisissant la personne (fiche du personnel créée avec le compte ; même prénom et même nom : rattaché à la fiche existante) ; choix « Déjà dans le Personnel » supprimé ; cartes des grands comptes : photo sans texte, texte sous la photo (`src/comptes.js`, `tests/t_comptes.js`) |
 | (Claude Code) | <!-- AJOUTE 14/12/2026 --> Test global des 3 grands comptes : `tests/t_global.js` (24 comptes imaginaires, 18 ordinateurs, 3 patients, messagerie entre services), 86/86 ; compte rendu commenté `docs/TEST_GLOBAL_COMPTE_RENDU.md` (outil `outils/compte_rendu_global.py`). Observations : prix des nuits sans valeur par défaut (0 F si non saisi) ; quelques secondes de délai avant que la dernière ligne de facture arrive à la caisse |
 
-Tests : les 18 fichiers `tests/t_*.js` passent (`t_comptes` 48, `t_tarifs` 23, `t_patient` 49, `t_dossier` 47 vérifications ; `t_parcours` sans erreur).
+| (Claude Code) | <!-- AJOUTE 14/12/2026 --> Nuits et soins sans / avec prise en charge (15 000 / 10 000, VIP 25 000 / 18 000, soin 5 000 / 3 000) ; ambulancier et brancardier : scan du bracelet, « Envoyer vers » toutes les étapes, temps de trajet (`src/transport.js`, `tests/t_transport.js`) ; tickets d'intervention du Contrôle hygiène qualité avec compteur et clôture par le demandeur (`src/tickets.js`, `tests/t_tickets.js`) |
+
+Tests : les 21 fichiers `tests/t_*.js` passent (14/12/2026 : `t_comptes` 48, `t_tarifs` 35, `t_transport` 32, `t_tickets` 43, `t_patient` 49, `t_dossier` 47, `t_095` 60, `t_global` 86 vérifications ; `t_parcours` sans erreur).
 
 ## Décisions d'Eric (à respecter)
 
@@ -33,6 +35,9 @@ Tests : les 18 fichiers `tests/t_*.js` passent (`t_comptes` 48, `t_tarifs` 23, `
 - Ne jamais changer la maquette (disposition, couleurs) sans demande.
 - Examens : deux tarifs (sans / avec CNAMGS), choisis par la caisse à chaque examen ; « sans CNAMGS » par défaut.
 - Comptes : l'administrateur crée une nouvelle personne pour chaque compte (la fiche du personnel est créée avec le compte) ; l'option de choisir une personne déjà dans le Personnel est supprimée (décision d'Eric, 14/12/2026).
+- Nuits et soins : deux tarifs (sans / avec prise en charge) comme les examens ; standard 15 000 / 10 000, VIP 25 000 / 18 000, soin infirmier 5 000 / 3 000 (14/12/2026).
+- Ambulancier, brancardier : 1er scan du bracelet = prise en charge et « Envoyer vers » (toutes les étapes du parcours), 2e scan = arrivée, temps de trajet compté (14/12/2026).
+- Contrôle hygiène qualité : tickets d'intervention ; le ticket est clos par le demandeur (personne ou service) quand il est satisfait (14/12/2026).
 - Version : rester en 0.9.8 tant qu'Eric n'a pas fini ses vérifications sur la démo.
 
 ## Démonstration en ligne

@@ -73,6 +73,60 @@
    "nom": "Mme Nadège MOUSSAVOU",
    "role": "daf",
    "ordre": ""
+  },
+  {
+   "login": "major.urgences",
+   "nom": "Mme Pélagie MOUNDOUNGA",
+   "role": "major",
+   "ordre": ""
+  },
+  {
+   "login": "brancardier",
+   "nom": "M. Patrick MOUGOLA",
+   "role": "brancardier",
+   "ordre": ""
+  },
+  {
+   "login": "ambulancier",
+   "nom": "M. Jean-Noël KOMBILA",
+   "role": "ambulancier",
+   "ordre": ""
+  },
+  {
+   "login": "dt",
+   "nom": "M. Rodrigue OBIANG",
+   "role": "chq_dt",
+   "ordre": ""
+  },
+  {
+   "login": "plombier",
+   "nom": "M. Firmin ONDO",
+   "role": "chq_plomb",
+   "ordre": ""
+  },
+  {
+   "login": "electricien",
+   "nom": "M. Steeve BIYOGO",
+   "role": "chq_elec",
+   "ordre": ""
+  },
+  {
+   "login": "informaticien",
+   "nom": "Mlle Nadia MOUSSAVOU",
+   "role": "chq_info",
+   "ordre": ""
+  },
+  {
+   "login": "frigoriste",
+   "nom": "M. Arsène NDONG",
+   "role": "chq_froid",
+   "ordre": ""
+  },
+  {
+   "login": "surface",
+   "nom": "Mme Odette FOGA",
+   "role": "chq_surface",
+   "ordre": ""
   }
  ]
 }

@@ -127,7 +127,7 @@ async function connecter(page, login, mdp){
   const B = await H.ordinateur(browser, 'daf', url);
   await connecter(B, 'daf', mdp('daf'));
   const vb = await B.evaluate(() => ({u:USER && USER.role, v:VIEW, menu:[...document.querySelectorAll('#nav button')].map(b => b.textContent.trim())}));
-  ok('DAF : Caisse et recettes, messagerie (' + vb.menu.join(', ') + ')', vb.u === 'daf' && vb.v === 'fin' && vb.menu.length === 2);   // MODIFIE 0.9.8 : page Caisse et recettes (caisse.js)
+  ok('DAF : Caisse et recettes, messagerie, interventions (' + vb.menu.join(', ') + ')', vb.u === 'daf' && vb.v === 'fin' && vb.menu.length === 3 && vb.menu[2] === 'Interventions');   // MODIFIE 0.9.8 : page Caisse et recettes (caisse.js) ; MODIFIE 14/12/2026 : + Interventions (tickets.js)
   await B.evaluate(() => go('equipe')); await B.waitForTimeout(300);
   ok('DAF : page Comptes refusée', await B.evaluate(() => VIEW !== 'equipe'));
   const E = await H.ordinateur(browser, 'enrolement', url);
@@ -135,7 +135,7 @@ async function connecter(page, login, mdp){
   ok('Bureau d\'enrôlement : arrive sur le parcours patient (' + await E.evaluate(() => USER && USER.role + ', ' + VIEW) + ')', await E.evaluate(() => USER && USER.role === 'enrolement' && VIEW === 'parc'));
   const F = await H.ordinateur(browser, 'surface', url);
   await connecter(F, 'surface', mdp('surface'));
-  ok('Contrôle hygiène qualité : connexion et messagerie', await F.evaluate(() => USER && USER.role === 'chq_surface' && VIEW === 'msg'));
+  ok('Contrôle hygiène qualité : connexion, page « Interventions » (tickets)', await F.evaluate(() => USER && USER.role === 'chq_surface' && VIEW === 'tic'));   // MODIFIE 14/12/2026 : page d'arrivée = Interventions (tickets.js)
   ok('Description : ' + await F.evaluate(() => descCompte(S.comptes.find(c => c.login === 'surface'))), await F.evaluate(() => descCompte(S.comptes.find(c => c.login === 'surface')) === 'Contrôle hygiène qualité : Technicien de surface'));
   ok('Version affichée 0.9.8', await A.evaluate(() => document.querySelector('.side .foot').textContent.includes('0.9.8')));
   ok('Aucune erreur JavaScript (' + errs.join(' | ') + ')', errs.length === 0);

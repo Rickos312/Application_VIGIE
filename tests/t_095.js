@@ -32,9 +32,9 @@ const MDP = 'MotDePasseTest2026';   // AJOUTE : mot de passe des comptes de test
 
   // ---------- 3. menus par rôle ----------
   const menus = await ev(() => ({admin:ROLES.admin.menu.join(','), dg:ROLES.dg.menu.join(','), drh:ROLES.drh.menu.join(',')}));
-  ok('Menu administrateur : ' + menus.admin, menus.admin === 'dash,msg,parc,pers,svc,badge,borne,param,adm');
-  ok('Menu directeur : ' + menus.dg, menus.dg === 'dash,msg,parc,rap,paie,conges,svc,pers,badge,borne,param,fin');   // MODIFIE 0.9.8 : + Caisse et recettes (consultation)
-  ok('Menu RH : ' + menus.drh, menus.drh === 'dash,msg,pers,svc,badge,paie,conges,borne,rap');
+  ok('Menu administrateur : ' + menus.admin, menus.admin === 'dash,msg,parc,pers,svc,badge,borne,param,adm,tic');   // MODIFIE 14/12/2026 : + Interventions (tickets.js)
+  ok('Menu directeur : ' + menus.dg, menus.dg === 'dash,msg,parc,rap,paie,conges,svc,pers,badge,borne,param,fin,tic');   // MODIFIE 0.9.8 : + Caisse et recettes (consultation) ; 14/12/2026 : + Interventions (lecture)
+  ok('Menu RH : ' + menus.drh, menus.drh === 'dash,msg,pers,svc,badge,paie,conges,borne,rap,tic');   // MODIFIE 14/12/2026 : + Interventions (tickets.js)
   await entrer('admin');
   ok('Administrateur connecté', await ev(() => USER && USER.role === 'admin'));
   await ev(() => go('rap')); await A.waitForTimeout(150);

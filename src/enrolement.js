@@ -85,6 +85,7 @@
   function voitNom(p){
     if(voitIdentite(p)) return true;
     if(!USER || ['admin', 'dg'].indexOf(USER.role) > -1) return false;   // SÉCURITÉ : pas de nom pour la direction
+    if(p && p.transport && p.transport.login === USER.login) return true;   // AJOUTE (14/12/2026) : l'ambulancier ou le brancardier voit le nom du patient qu'il transporte (vérification d'identité), pas des autres
     return !!p && I.mesSalles().indexOf(p.sal) > -1;
   }
   EN.voitNom = voitNom;

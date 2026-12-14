@@ -33,7 +33,9 @@
     // AJOUTE 0.9.8 : sous-comptes du grand compte « Parcours du patient » (comptes.js)
     enrolement:{nom:"Enrôlement",                  txt:"accueil et bureau d'admission : crée le dossier du patient, l'envoie à la caisse, enregistre sa sortie"},   // AJOUTE 0.9.8 (MODIFIE refonte)
     caisse:    {nom:'Caisse',                      txt:"encaisse les prestations du patient, imprime les reçus et prévient le service suivant"},   // AJOUTE 0.9.8
-    infirmier: {nom:'Infirmier',                   txt:"prend les paramètres du patient avant le médecin, soigne les patients hospitalisés et suit les lits"}   // AJOUTE 0.9.8 (MODIFIE 0.9.8 étape 2 : + paramètres)
+    infirmier: {nom:'Infirmier',                   txt:"prend les paramètres du patient avant le médecin, soigne les patients hospitalisés et suit les lits"},   // AJOUTE 0.9.8 (MODIFIE 0.9.8 étape 2 : + paramètres) ; MODIFIE (14/12/2026) : virgule (entrées ci-dessous)
+    ambulancier:{nom:'Ambulancier',                txt:"scanne le bracelet, prend le patient en charge et l'emmène à l'étape choisie (temps de trajet mesuré)"},   // AJOUTE (14/12/2026) : transport.js
+    brancardier:{nom:'Brancardier',                txt:"scanne le bracelet, prend le patient en charge et l'emmène à l'étape choisie (temps de trajet mesuré)"}   // AJOUTE (14/12/2026) : transport.js
   };
   Object.keys(RPP).forEach(function(r){ if(!ROLES[r]) ROLES[r] = {nom:RPP[r].nom, menu:['parc', 'msg']}; });
   ['dg', 'admin', 'major', 'chef'].forEach(function(r){
@@ -175,7 +177,8 @@
     if(cfg().combine && L.indexOf('accueil') > -1 && L.indexOf('admission') < 0){ /* combiné : même salle */ }
     return L.filter(function(id, i){ return ex.indexOf(id) > -1 && L.indexOf(id) === i; });
   }
-  function peutAgir(p){ return !!p && !p.fin && mesSalles().indexOf(p.sal) > -1; }
+  // MODIFIE (14/12/2026) : + H.peutAgirExtra (l'ambulancier ou le brancardier déplace le patient qu'il transporte : transport.js)
+  function peutAgir(p){ return !!p && !p.fin && (mesSalles().indexOf(p.sal) > -1 || !!(H.peutAgirExtra && H.peutAgirExtra(p))); }
   function voitLits(){ return cfg().hospit && !estDG() && (superviseur() || ['medecin', 'secretaire', 'hospit', 'pharma', 'infirmier'].indexOf(USER.role) > -1); }   // MODIFIE 0.9.8 : + infirmier
 
   /* ---------- catégories et bonshommes ---------- */

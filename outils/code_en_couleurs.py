@@ -38,6 +38,8 @@ FICHIERS = [  # AJOUTE : liste ordonnee des fichiers a afficher
     'src/enrolement.js',  # AJOUTE 0.9.8 : bureau d'enrolement, badge, trajet
     'src/caisse.js',  # AJOUTE 0.9.8 : caisse, recus, annulations, cloture, nuits
     'src/dossier.js',  # AJOUTE 0.9.8 etape 2 : dossier medical
+    'src/transport.js',  # AJOUTE 14/12/2026 : ambulancier et brancardier (scan du bracelet, temps de trajet)
+    'src/tickets.js',  # AJOUTE 14/12/2026 : tickets d'intervention du Controle hygiene qualite
     'src/patches_098.py',  # AJOUTE 0.9.8 : creation de l'hopital sans formule ni paiement, anciens formulaires de comptes supprimes
 ]
 

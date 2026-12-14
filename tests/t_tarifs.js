@@ -1,6 +1,7 @@
 // VIGIE 0.9.8 (14/12/2026) : deux tarifs par examen (sans / avec CNAMGS). Le médecin demande un examen, le patient
 // revient à la caisse ; la caisse voit l'examen demandé et le prescripteur, choisit le tarif ; le tarif est écrit dans
 // la facture du dossier, sur le reçu, à la clôture de caisse et sur la page du DAF (avec la part CNAMGS à réclamer).
+// AJOUTE (14/12/2026) : nuits (lit standard, lit VIP) et soins à deux tarifs, sans / avec prise en charge CNAMGS, choisis par la caisse.
 // Usage : node t_tarifs.js ../app [port]
 const H = require('./harness');
 const DIR = process.argv[2], PORT = +process.argv[3] || 8177;
@@ -37,7 +38,11 @@ const modalTxt = page => page.evaluate(() => (document.getElementById('modal') |
   ok('Organisation : colonnes « Sans CNAMGS » et « Avec CNAMGS »', await A.evaluate(() => /Sans CNAMGS/.test(document.getElementById('view').textContent) && /Avec CNAMGS/.test(document.getElementById('view').textContent) && !!document.querySelector('.ca_exc[data-n="Prise de sang"]')));
   const def = await A.evaluate(() => ['Prise de sang', 'Radiographie', 'Échographie', 'Scanner', 'IRM'].map(n => [n, +document.querySelector('.ca_ex[data-n="' + n + '"]').value, +document.querySelector('.ca_exc[data-n="' + n + '"]').value]));
   ok('Tarifs proposés : ' + def.map(x => x[0] + ' ' + x[1] + '/' + x[2]).join(', '), JSON.stringify(def) === JSON.stringify([['Prise de sang', 10000, 5000], ['Radiographie', 20000, 12000], ['Échographie', 25000, 18000], ['Scanner', 35000, 26500], ['IRM', 45000, 38000]]));
+  // AJOUTE (14/12/2026) : tarifs des nuits et des soins proposés (sans / avec prise en charge)
+  const hd = await A.evaluate(() => ['ca_ns', 'ca_nsc', 'ca_nv', 'ca_nvc', 'ca_so', 'ca_soc'].map(i => +document.getElementById(i).value));
+  ok('Hospitalisation : tarifs proposés nuit standard 15 000 / 10 000, nuit VIP 25 000 / 18 000, soin 5 000 / 3 000 (' + hd.join(', ') + ')', JSON.stringify(hd) === '[15000,10000,25000,18000,5000,3000]');
   await A.evaluate(() => { document.querySelector('.ca_exc[data-n="Échographie"]').value = '17500'; CA.enregTarifs(); });
+  ok('Tarifs de l\'hospitalisation enregistrés (sans et avec prise en charge)', await A.evaluate(() => { const t = S.settings.tarifs; return t.nuitStd === 15000 && t.nuitStdC === 10000 && t.nuitVip === 25000 && t.nuitVipC === 18000 && t.soin === 5000 && t.soinC === 3000; }));   // AJOUTE (14/12/2026)
   ok('Tarifs enregistrés (sans et avec CNAMGS)', await A.evaluate(() => S.settings.tarifs.ex['Prise de sang'] === 10000 && S.settings.tarifs.exC['Prise de sang'] === 5000 && S.settings.tarifs.exC['Échographie'] === 17500 && S.settings.tarifs.exC['Scanner'] === 26500));
   ok('Examen avec précision : « Radiographie du thorax » → tarifs de la Radiographie', await A.evaluate(() => { const t = CA.tarifsExamen('Radiographie du thorax'); return t.cle === 'Radiographie' && t.sans === 20000 && t.avec === 12000; }));
   await A.waitForTimeout(3000);
@@ -82,12 +87,31 @@ const modalTxt = page => page.evaluate(() => (document.getElementById('modal') |
   await C.evaluate(id => { closeM(); PP.demander(id, 'x:labo'); }, pid); await C.waitForTimeout(300);
   ok('Caisse → laboratoire sans redemander l\'examen', await C.evaluate(id => PP.ST.pts[id].sal === 'x:labo', pid));
 
+  // ---------- AJOUTE (14/12/2026) : hospitalisation, deux tarifs pour les nuits et les soins (patient assuré)
+  await C.evaluate(id => { const p = PP.ST.pts[id]; p.etapes.push({s:'hospit', t0:Date.now() - 2 * 864e5 - 3600e3, t1:0, pc:0}); PP.I.ecrire(p); }, pid);   // 2 nuits passées en hospitalisation (simulées)
+  await C.evaluate(id => { CA.nuits(id); document.getElementById('ca_lit').value = 'vip'; CA.nuitsOk(id); CA.soin(id); document.getElementById('ca_sl').value = 'Pansement'; CA.soinOk(id); }, pid); await C.waitForTimeout(200);
+  const hn = await C.evaluate(id => EN.venueDe(PP.ST.pts[id]).lignes.filter(l => l.k === 'nuit' || l.k === 'soin').map(l => [l.k, l.nb, l.ts, l.ta, l.tarif, l.mt]), pid);
+  ok('Nuits VIP et soin facturés avec leurs deux tarifs, « sans prise en charge » par défaut : ' + JSON.stringify(hn), JSON.stringify(hn) === JSON.stringify([['nuit', 2, 50000, 36000, 'sans', 50000], ['soin', 1, 5000, 3000, 'sans', 5000]]));
+  await C.evaluate(id => PP.ouvrir(id), pid); await C.waitForTimeout(150);
+  ok('Facture : choix « Sans / Avec prise en charge CNAMGS » sur la nuit et le soin', await C.evaluate(() => { const s = [...document.querySelectorAll('#modal select.ca-tarif')]; return s.length === 2 && s.every(x => /Sans prise en charge/.test(x.options[0].text) && /Avec prise en charge CNAMGS/.test(x.options[1].text)); }));
+  const ln = await C.evaluate(id => EN.venueDe(PP.ST.pts[id]).lignes.filter(l => l.k === 'nuit' || l.k === 'soin').map(l => l.id), pid);
+  await C.evaluate(a => { CA.tarif(a[0], a[1], 'avec'); CA.tarif(a[0], a[2], 'avec'); }, [pid, ln[0], ln[1]]); await C.waitForTimeout(150);
+  ok('Avec prise en charge : 36 000 F + 3 000 F à payer, part CNAMGS 14 000 + 2 000 F', await C.evaluate(a => { const L = EN.venueDe(PP.ST.pts[a[0]]).lignes; const n = L.find(l => l.id === a[1]), s = L.find(l => l.id === a[2]); return n.mt === 36000 && n.partC === 14000 && s.mt === 3000 && s.partC === 2000; }, [pid, ln[0], ln[1]]));
+  ok('Facture : part CNAMGS de l\'hospitalisation affichée (16 000 F)', /Part CNAMGS de l'hospitalisation, nuits et soins \(à réclamer à la CNAMGS\) : 16\s000/.test(await modalTxt(C)));
+  ok('Le médecin ne choisit pas le tarif d\'une nuit', await M.evaluate(a => { CA.tarif(a[0], a[1], 'sans'); return true; }, [pid, ln[0]]) && await C.evaluate(a => EN.venueDe(PP.ST.pts[a[0]]).lignes.find(l => l.id === a[1]).tarif === 'avec', [pid, ln[0]]));
+  await C.evaluate(id => { document.getElementById('ca_mode').value = 'Espèces'; CA.encaisser(id); }, pid); await C.waitForTimeout(200);
+  const rh = await modalTxt(C);
+  ok('Reçu : « (prise en charge CNAMGS) » et part CNAMGS non payée par le patient', /prise en charge CNAMGS/.test(rh) && /Part CNAMGS \(non payée par le patient\)/.test(rh));
+  ok('Reçu enregistré : nuits (2, VIP) et soin avec tarif et part CNAMGS', await C.evaluate(() => { const r = S.caisse.recus[S.caisse.recus.length - 1], n = r.lignes.find(l => l.k === 'nuit'), s = r.lignes.find(l => l.k === 'soin'); return n && n.tarif === 'avec' && n.partC === 14000 && n.nb === 2 && n.lit === 'vip' && s && s.partC === 2000; }));
+  await C.evaluate(() => closeM());
+
   // ---------- clôture de caisse : bilan des examens
   await C.evaluate(() => CA.cloture()); await C.waitForTimeout(200);
   const tcl = await modalTxt(C);
   ok('Clôture : tableau des examens (Prise de sang, avec CNAMGS, 1, 5 000 F, part 5 000 F)', /Examens/.test(tcl) && /Prise de sangAvec CNAMGS15\s000\sF5\s000/.test(tcl.replace(/ F/g, ' F')) || /Prise de sang.*Avec CNAMGS.*1.*5\s000.*5\s000/.test(tcl));
   await C.evaluate(() => { document.getElementById('ca_esp').value = '15000'; CA.clotureOk(); }); await C.waitForTimeout(300);
   ok('Clôture enregistrée avec le bilan des examens', await C.evaluate(() => { const k = S.caisse.clotures[0], x = (k.ex || [])[0]; return x && x.ex === 'Prise de sang' && x.tarif === 'avec' && x.nb === 1 && x.mt === 5000 && x.partC === 5000; }));
+  ok('Clôture : bilan de l\'hospitalisation (2 nuits VIP avec prise en charge 36 000 F, part 14 000 F ; 1 soin 3 000 F, part 2 000 F)', await C.evaluate(() => { const h = S.caisse.clotures[0].hosp || []; const n = h.find(x => x.ex === 'Nuit en lit VIP'), s = h.find(x => x.ex === 'Soin infirmier'); return n && n.tarif === 'avec' && n.nb === 2 && n.mt === 36000 && n.partC === 14000 && s && s.mt === 3000 && s.partC === 2000; }));   // AJOUTE (14/12/2026)
   ok('Clôture imprimable : examens inclus', /Examens/.test(await modalTxt(C)) && /Part CNAMGS/.test(await modalTxt(C)));
   await C.evaluate(() => closeM()); await C.waitForTimeout(3500);
 
@@ -98,6 +122,8 @@ const modalTxt = page => page.evaluate(() => (document.getElementById('modal') |
   const vd = await DF.evaluate(() => document.getElementById('view').textContent);
   ok('DAF : « Examens payés aujourd\'hui » avec le tarif CNAMGS et la part à réclamer', /Examens payés aujourd'hui/.test(vd) && /Prise de sang/.test(vd) && /Avec CNAMGS/.test(vd) && /Part CNAMGS/.test(vd));
   ok('DAF : clôture avec examens', await DF.evaluate(() => { CA.voirCloture(S.caisse.clotures[0].session); const t = document.getElementById('modal').textContent; closeM(); return /Examens/.test(t) && /Avec CNAMGS/.test(t); }));
+  ok('DAF : « Hospitalisation payée aujourd\'hui » (nuits et soins, sans / avec prise en charge)', /Hospitalisation payée aujourd'hui/.test(vd) && /Nuit en lit VIP/.test(vd) && /Avec prise en charge/.test(vd));   // AJOUTE (14/12/2026)
+  ok('DAF prévenu à la clôture : hospitalisation et part CNAMGS', [...H.STORE.values()].some(d => JSON.stringify(d).includes('Hospitalisation (nuits et soins)')));   // AJOUTE (14/12/2026)
   ok('DAF prévenu à la clôture : examens et part CNAMGS', [...H.STORE.values()].some(d => JSON.stringify(d).includes('Examens : 1 payé(s)') && JSON.stringify(d).includes('part CNAMGS à réclamer')));
 
   // ---------- annulation d'un examen payé : retirée du bilan
