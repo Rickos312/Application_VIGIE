@@ -30,7 +30,8 @@
         texte par-dessus ; titre, description et sous-comptes sont sous la photo.
      Méthode : module ajouté, chargé en dernier (comme les versions précédentes).
      ========================================================= */
-  var VERSION = '0.9.8';   // AJOUTE 0.9.8
+  // SUPPRIME 0.9.9 : var VERSION = '0.9.8';   // AJOUTE 0.9.8
+  var VERSION = '0.9.9';   // MODIFIE 0.9.9 : version affichée en bas du menu
   var CPT = window.CPT = {};   // AJOUTE 0.9.8 : fonctions appelées depuis les boutons (et par les tests)
 
   /* ---------------------------------------------------------------- 1. ARBORESCENCE */
@@ -51,6 +52,7 @@
       {k:'dg', lib:'DG', titre:'Directeur général', role:'dg', svc:'Direction générale', fn:'Directeur général', login:'dg', unique:true},
       {k:'rh', lib:'RH', titre:'Ressources humaines', role:'drh', svc:'Ressources humaines', fn:'Directeur des ressources humaines', login:'rh'},
       {k:'daf', lib:'DAF', titre:'Directeur administratif et financier', role:'daf', svc:'Comptabilité / Finances', fn:'Directeur administratif et financier', login:'daf'},
+      {k:'facturation', lib:'Facturation', titre:'Responsable de facturation', role:'facturation', svc:'Comptabilité / Finances', fn:'Responsable de facturation', login:'facturation'},   // AJOUTE (0.9.9, demande d'Eric du 16/12/2026) : compile les dossiers de facturation que le DAF signe (archives.js)
       {k:'adm_autre', lib:'Autre', titre:'Administration (autre poste)', role:'adm_autre', svc:'Direction générale', fn:'Comptable', login:'adm', autre:true}
     ]},
     {g:'pp', nom:'Parcours du patient', img:5, txt:"Du bureau d'enrôlement à la sortie : caisse, médecins, soins, examens, pharmacie.", sous:[
@@ -114,7 +116,8 @@
   var descCompte0 = window.descCompte;   // AJOUTE 0.9.8 : description d'un compte (connexion, listes)
   window.descCompte = function(c){
     var x = c && sousDuCompte(c);
-    if(x && (x.autre || ['daf', 'enrolement', 'caisse', 'infirmier', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.k.indexOf('chq_') === 0)) return grandDeSous(x.k).nom + ' : ' + posteDe(c);
+    // SUPPRIME (0.9.9) : if(x && (x.autre || ['daf', 'enrolement', 'caisse', 'infirmier', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.k.indexOf('chq_') === 0)) return grandDeSous(x.k).nom + ' : ' + posteDe(c);
+    if(x && (x.autre || ['daf', 'facturation', 'enrolement', 'caisse', 'infirmier', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.k.indexOf('chq_') === 0)) return grandDeSous(x.k).nom + ' : ' + posteDe(c);   // MODIFIE (0.9.9) : + facturation
     return descCompte0.apply(this, arguments);
   };
 

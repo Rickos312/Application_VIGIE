@@ -13,7 +13,7 @@
      ========================================================= */
   var PP = window.PP = {};
   var H = PP.H = {};   // AJOUTE 0.9.8 : points d'accroche (enrolement.js, caisse.js)
-  var VERSION = '0.9.8';   // MODIFIE 0.9.8 (avant : 0.9.7)
+  var VERSION = '0.9.9';   // MODIFIE 0.9.9 (avant : 0.9.8)
   var FB_VER = '10.14.1';
   // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
   var FB_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;

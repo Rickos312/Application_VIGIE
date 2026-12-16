@@ -127,7 +127,8 @@ async function connecter(page, login, mdp){
   const B = await H.ordinateur(browser, 'daf', url);
   await connecter(B, 'daf', mdp('daf'));
   const vb = await B.evaluate(() => ({u:USER && USER.role, v:VIEW, menu:[...document.querySelectorAll('#nav button')].map(b => b.textContent.trim())}));
-  ok('DAF : Caisse et recettes, messagerie, interventions, rapports d\'activité (' + vb.menu.join(', ') + ')', vb.u === 'daf' && vb.v === 'fin' && vb.menu.length === 4 && vb.menu[2] === 'Interventions' && vb.menu[3] === 'Rapports d\'activité');   // MODIFIE 0.9.8 : page Caisse et recettes (caisse.js) ; MODIFIE 14/12/2026 : + Interventions (tickets.js) ; + Rapports d'activité (rapports.js, §3.4)
+  // SUPPRIME 0.9.9 : ok('DAF : Caisse et recettes, messagerie, interventions, rapports d\'activité (' + vb.menu.join(', ') + ')', vb.u === 'daf' && vb.v === 'fin' && vb.menu.length === 4 && vb.menu[2] === 'Interventions' && vb.menu[3] === 'Rapports d\'activité');   // MODIFIE 0.9.8 : page Caisse et recettes (caisse.js) ; MODIFIE 14/12/2026 : + Interventions (tickets.js) ; + Rapports d'activité (rapports.js, §3.4)
+  ok('DAF : Caisse et recettes, messagerie, interventions, rapports d\'activité, facturation, dossiers patients (' + vb.menu.join(', ') + ')', vb.u === 'daf' && vb.v === 'fin' && vb.menu.length === 6 && vb.menu[2] === 'Interventions' && vb.menu[3] === 'Rapports d\'activité' && vb.menu[4] === 'Facturation' && vb.menu[5] === 'Dossiers patients');   // MODIFIE 0.9.9 : + Facturation et Dossiers patients (archives.js)
   await B.evaluate(() => go('equipe')); await B.waitForTimeout(300);
   ok('DAF : page Comptes refusée', await B.evaluate(() => VIEW !== 'equipe'));
   const E = await H.ordinateur(browser, 'enrolement', url);
@@ -137,7 +138,7 @@ async function connecter(page, login, mdp){
   await connecter(F, 'surface', mdp('surface'));
   ok('Contrôle hygiène qualité : connexion, page « Interventions » (tickets)', await F.evaluate(() => USER && USER.role === 'chq_surface' && VIEW === 'tic'));   // MODIFIE 14/12/2026 : page d'arrivée = Interventions (tickets.js)
   ok('Description : ' + await F.evaluate(() => descCompte(S.comptes.find(c => c.login === 'surface'))), await F.evaluate(() => descCompte(S.comptes.find(c => c.login === 'surface')) === 'Contrôle hygiène qualité : Technicien de surface'));
-  ok('Version affichée 0.9.8', await A.evaluate(() => document.querySelector('.side .foot').textContent.includes('0.9.8')));
+  ok('Version affichée 0.9.9', await A.evaluate(() => document.querySelector('.side .foot').textContent.includes('0.9.9')));   // MODIFIE 0.9.9 (avant : 0.9.8)
   ok('Aucune erreur JavaScript (' + errs.join(' | ') + ')', errs.length === 0);
 
   console.log(log.join('\n'));

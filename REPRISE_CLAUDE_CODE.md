@@ -1,4 +1,20 @@
-# VIGIE 0.9.8 – état du projet au 14/12/2026
+# VIGIE 0.9.9 – état du projet au 16/12/2026 <!-- MODIFIE 0.9.9 (avant : VIGIE 0.9.8 – état du projet au 14/12/2026) -->
+
+<!-- AJOUTE 0.9.9 -->
+## Fait dans la 0.9.9 (branche `vigie-0.9.9`, partie de `vigie-0.9.8-comptes` au commit 0eac827)
+
+| Fichier | Contenu |
+|---|---|
+| `src/archives.js` (nouveau) | Dossier patient archivé à 3 endroits (menu « Dossiers patients ») : médecin traitant (dossier médical complet, impression, rendez-vous), DAF et responsable de facturation (actes, facture, reçus, sans contenu clinique). Module « Facturation » : tableau de bord, filtres, manquants automatiques et manuels, compilation (responsable de facturation), signature électronique avec empreinte de contrôle et envoi (DAF), relance de la caisse, impression. Données : `v.fac` dans chaque venue. |
+| `src/comptes.js` | Sous-compte « Responsable de facturation » (rôle `facturation`, grand compte Administration, identifiant `facturation`). |
+| `src/rdv.js` | Prise de rendez-vous ouverte à l'infirmière ; `RV.pour(did)` : rendez-vous donné depuis la fiche du patient, le dossier médical ou le dossier archivé. |
+| `src/build.py` | + `archives.js` (chargé en dernier). |
+| `src/officiel.js`, `src/organisation.js`, `src/pp.js` | Version affichée 0.9.9. |
+| `tests/t_facturation.js` (nouveau) | 42 vérifications ; tests de version mis à jour (`t_094`, `t_095`, `t_comptes`, `t_ergi`). |
+
+Décisions d'Eric (16/12/2026) : dossier patient archivé chez le médecin traitant (complet), chez le DAF et à la facturation ; module de facturation du DAF consultable par le DAF et le responsable de facturation, qui compile ; le DAF signe et envoie à qui de droit ; impression chez le DAF et chez le médecin ; rendez-vous pris à l'enrôlement, chez l'infirmière et chez le médecin.
+Choix à faire confirmer par Eric : contenu clinique (diagnostics, résultats) masqué au DAF et à la facturation (secret médical) ; la secrétaire médicale (poste « Autre » du parcours) garde la prise de rendez-vous de la 0.9.8.
+
 
 Branche `vigie-0.9.8-comptes`, partie de `deploiement-vps-docker` (0.9.7, commit d411a39, étiquette `sauvegarde-0.9.7-avant-0.9.8`). Les commits de cette branche ne sont **pas encore sur GitHub**.
 
@@ -41,7 +57,7 @@ Tests : les 25 fichiers `tests/t_*.js` passent (14/12/2026 : `t_rdv` 31, `t_trai
 - Ambulancier, brancardier : 1er scan du bracelet = prise en charge et « Envoyer vers » (toutes les étapes du parcours), 2e scan = arrivée, temps de trajet compté (14/12/2026).
 - Contrôle hygiène qualité : tickets d'intervention ; le ticket est clos par le demandeur (personne ou service) quand il est satisfait (14/12/2026).
 - Cahier des charges §3 (14/12/2026) : toutes les assurances (ASCOMA, Gras Savoye, AXA, NSIA, Ogar, 80 % modifiable) en complément de la CNAMGS ; rendez-vous pris par l'enrôlement, la secrétaire médicale et le médecin lui-même.
-- Version : rester en 0.9.8 tant qu'Eric n'a pas fini ses vérifications sur la démo.
+- Version : rester en 0.9.8 tant qu'Eric n'a pas fini ses vérifications sur la démo. <!-- MODIFIE 0.9.9 : Eric a demandé le passage à la 0.9.9 le 16/12/2026 -->
 
 ## Démonstration en ligne
 

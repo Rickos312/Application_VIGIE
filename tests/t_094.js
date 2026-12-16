@@ -96,7 +96,7 @@ async function creer(A, hop, parcours){
   await creer(B, 'Clinique Test Sans Parcours', false);
   const sans = await B.evaluate(() => S.comptes.map(c => c.role));
   ok('Sans compte du parcours : seulement DG, DRH, major, administrateur (' + sans.join(',') + ')', sans.every(x => ['admin', 'dg', 'drh', 'major'].includes(x)) && await B.evaluate(() => S.comptes.every(c => S.personnel.some(p => p.id === c.pid))));
-  ok('Version 0.9.8 affichée', (await A.evaluate(() => document.querySelector('.side .foot').textContent)).includes('0.9.8'));   // MODIFIE 0.9.8 (avant : 0.9.7)
+  ok('Version 0.9.9 affichée', (await A.evaluate(() => document.querySelector('.side .foot').textContent)).includes('0.9.9'));   // MODIFIE 0.9.9 (avant : 0.9.8)
   ok('Aucune erreur JS (' + errs.join(' | ') + ')', !errs.length);
   console.log(log.join('\n'));
   await browser.close(); srv.close();

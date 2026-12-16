@@ -4,7 +4,31 @@
 
 VIGIE montre en temps réel ce qui se passe dans un établissement de santé : qui travaille, où sont les patients, quels lits sont libres. Il calcule aussi la paie. Il s'utilise dans un navigateur, sur ordinateur, tablette ou téléphone.
 
-> Version **0.9.8** (12 décembre 2026), comptes en arborescence. Dépôt propriété d'ERGI SYSTEMS NUMERIC, à garder privé sur GitHub. Toute diffusion doit être autorisée par la direction.
+> Version **0.9.9** (16 décembre 2026), dossiers patients archivés et module de facturation. <!-- MODIFIE 0.9.9 (avant : Version 0.9.8, 12 décembre 2026, comptes en arborescence) --> Dépôt propriété d'ERGI SYSTEMS NUMERIC, à garder privé sur GitHub. Toute diffusion doit être autorisée par la direction.
+
+## Nouveautés de la 0.9.9 : dossiers patients archivés et facturation (16 décembre 2026)
+
+<!-- AJOUTE 0.9.9 (demande d'Eric du 16/12/2026) : module src/archives.js, test tests/t_facturation.js -->
+**Dossier patient archivé, consultable à 3 endroits** (menu **Dossiers patients**). Une venue est « En cours » jusqu'à la sortie du patient, puis « Archivée ».
+
+| Qui | Ce qu'il voit | Ce qu'il peut faire |
+|---|---|---|
+| **Médecin traitant** | Le dossier médical complet de ses patients, toutes les venues : paramètres, consultations (motif, examen clinique, diagnostic, CIM-10, conduite à tenir), examens demandés et résultats (laboratoire, radiologie, scanner, IRM, pièces jointes), ordonnances, hospitalisation, traitements donnés, sortie | Imprimer le dossier ; **donner un rendez-vous** ; ouvrir le dossier médical de la dernière venue |
+| **DAF** | Le dossier du patient avec toute la facturation : actes réalisés, facture ligne par ligne (tarif, parts CNAMGS et assurance, part du patient), reçus, restes dus | Imprimer ; ouvrir le dossier de facturation de chaque venue |
+| **Responsable de facturation** (nouveau compte, grand compte Administration) | Comme le DAF | Comme le DAF |
+
+Secret médical : le DAF et le responsable de facturation voient les **actes** (consultation, examen, ordonnance, hospitalisation) mais pas leur contenu clinique (diagnostics, résultats, comptes rendus).
+
+**Module Facturation** (menu **Facturation**, DAF et responsable de facturation) :
+
+- tableau de bord : total des prestations, encaissé, impayés, à réclamer à la CNAMGS et aux assurances ;
+- un dossier de facturation par venue ; filtres : à compiler, avec manquants, impayés, à signer, signés, envoyés ; recherche par nom, identifiant, n° CNAMGS ou médecin ;
+- **manquants** détectés par VIGIE (reste à payer, résultat d'examen absent, médicaments de l'ordonnance non chiffrés, nuits non facturées, n° CNAMGS ou n° d'adhérent absent, compte rendu de consultation absent) et manquants notés à la main, puis « Réglé » ;
+- le responsable de facturation **compile** le dossier (avertissement s'il reste des manquants) ; le **DAF le signe** (signature électronique : nom, date, empreinte de contrôle de la facture ; une facture modifiée après la signature est signalée et doit être recompilée) puis **l'envoie** à qui de droit : CNAMGS, assurance, médecin traitant, direction générale, patient, autre. Le médecin traitant et la direction reçoivent un message dans VIGIE ; les autres envois sont notés (courrier, remise en main propre, e-mail) avec le dossier imprimé ;
+- relance de la caisse pour un reste à payer ; impression du dossier de facturation, signature comprise ;
+- chaque action est écrite dans l'historique du dossier et dans le journal ; chaque ouverture est tracée dans le dossier du patient.
+
+**Rendez-vous** : on les prend à l'**enrôlement**, chez l'**infirmière** et chez le **médecin** (le médecin dans son propre planning). Bouton **Donner un rendez-vous** dans la fiche du patient (parcours), dans le dossier médical et dans le dossier patient archivé : le patient est déjà choisi, on choisit le médecin, le jour et un créneau libre.
 
 ## Nouveautés de la 0.9.8 : comptes en arborescence (12 décembre 2026)
 
@@ -34,6 +58,7 @@ Une seule page **Comptes** (Paramètres > Gérer les comptes, ou Administration 
 | Bureau d'enrôlement | — | Salle d'accueil (création du patient) et salle d'admission (sortie). |
 | Caisse | — | Salle d'admission (formalités et caisse), en attendant une case Caisse. |
 | Hospitalisation, Pharmacie | — | Comme avant. |
+| Responsable de facturation (Administration) | — | <!-- AJOUTE 0.9.9 --> Pages « Facturation » et « Dossiers patients » : compile les dossiers de facturation, note les manquants, relance la caisse ; le DAF signe et envoie. |
 | DAF, Ambulancier, Brancardier, Contrôle hygiène qualité, Autre | — | Connexion et messagerie ; leurs fonctions propres viendront plus tard. |
 
 **Création de l'hôpital** : l'assistant garde 3 étapes (Votre hôpital, Les comptes, Vérification).
@@ -329,6 +354,7 @@ node t_rdv.js       ../app       # AJOUTE (§3.1) : plannings, rendez-vous, arri
 node t_traitements.js ../app     # AJOUTE (§3.2) : prises données / non données, historique complet, droits
 node t_assurances.js ../app      # AJOUTE (§3.3) : organismes, part assurance / patient, reçu, annulation, clôture, DAF
 node t_rapports.js  ../app       # AJOUTE (§3.4) : rapports jour / semaine / mois, export CSV, DG, DAF, major, droits
+node t_facturation.js ../app     # AJOUTE (0.9.9) : dossiers patients archivés (médecin, DAF, facturation), manquants, compilation, signature, envoi, impression, rendez-vous depuis le dossier, droits
 node t_global.js    ../app 8199 compte_rendu.json   # AJOUTE 14/12/2026 : test global des 3 grands comptes (24 comptes, 18 ordinateurs, 3 patients, messagerie) ; compte rendu : outils/compte_rendu_global.py
 ```
 

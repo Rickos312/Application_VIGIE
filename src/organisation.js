@@ -17,7 +17,7 @@
         Organisation du parcours).
      Méthode : ajout par-dessus (chargé en dernier), le code d'origine n'est pas modifié.
      ========================================================= */
-  var VERSION = '0.9.8';   // MODIFIE 0.9.8 (avant : 0.9.7)
+  var VERSION = '0.9.9';   // MODIFIE 0.9.9 (avant : 0.9.8)
 
   /* ---------------------------------------------------------------- utilitaires */
   function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }

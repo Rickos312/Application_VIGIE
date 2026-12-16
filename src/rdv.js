@@ -19,10 +19,13 @@
      {nom, prenom, tel}, motif, etat (prevu, arrive, absent, annule), par, cree, …}] (fusion par id).
      Plannings : S.settings.rdvPlan[login du médecin] = {jours:[1..6], debut, fin, pas}.
      SÉCURITÉ : la direction (DG, administrateur) voit les plannings sans les noms des patients.
+     MODIFIE (0.9.9, 16/12/2026) : prise de rendez-vous à l'enrôlement, chez l'infirmière et chez le médecin ;
+     rendez-vous donné depuis le dossier du patient (RV.pour).
      ========================================================= */
   if(!window.PP || !PP.I || !window.EN || typeof ROLES === 'undefined' || typeof MENU === 'undefined') return;   // ROLES et MENU sont des const globales
   var I = PP.I, RV = window.RV = {};
-  var PRENEURS = ['enrolement', 'accueil', 'admission', 'pp_autre', 'medecin'];   // prise de rendez-vous (choix d'Eric)
+  // SUPPRIME (0.9.9) : var PRENEURS = ['enrolement', 'accueil', 'admission', 'pp_autre', 'medecin'];
+  var PRENEURS = ['enrolement', 'accueil', 'admission', 'pp_autre', 'medecin', 'infirmier'];   // MODIFIE (0.9.9, demande d'Eric du 16/12/2026) : + l'infirmière ; prise de rendez-vous à l'enrôlement, chez l'infirmière et chez le médecin
   var LECTEURS = ['dg', 'admin'];   // consultation sans les noms des patients
   var JOURS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
   var PLAN_DEFAUT = {jours:[1, 2, 3, 4, 5], debut:'08:00', fin:'16:00', pas:20};
@@ -125,6 +128,35 @@
     toast('Rendez-vous enregistré : ' + dateFr(r.date) + ' à ' + r.heure + '.');
     if(VIEW === 'rdv') render();
     return r;
+  };
+
+  /* AJOUTE (0.9.9) : RENDEZ-VOUS DONNÉ DEPUIS LE DOSSIER DU PATIENT (médecin, infirmière, enrôlement) :
+     le patient est déjà choisi ; on choisit le médecin (le médecin : lui-même), le jour et un créneau libre. */
+  function libres(med, j){ return creneaux(med, j).filter(function(h){ return libre(med, j, h); }); }   // AJOUTE (0.9.9)
+  RV.libres = libres;   // AJOUTE (0.9.9)
+  RV.pour = function(did, med){   // AJOUTE (0.9.9)
+    var d = EN.D()[did]; if(!d) return;   // AJOUTE
+    if(!estPreneur()) return toast('Vous ne pouvez pas prendre de rendez-vous.');   // AJOUTE ; SÉCURITÉ
+    var V = (d.venues || []).slice().sort(function(a, b){ return (b.debut || 0) - (a.debut || 0); });   // AJOUTE
+    var M = estMedecin() ? medecins().filter(function(c){ return c.login === USER.login; }) : medecins();   // AJOUTE ; SÉCURITÉ : le médecin dans son planning seulement
+    med = estMedecin() ? USER.login : (med || (V[0] && V[0].med) || (M[0] && M[0].login) || '');   // AJOUTE
+    var j = decaler(auj(), 1);   // AJOUTE : demain par défaut
+    modal('Donner un rendez-vous à ' + esc(EN.nomComplet(d)), '<p class="mute" style="margin-top:0">' + esc(EN.idLisible(did)) + (d.tel ? ' · ' + esc(d.tel) : '') + '</p><div class="tk-f">' +   // AJOUTE
+      '<label>Médecin<select id="rv_pmed" onchange="RV.pourMaj()">' + M.map(function(c){ return '<option value="' + esc(c.login) + '"' + (c.login === med ? ' selected' : '') + '>' + esc(c.nom) + ' · ' + esc(c.spec || 'Médecine générale') + '</option>'; }).join('') + '</select></label>' +   // AJOUTE
+      '<div class="row" style="gap:8px"><label style="flex:1">Jour<input type="date" id="rv_pj" value="' + j + '" min="' + auj() + '" onchange="RV.pourMaj()"></label><label style="flex:1">Heure<select id="rv_ph"></select></label></div>' +   // AJOUTE
+      '<label>Motif (facultatif)<input id="rv_pmotif" maxlength="120" placeholder="Ex. : contrôle après traitement, résultats d\'examen"></label><div id="rv_err" class="ca-du" style="font-size:13px;margin-top:6px"></div></div>',   // AJOUTE
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="RV.pourOk(\'' + esc(did) + '\')">Enregistrer le rendez-vous</button>');   // AJOUTE
+    RV.pourMaj();   // AJOUTE
+  };
+  RV.pourMaj = function(){   // AJOUTE (0.9.9) : créneaux libres du médecin ce jour-là
+    var s = document.getElementById('rv_ph'), med = val('rv_pmed'), j = val('rv_pj'); if(!s) return;   // AJOUTE
+    var H = /^\d{4}-\d{2}-\d{2}$/.test(j) ? libres(med, j) : [];   // AJOUTE
+    s.innerHTML = H.length ? H.map(function(h){ return '<option>' + h + '</option>'; }).join('') : '<option value="">Aucun créneau libre ce jour</option>';   // AJOUTE
+  };
+  RV.pourOk = function(did, o){   // AJOUTE (0.9.9)
+    o = o || {med:val('rv_pmed'), date:val('rv_pj'), heure:val('rv_ph'), motif:val('rv_pmotif')};   // AJOUTE
+    if(!o.heure){ var e = document.getElementById('rv_err'); if(e) e.textContent = 'Choisissez un jour avec un créneau libre.'; return null; }   // AJOUTE
+    return RV.creer({med:o.med, date:o.date, heure:o.heure, did:did, motif:o.motif || ''});   // AJOUTE : mêmes contrôles que la page Rendez-vous
   };
 
   /* ---------------------------------------------------------------- 3. le jour du rendez-vous */
