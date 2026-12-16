@@ -87,8 +87,10 @@
     if(!svc && window.CA){
       var c = S.caisse || {}, R = (c.recus || []).filter(function(x){ return dans(x.t, P); }), A = (c.annul || []).filter(function(a){ return a.etat === 'validee' && dans(a.tv, P); });
       r.rec.recus = R.length; r.rec.annul = A.length;
-      R.forEach(function(x){ r.rec.net += x.total; plus(r.rec.parMode, x.mode, x.total); x.lignes.forEach(function(l){ plus(r.rec.parSvc, l.svc || 'Autre', l.mt); r.rec.cnamgs += +l.partC || 0; if(+l.partA > 0) plus(r.rec.assur, l.org || 'Assurance', +l.partA); }); });
-      A.forEach(function(a){ r.rec.net -= a.mt; plus(r.rec.parMode, a.mode, -a.mt); r.rec.cnamgs -= +a.partC || 0; if(+a.partA > 0) plus(r.rec.assur, a.org || 'Assurance', -a.partA); });
+      // SUPPRIME 0.9.9 (2 lignes) : … if(+l.partA > 0) plus(r.rec.assur, l.org || 'Assurance', +l.partA) … ; … if(+a.partA > 0) plus(r.rec.assur, a.org || 'Assurance', -a.partA) …
+      function assurs(l, s){ if(Array.isArray(l.parts)) l.parts.forEach(function(q){ if(!q.c && +q.mt > 0) plus(r.rec.assur, q.org, s * q.mt); }); else if(+l.partA > 0) plus(r.rec.assur, l.org || 'Assurance', s * l.partA); }   // AJOUTE 0.9.9 : parts des complémentaires (la CNAMGS est comptée à part)
+      R.forEach(function(x){ r.rec.net += x.total; plus(r.rec.parMode, x.mode, x.total); x.lignes.forEach(function(l){ plus(r.rec.parSvc, l.svc || 'Autre', l.mt); r.rec.cnamgs += +l.partC || 0; assurs(l, 1); }); });   // MODIFIE 0.9.9 : chaque assurance complémentaire de la ligne (2 possibles)
+      A.forEach(function(a){ r.rec.net -= a.mt; plus(r.rec.parMode, a.mode, -a.mt); r.rec.cnamgs -= +a.partC || 0; assurs(a, -1); });   // MODIFIE 0.9.9
     }
     return r;
   };

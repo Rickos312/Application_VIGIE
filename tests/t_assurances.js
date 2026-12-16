@@ -35,11 +35,14 @@ const nb = s => s.replace(/[  ]/g, ' ');
   // ---------- Organisation : organismes proposés, taux modifiables
   await A.evaluate(() => { PP.ST.vue = 'org'; go('parc'); }); await A.waitForTimeout(400);
   const org = await A.evaluate(() => [...document.querySelectorAll('.ca_asr')].map(r => [r.querySelector('.ca_asnom').value, +r.querySelector('.ca_astx').value]));
-  ok('Organisation : ASCOMA, Gras Savoye, AXA, NSIA, Ogar à 80 % et deux lignes libres', JSON.stringify(org) === JSON.stringify([['ASCOMA', 80], ['Gras Savoye', 80], ['AXA', 80], ['NSIA', 80], ['Ogar', 80], ['', 80], ['', 80]]));
-  await A.evaluate(() => { const R = [...document.querySelectorAll('.ca_asr')]; R[2].querySelector('.ca_astx').value = '70'; R[4].querySelector('.ca_asac').checked = false; R[5].querySelector('.ca_asnom').value = 'Mutuelle <img src=x onerror=alert(1)>'; R[5].querySelector('.ca_astx').value = '150'; CA.enregTarifs(); });
+  // SUPPRIME 0.9.9 : ok('Organisation : ASCOMA, Gras Savoye, AXA, NSIA, Ogar à 80 % et deux lignes libres', JSON.stringify(org) === JSON.stringify([['ASCOMA', 80], ['Gras  …
+  ok('Organisation : CNAMGS, ASCOMA, Gras Savoye, AXA, NSIA, Ogar à 80 % et deux lignes libres ; nom de la CNAMGS non modifiable', JSON.stringify(org) === JSON.stringify([['CNAMGS', 80], ['ASCOMA', 80], ['Gras Savoye', 80], ['AXA', 80], ['NSIA', 80], ['Ogar', 80], ['', 80], ['', 80]]) && await A.evaluate(() => document.querySelector('.ca_asr[data-id="cnamgs"] .ca_asnom').readOnly));   // MODIFIE 0.9.9
+  // SUPPRIME 0.9.9 : await A.evaluate(() => { const R = [...document.querySelectorAll('.ca_asr')]; R[2].querySelector('.ca_astx').value = '70'; R[4].querySelector('.ca_asa …
+  await A.evaluate(() => { const R = [...document.querySelectorAll('.ca_asr')]; R[3].querySelector('.ca_astx').value = '70'; R[5].querySelector('.ca_asac').checked = false; R[6].querySelector('.ca_asnom').value = 'Mutuelle <img src=x onerror=alert(1)>'; R[6].querySelector('.ca_astx').value = '150'; CA.enregTarifs(); });   // MODIFIE 0.9.9 : une ligne de plus (CNAMGS)
   await A.waitForTimeout(300);
   const as = await A.evaluate(() => S.settings.assurances);
-  ok('Assurances enregistrées : AXA 70 %, Ogar inactif, nouvel organisme (taux plafonné à 100 %)', as.length === 6 && as[2].nom === 'AXA' && as[2].taux === 70 && as[2].id === 'as3' && as[4].actif === false && as[5].taux === 100 && /^as/.test(as[5].id));
+  // SUPPRIME 0.9.9 : ok('Assurances enregistrées : AXA 70 %, Ogar inactif, nouvel organisme (taux plafonné à 100 %)', as.length === 6 && as[2].nom === 'AXA' && as[2].taux  …
+  ok('Assurances enregistrées : CNAMGS 80 %, AXA 70 %, Ogar inactif, nouvel organisme (taux plafonné à 100 %)', as.length === 7 && as[0].id === 'cnamgs' && as[0].taux === 80 && as[3].nom === 'AXA' && as[3].taux === 70 && as[3].id === 'as3' && as[5].actif === false && as[6].taux === 100 && /^as/.test(as[6].id));   // MODIFIE 0.9.9
   ok('Organisation : nom de l\'organisme échappé', await A.evaluate(() => !document.querySelector('#view img') && [...document.querySelectorAll('.ca_asnom')].some(e => /^Mutuelle <img/.test(e.value))));
   await A.waitForTimeout(2500);
 
@@ -49,7 +52,8 @@ const nb = s => s.replace(/[  ]/g, ' ');
     document.getElementById('en_med').value = l; EN.majCout(); EN.enregistrer(); }, LM);
   await E.waitForTimeout(1500);
   const DID = await E.evaluate(() => Object.keys(S.dossiers)[0]), pid = await E.evaluate(() => Object.values(PP.ST.pts).find(p => p.dossier)?.id);
-  ok('Enrôlement : facture visible, pas de bouton pour changer l\'assurance', await E.evaluate(id => { PP.ouvrir(id); return /Assurance \/ mutuelle : aucune/.test(document.getElementById('modal').textContent) && !document.querySelector('#modal button[onclick^="CA.assurance"]'); }, pid));
+  // SUPPRIME 0.9.9 : ok('Enrôlement : facture visible, pas de bouton pour changer l\'assurance', await E.evaluate(id => { PP.ouvrir(id); return /Assurance \/ mutuelle : au …
+  ok('Enrôlement : facture visible, pas de bouton pour changer l\'assurance', await E.evaluate(id => { PP.ouvrir(id); return /Assurance\(s\) : aucune/.test(document.getElementById('modal').textContent) && !document.querySelector('#modal button[onclick^="CA.assurance"]'); }, pid));   // MODIFIE 0.9.9
   ok('Enrôlement : ne peut pas choisir l\'assurance', await E.evaluate(id => { closeM(); return !CA.assuranceOk(id, 'as3', 'X') && !EN.venueDe(PP.ST.pts[id]).assur; }, pid));
   await E.evaluate(() => closeM()); await E.waitForTimeout(3000);
   const C = await H.ordinateur(browser, 'caisse', url); await connecter(C, 'caisse', mdp('caisse'));
@@ -57,16 +61,22 @@ const nb = s => s.replace(/[  ]/g, ' ');
   await C.evaluate(id => PP.ouvrir(id), pid); await C.waitForTimeout(150);
   ok('Caisse : « Ajouter une assurance » sur la facture', await C.evaluate(() => !!document.querySelector('#modal button[onclick^="CA.assurance"]')));
   await C.evaluate(id => CA.assurance(id), pid); await C.waitForTimeout(150);
-  const opts = await C.evaluate(() => [...document.querySelectorAll('#ca_as option')].map(o => o.textContent));
-  ok('Choix : « Aucune » et les 5 organismes actifs (pas Ogar), AXA 70 %', opts.length === 6 && /^Aucune/.test(opts[0]) && opts.includes('AXA (70 % pris en charge)') && !opts.some(o => /Ogar/.test(o)));
+  // SUPPRIME 0.9.9 : const opts = await C.evaluate(() => [...document.querySelectorAll('#ca_as option')].map(o => o.textContent)); …
+  const opts = await C.evaluate(() => [...document.querySelectorAll('.ca_asc')].map(o => o.parentNode.textContent.trim()));   // MODIFIE 0.9.9 : cases à cocher
+  // SUPPRIME 0.9.9 : ok('Choix : « Aucune » et les 5 organismes actifs (pas Ogar), AXA 70 %', opts.length === 6 && /^Aucune/.test(opts[0]) && opts.includes('AXA (70 % pris …
+  ok('Choix : CNAMGS en tête et les organismes actifs (pas Ogar), AXA 70 % : ' + opts.join(' | '), opts.length === 6 && /^CNAMGS \(80 %\)/.test(opts[0]) && opts.includes('AXA (70 %)') && !opts.some(o => /Ogar/.test(o)));   // MODIFIE 0.9.9
+  ok('Choix : pas plus de 2 cases cochées', await C.evaluate(() => { const c = [...document.querySelectorAll('.ca_asc')]; [0, 1, 2].forEach(i => { c[i].checked = true; CA.assurMax(c[i]); }); const n = document.querySelectorAll('.ca_asc:checked').length, m = /Deux assurances au plus/.test(document.getElementById('ca_aserr').textContent); c.forEach(x => { x.checked = false; }); return n === 2 && m; }));   // AJOUTE 0.9.9
   ok('Choix : nom de l\'organisme échappé', await C.evaluate(() => !document.querySelector('#modal img')));
-  await C.evaluate(() => { document.getElementById('ca_as').value = 'as3'; document.getElementById('ca_asn').value = 'AXA-778'; }); await C.evaluate(id => CA.assuranceOk(id), pid); await C.waitForTimeout(150);
+  // SUPPRIME 0.9.9 : await C.evaluate(() => { document.getElementById('ca_as').value = 'as3'; document.getElementById('ca_asn').value = 'AXA-778'; }); await C.evaluate(id  …
+  await C.evaluate(() => { document.querySelector('.ca_asc[value="as3"]').checked = true; document.querySelector('.ca_ascn[data-id="as3"]').value = 'AXA-778'; }); await C.evaluate(id => CA.assuranceOk(id), pid); await C.waitForTimeout(150);   // MODIFIE 0.9.9
   const lc = await C.evaluate(id => EN.venueDe(PP.ST.pts[id]).lignes.find(l => l.k === 'consult'), pid);
   ok('Consultation 15 000 F : part AXA 10 500 F, patient 4 500 F', lc.mt0 === 15000 && lc.partA === 10500 && lc.org === 'AXA' && lc.mt === 4500);
   const tf = nb(await modalTxt(C));
-  ok('Facture : assurance AXA (70 %), n° adhérent, part à réclamer, reste 4 500 F', /Assurance \/ mutuelle : AXA \(70 %\) · n° adhérent AXA-778/.test(tf) && /Part AXA : 10 500 F \(sur 15 000 F\)/.test(tf) && /Part de l'assurance \(à réclamer à AXA\) : 10 500 F/.test(tf) && /Reste 4 500 F/.test(tf));
+  // SUPPRIME 0.9.9 : ok('Facture : assurance AXA (70 %), n° adhérent, part à réclamer, reste 4 500 F', /Assurance \/ mutuelle : AXA \(70 %\) · n° adhérent AXA-778/.test(tf …
+  ok('Facture : assurance AXA (70 %), n° adhérent, part à réclamer, reste 4 500 F', /Assurance\(s\) : AXA \(70 %\) · n° AXA-778/.test(tf) && /Part AXA : 10 500 F \(sur 15 000 F\)/.test(tf) && /Part de l'assurance complémentaire \(à réclamer à AXA\) : 10 500 F/.test(tf) && /Reste 4 500 F/.test(tf));   // MODIFIE 0.9.9
   ok('Assurance proposée pour la venue suivante (fiche du patient)', await C.evaluate(d => { const a = S.dossiers[d].assurDef; return a && a.id === 'as3' && a.num === 'AXA-778'; }, DID));
-  ok('Journal : assurance choisie', await C.evaluate(() => S.journal.some(j => /^Assurance AXA \(70 %\)/.test(j.txt))));
+  // SUPPRIME 0.9.9 : ok('Journal : assurance choisie', await C.evaluate(() => S.journal.some(j => /^Assurance AXA \(70 %\)/.test(j.txt)))); …
+  ok('Journal : assurance choisie', await C.evaluate(() => S.journal.some(j => /^Assurance\(s\) AXA \(70 %\)/.test(j.txt))));   // MODIFIE 0.9.9
   await C.evaluate(id => { document.getElementById('ca_mode').value = 'Espèces'; CA.encaisser(id); }, pid); await C.waitForTimeout(200);
   const rc = nb(await modalTxt(C));
   ok('Reçu : 4 500 F payés, part AXA (n° AXA-778) 10 500 F non payée par le patient', /Total payé\s*4 500 F/.test(rc) && /Part AXA \(n° AXA-778\) \(non payée par le patient\)\s*10 500 F/.test(rc));
@@ -85,23 +95,34 @@ const nb = s => s.replace(/[  ]/g, ' ');
 
   // ---------- caisse : tarif CNAMGS puis assurance (complémentaire)
   await attendre(C, id => { const v = EN.venueDe(PP.ST.pts[id]); return PP.ST.pts[id].sal === 'caisse' && v && v.lignes.some(l => l.k === 'exam'); }, pid);
-  await C.evaluate(a => CA.tarif(a[0], a[1], 'avec'), [pid, le.id]); await C.waitForTimeout(150);
+  // SUPPRIME 0.9.9 : await C.evaluate(a => CA.tarif(a[0], a[1], 'avec'), [pid, le.id]); await C.waitForTimeout(150); …
+  await C.evaluate(id => CA.assuranceOk(id, ['as3', 'cnamgs'], ['AXA-778', 'CN-555']), pid); await C.waitForTimeout(150);   // MODIFIE 0.9.9 : CNAMGS + AXA (complémentaire)
   const le2 = await C.evaluate(a => EN.venueDe(PP.ST.pts[a[0]]).lignes.find(l => l.id === a[1]), [pid, le.id]);
-  ok('Avec CNAMGS (5 000 F) puis AXA 70 % : part CNAMGS 5 000 F, part AXA 3 500 F, patient 1 500 F', le2.partC === 5000 && le2.mt0 === 5000 && le2.partA === 3500 && le2.mt === 1500);
-  await C.evaluate(id => CA.assuranceOk(id, '', ''), pid); await C.waitForTimeout(100);
-  ok('Assurance retirée : la ligne à payer revient à 5 000 F, la consultation payée ne change pas', await C.evaluate(a => { const v = EN.venueDe(PP.ST.pts[a[0]]), e = v.lignes.find(l => l.id === a[1]), c = v.lignes.find(l => l.k === 'consult'); return !v.assur && e.mt === 5000 && e.partA === 0 && e.org === null && c.mt === 4500 && c.partA === 10500; }, [pid, le.id]));
-  await C.evaluate(id => CA.assuranceOk(id, 'as3', 'AXA-778'), pid);
+  // SUPPRIME 0.9.9 : ok('Avec CNAMGS (5 000 F) puis AXA 70 % : part CNAMGS 5 000 F, part AXA 3 500 F, patient 1 500 F', le2.partC === 5000 && le2.mt0 === 5000 && le2.partA …
+  ok('CNAMGS + AXA : tarif CNAMGS 5 000 F, part CNAMGS 80 % 4 000 F, part AXA 70 % du reste 700 F, patient 300 F', le2.tarif === 'avec' && le2.mt0 === 5000 && le2.partC === 4000 && le2.partA === 700 && le2.org === 'AXA' && le2.mt === 300 && le2.parts.length === 2);   // MODIFIE 0.9.9
+  ok('Deux assurances : CNAMGS principale, AXA complémentaire, n° CNAMGS reporté dans la fiche', await C.evaluate(a => { const v = EN.venueDe(PP.ST.pts[a[0]]); return v.assur.id === 'cnamgs' && v.assur.num === 'CN-555' && v.assur2.id === 'as3' && S.dossiers[a[1]].cnamgs === 'CN-555' && S.dossiers[a[1]].assurDef2.id === 'as3'; }, [pid, DID]));   // AJOUTE 0.9.9
+  ok('Pas plus de deux assurances', await C.evaluate(id => { CA.assuranceOk(id, ['cnamgs', 'as3', 'as1']); const v = EN.venueDe(PP.ST.pts[id]); return v.assur.id === 'cnamgs' && v.assur2.id === 'as3'; }, pid));   // AJOUTE 0.9.9
+  ok('Facture : les deux assurances et les deux parts', await C.evaluate(id => { PP.ouvrir(id); const t = document.getElementById('modal').textContent; closeM(); return /Assurance\(s\) : CNAMGS \(80 %\) · n° CN-555 \+ AXA \(70 %\) · n° AXA-778/.test(t) && /Part CNAMGS : 4\s000 F · Part AXA : 700 F/.test(t); }, pid));   // AJOUTE 0.9.9
+  // SUPPRIME 0.9.9 : await C.evaluate(id => CA.assuranceOk(id, '', ''), pid); await C.waitForTimeout(100); …
+  await C.evaluate(id => CA.assuranceOk(id, [], []), pid); await C.waitForTimeout(100);   // MODIFIE 0.9.9
+  // SUPPRIME 0.9.9 : ok('Assurance retirée : la ligne à payer revient à 5 000 F, la consultation payée ne change pas', await C.evaluate(a => { const v = EN.venueDe(PP.ST.p …
+  ok('Assurances retirées : la ligne à payer revient au tarif normal 10 000 F, la consultation payée ne change pas', await C.evaluate(a => { const v = EN.venueDe(PP.ST.pts[a[0]]), e = v.lignes.find(l => l.id === a[1]), c = v.lignes.find(l => l.k === 'consult'); return !v.assur && !v.assur2 && e.tarif === 'sans' && e.mt === 10000 && e.partA === 0 && e.partC === 0 && e.org === null && c.mt === 4500 && c.partA === 10500; }, [pid, le.id]));   // MODIFIE 0.9.9
+  // SUPPRIME 0.9.9 : await C.evaluate(id => CA.assuranceOk(id, 'as3', 'AXA-778'), pid); …
+  await C.evaluate(id => CA.assuranceOk(id, ['cnamgs', 'as3'], ['CN-555', 'AXA-778']), pid);   // MODIFIE 0.9.9
   await C.evaluate(id => { PP.ouvrir(id); document.getElementById('ca_mode').value = 'Mobile money'; CA.encaisser(id); }, pid); await C.waitForTimeout(200);
-  ok('Reçu de l\'examen : 1 500 F payés, part CNAMGS 5 000 F, part AXA 3 500 F', await C.evaluate(() => { const r = S.caisse.recus[1], l = r.lignes[0]; return r.total === 1500 && l.partC === 5000 && l.partA === 3500 && l.org === 'AXA'; }));
+  // SUPPRIME 0.9.9 : ok('Reçu de l\'examen : 1 500 F payés, part CNAMGS 5 000 F, part AXA 3 500 F', await C.evaluate(() => { const r = S.caisse.recus[1], l = r.lignes[0];  …
+  ok('Reçu de l\'examen : 300 F payés, part CNAMGS 4 000 F, part AXA 700 F, deux assurances sur le reçu', await C.evaluate(() => { const r = S.caisse.recus[1], l = r.lignes[0]; return r.total === 300 && l.partC === 4000 && l.partA === 700 && l.org === 'AXA' && r.assur.nom === 'CNAMGS' && r.assur2.nom === 'AXA'; }));   // MODIFIE 0.9.9
   // annulation du paiement de l'examen, validée par le DAF
   await C.evaluate(a => { closeM(); CA.annuler(a[0], a[1]); document.getElementById('ca_motif').value = 'Erreur de mode de paiement'; CA.annulerOk(a[0], a[1]); }, [pid, le.id]); await C.waitForTimeout(150);
-  ok('Demande d\'annulation : part de l\'assurance notée', await C.evaluate(() => { const a = S.caisse.annul[0]; return a.partA === 3500 && a.org === 'AXA' && a.mt === 1500; }));
+  // SUPPRIME 0.9.9 : ok('Demande d\'annulation : part de l\'assurance notée', await C.evaluate(() => { const a = S.caisse.annul[0]; return a.partA === 3500 && a.org === 'A …
+  ok('Demande d\'annulation : parts des assurances notées', await C.evaluate(() => { const a = S.caisse.annul[0]; return a.partA === 700 && a.partC === 4000 && a.org === 'AXA' && a.mt === 300; }));   // MODIFIE 0.9.9
   await C.evaluate(() => closeM()); await C.waitForTimeout(3000);
   const DF = await H.ordinateur(browser, 'daf', url); await connecter(DF, LD, mdp(LD));
   await attendre(DF, () => S.caisse && S.caisse.annul && S.caisse.annul.length > 0);
   await DF.evaluate(() => go('fin')); await DF.waitForTimeout(300);
   const tv = nb(await DF.evaluate(() => document.getElementById('view').textContent));
-  ok('DAF : « Part des assurances à réclamer par organisme » (AXA, 2 reçus, 14 000 F)', /Part des assurances à réclamer par organisme/.test(tv) && /AXA2/.test(tv) && /14 000 F/.test(tv));
+  // SUPPRIME 0.9.9 : ok('DAF : « Part des assurances à réclamer par organisme » (AXA, 2 reçus, 14 000 F)', /Part des assurances à réclamer par organisme/.test(tv) && /AXA2 …
+  ok('DAF : « Part des assurances à réclamer par organisme » (AXA, 2 reçus, 11 200 F ; CNAMGS 4 000 F)', /Part des assurances à réclamer par organisme/.test(tv) && /AXA2/.test(tv) && /11 200 F/.test(tv) && /CNAMGS1/.test(tv));   // MODIFIE 0.9.9
   await DF.evaluate(() => CA.valider(S.caisse.annul[0].id, true)); await DF.waitForTimeout(300);
   ok('DAF : annulation validée, part AXA ramenée à 10 500 F', await DF.evaluate(() => { const b = CA.bilanAssur(S.caisse.recus, S.caisse.annul.filter(a => a.etat === 'validee')); return b.length === 1 && b[0].org === 'AXA' && b[0].partA === 10500 && b[0].paye === 4500; }));
   await DF.waitForTimeout(3000);
@@ -109,7 +130,8 @@ const nb = s => s.replace(/[  ]/g, ' ');
   // ---------- clôture de caisse
   await attendre(C, () => S.caisse.annul[0] && S.caisse.annul[0].etat === 'validee');
   await attendre(C, id => EN.venueDe(PP.ST.pts[id]).lignes.find(l => l.k === 'exam').etat === 'du', pid);
-  ok('Ligne de nouveau à payer : 1 500 F avec AXA', await C.evaluate(id => { PP.ouvrir(id); const l = EN.venueDe(PP.ST.pts[id]).lignes.find(x => x.k === 'exam'); closeM(); return l.mt === 1500 && l.partA === 3500; }, pid));
+  // SUPPRIME 0.9.9 : ok('Ligne de nouveau à payer : 1 500 F avec AXA', await C.evaluate(id => { PP.ouvrir(id); const l = EN.venueDe(PP.ST.pts[id]).lignes.find(x => x.k === …
+  ok('Ligne de nouveau à payer : 300 F avec CNAMGS et AXA', await C.evaluate(id => { PP.ouvrir(id); const l = EN.venueDe(PP.ST.pts[id]).lignes.find(x => x.k === 'exam'); closeM(); return l.mt === 300 && l.partA === 700 && l.partC === 4000; }, pid));   // MODIFIE 0.9.9
   await C.evaluate(() => CA.cloture()); await C.waitForTimeout(200);
   ok('Clôture : tableau « Assurances et mutuelles »', /Assurances et mutuelles/.test(await modalTxt(C)) && /AXA/.test(await modalTxt(C)));
   await C.evaluate(() => { document.getElementById('ca_esp').value = '4500'; CA.clotureOk(); }); await C.waitForTimeout(300);

@@ -68,7 +68,8 @@ const viewTxt = page => page.evaluate(() => (document.getElementById('view') || 
     const q = s => document.querySelectorAll(s); q('.dm_om')[0].value = 'Artéméther-luméfantrine 80/480'; q('.dm_op')[0].value = '1 comprimé matin et soir'; q('.dm_od')[0].value = '3 jours'; DM.ordonnanceOk(a[0], a[1]); closeM(); DM.fermer(a[0], a[1]); PP.demander(a[2], 'x:labo'); }, [DID, VID, pid]); await M.waitForTimeout(200);
   await M.evaluate(id => { document.querySelector('input[name="pp_ex"][value="Prise de sang"]').checked = true; PP.examensOk(id, 'x:labo'); }, pid); await M.waitForTimeout(3000);
   await attendre(C, id => { const v = PP.ST.pts[id] && EN.venueDe(PP.ST.pts[id]); return PP.ST.pts[id].sal === 'caisse' && v && v.lignes.some(l => l.k === 'exam'); }, pid);
-  await C.evaluate(id => { const l = EN.venueDe(PP.ST.pts[id]).lignes.find(x => x.k === 'exam'); PP.ouvrir(id); CA.tarif(id, l.id, 'avec'); document.getElementById('ca_mode').value = 'Mobile money'; CA.encaisser(id); closeM(); PP.demander(id, 'x:labo'); }, pid); await C.waitForTimeout(3000);
+  // SUPPRIME 0.9.9 : await C.evaluate(id => { const l = EN.venueDe(PP.ST.pts[id]).lignes.find(x => x.k === 'exam'); PP.ouvrir(id); CA.tarif(id, l.id, 'avec'); document.get …
+  await C.evaluate(id => { PP.ouvrir(id); CA.assuranceOk(id, ['cnamgs'], ['']); PP.ouvrir(id); document.getElementById('ca_mode').value = 'Mobile money'; CA.encaisser(id); closeM(); PP.demander(id, 'x:labo'); }, pid); await C.waitForTimeout(3000);   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS), sans n° CNAMGS
   await attendre(LB, id => PP.ST.pts[id] && PP.ST.pts[id].sal === 'x:labo', pid);
   await LB.evaluate(async id => { PP.ouvrir(id); DM.resultats(id); document.querySelector('.dm_rv').value = 'Goutte épaisse positive : P. falciparum'; document.getElementById('dm_rcr').value = 'Paludisme à P. falciparum.'; await DM.resultatsOk(id, []); closeM(); PP.demander(id, 'c:medecine-generale'); }, pid); await LB.waitForTimeout(3000);
   await attendre(M, a => (((S.dossiers[a[0]] || {}).venues || []).find(v => v.id === a[1]) || {}).res, [DID, VID]);
@@ -76,7 +77,8 @@ const viewTxt = page => page.evaluate(() => (document.getElementById('view') || 
   // ---------- facturation : venue en cours, manquants détectés (n° CNAMGS absent alors que le tarif CNAMGS a été choisi)
   await attendre(FA, a => ((((S.dossiers[a[0]] || {}).venues || []).find(v => v.id === a[1]) || {}).lignes || []).some(l => l.k === 'exam' && l.etat === 'paye'), [DID, VID]);
   const mt = await FA.evaluate(a => AR.montants(S.dossiers[a[0]].venues.find(v => v.id === a[1])), [DID, VID]);
-  ok('Montants : total 25 000 (consultation 15 000 + prise de sang 10 000), payé 20 000, CNAMGS 5 000, reste 0 (' + JSON.stringify(mt) + ')', mt.total === 25000 && mt.paye === 20000 && mt.cnamgs === 5000 && mt.reste === 0);
+  // SUPPRIME 0.9.9 : ok('Montants : total 25 000 (consultation 15 000 + prise de sang 10 000), payé 20 000, CNAMGS 5 000, reste 0 (' + JSON.stringify(mt) + ')', mt.total = …
+  ok('Montants : total 20 000 (consultation 15 000 payée avant + prise de sang au tarif CNAMGS 5 000), payé 16 000, CNAMGS 4 000 (80 %), reste 0 (' + JSON.stringify(mt) + ')', mt.total === 20000 && mt.paye === 16000 && mt.cnamgs === 4000 && mt.reste === 0);   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS), sans n° CNAMGS
   const mq = await FA.evaluate(a => AR.manquants(a[0], a[1]), [DID, VID]);
   ok('Manquants détectés : n° CNAMGS absent, médicaments non chiffrés (' + mq.join(' | ') + ')', mq.some(x => /N° CNAMGS absent/.test(x)) && mq.some(x => /non chiffrés/.test(x)) && !mq.some(x => /Résultat d'examen absent/.test(x)));
   await FA.evaluate(() => go('fac')); await FA.waitForTimeout(300);

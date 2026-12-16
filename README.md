@@ -9,6 +9,13 @@ VIGIE montre en temps réel ce qui se passe dans un établissement de santé : q
 ## Nouveautés de la 0.9.9 : dossiers patients archivés et facturation (16 décembre 2026)
 
 <!-- AJOUTE 0.9.9 (demande d'Eric du 16/12/2026) : module src/archives.js, test tests/t_facturation.js -->
+**CNAMGS à 80 % et deux assurances par venue** (demande d'Eric du 16/12/2026, `src/caisse.js`) :   <!-- AJOUTE 0.9.9 -->
+- la **CNAMGS est un organisme de la liste des assurances**, en tête, à **80 %** (taux modifiable par l'administrateur dans Parcours patient > Organisation ; nom non modifiable) ;   <!-- AJOUTE 0.9.9 -->
+- la caisse **coche une ou deux assurances** (par exemple CNAMGS + une complémentaire), chacune avec son n° (le n° CNAMGS de la fiche est pré-rempli ; un n° saisi est reporté dans la fiche) ;   <!-- AJOUTE 0.9.9 -->
+- **calcul de chaque prestation** (consultation, examens, nuits, soins, médicaments) : si la CNAMGS est cochée, la ligne est au **tarif avec CNAMGS** et la CNAMGS en paie 80 % ; la complémentaire paie son taux **de ce qui reste** ; le patient paie le solde. Exemple : prise de sang au tarif CNAMGS 5 000 F → CNAMGS 4 000 F, AXA 70 % de 1 000 F = 700 F, patient 300 F ;   <!-- AJOUTE 0.9.9 -->
+- le **tarif suit l'assurance** : plus de choix « sans / avec CNAMGS » à la main sur chaque ligne ; les lignes déjà payées ne changent jamais ;   <!-- AJOUTE 0.9.9 -->
+- facture, reçu, annulation, clôture de caisse, page du DAF (« Part des assurances à réclamer par organisme », CNAMGS comprise), rapports d'activité et module Facturation suivent ce calcul.   <!-- AJOUTE 0.9.9 -->
+
 **Correction (messagerie)** : les messages automatiques de niveau « info » (rendez-vous, résultats, transport, facturation) bloquaient l'affichage de la page Messages ; ils s'affichent désormais comme des messages normaux (`src/patches_099.py`). Défaut trouvé par le test en conditions réelles sur la démo de test.   <!-- AJOUTE 0.9.9 -->
 
 **Dossier patient archivé, consultable à 3 endroits** (menu **Dossiers patients**). Une venue est « En cours » jusqu'à la sortie du patient, puis « Archivée ».

@@ -3,6 +3,8 @@
 <!-- AJOUTE 0.9.9 -->
 ## Fait dans la 0.9.9 (branche `vigie-0.9.9`, partie de `vigie-0.9.8-comptes` au commit 0eac827)
 
+- AJOUTE 0.9.9 (demande du 16/12/2026, après-midi) : CNAMGS à 80 % dans la liste des assurances (`id:'cnamgs'`), deux assurances par venue (`v.assur` principale, `v.assur2` complémentaire), calcul par ligne dans `assurLigne` (`l.parts`, `l.partC` part CNAMGS, `l.partA`/`l.org` complémentaires, `l.mt0` base). Une ligne avec `l.parts` suit le nouveau calcul ; sans `l.parts` (payée avant), l'ancien (écart des deux tarifs). `CA.tarif` ne change plus rien (le tarif suit la CNAMGS cochée). À confirmer par Eric : base des 80 % = tarif avec CNAMGS (sinon : une ligne à changer dans `assurLigne`) ; complémentaire sur le reste (ticket modérateur).
+
 - AJOUTE 0.9.9 : `src/patches_099.py` corrige la messagerie (niveau « info » inconnu de `NIV`, la page Messages s'arrêtait). Contrôle ajouté dans `tests/t_facturation.js` (43 contrôles). Démo de test mise à jour sans remise à zéro, compte `facturation` ajouté par l'administrateur ; test en conditions réelles : script `outils/test_demo_099.js`.
 
 | Fichier | Contenu |

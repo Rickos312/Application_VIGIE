@@ -166,15 +166,18 @@ async function enroler(E, f){   // fiche patient saisie au bureau d'enrôlement 
   await M.evaluate(a => { DM.fermer(a[0], a[1]); PP.demander(a[2], 'x:labo'); }, [DA, VA, pA]); await M.waitForTimeout(200);
   await M.evaluate(id => { document.querySelector('input[name="pp_ex"][value="Prise de sang"]').checked = true; PP.examensOk(id, 'x:labo'); }, pA); await M.waitForTimeout(400);
   ok('Médecin demande une prise de sang (goutte épaisse) : la patiente repart à la caisse', await M.evaluate(id => PP.ST.pts[id].sal === 'caisse', pA), 'L\'examen est facturé avant d\'être fait.');
-  ok('Le médecin ne peut pas choisir le tarif CNAMGS (réservé à la caisse)', await M.evaluate(id => { const l = EN.venueDe(PP.ST.pts[id]).lignes.find(x => x.k === 'exam'); CA.tarif(id, l.id, 'avec'); return EN.venueDe(PP.ST.pts[id]).lignes.find(x => x.id === l.id).tarif === 'sans'; }, pA), 'Cloisonnement des fonctions.');
+  // SUPPRIME 0.9.9 : ok('Le médecin ne peut pas choisir le tarif CNAMGS (réservé à la caisse)', await M.evaluate(id => { const l = EN.venueDe(PP.ST.pts[id]).lignes.find(x  …
+  ok('Le médecin ne peut pas cocher la CNAMGS (réservé à la caisse)', await M.evaluate(id => { const l = EN.venueDe(PP.ST.pts[id]).lignes.find(x => x.k === 'exam'); CA.assuranceOk(id, ['cnamgs']); return EN.venueDe(PP.ST.pts[id]).lignes.find(x => x.id === l.id).tarif === 'sans' && !EN.venueDe(PP.ST.pts[id]).assur; }, pA), 'Cloisonnement des fonctions.');   // MODIFIE 0.9.9 : CNAMGS cochée dans les assurances (80 % du tarif CNAMGS)
   await M.waitForTimeout(3000);
   await attendre(C, id => { const v = EN.venueDe(PP.ST.pts[id]); return PP.ST.pts[id].sal === 'caisse' && v && v.lignes.some(l => l.k === 'exam'); }, pA);
   await C.evaluate(id => PP.ouvrir(id), pA); await C.waitForTimeout(200);
   const tcA = await modalTxt(C);
   ok('Caisse voit l\'examen demandé, le prescripteur et le n° CNAMGS', /Prise de sang/.test(tcA) && /Demandé par Dr Félicité NDJAVE/.test(tcA) && /204417731/.test(tcA), 'Interopérabilité médecin → caisse.');
   const lA = await C.evaluate(id => EN.venueDe(PP.ST.pts[id]).lignes.find(l => l.k === 'exam').id, pA);
-  await C.evaluate(a => { CA.tarif(a[0], a[1], 'avec'); document.getElementById('ca_mode').value = 'Mobile money'; CA.encaisser(a[0]); closeM(); PP.demander(a[0], 'x:labo'); }, [pA, lA]); await C.waitForTimeout(400);
-  ok('Caisse : tarif « avec CNAMGS » choisi : 5 000 F payés, 5 000 F à réclamer à la CNAMGS ; envoi au laboratoire', await C.evaluate(a => { const l = EN.venueDe(PP.ST.pts[a[0]]).lignes.find(x => x.id === a[1]); return l.tarif === 'avec' && l.mt === 5000 && l.partC === 5000 && l.etat === 'paye' && PP.ST.pts[a[0]].sal === 'x:labo'; }, [pA, lA]), '');
+  // SUPPRIME 0.9.9 : await C.evaluate(a => { CA.tarif(a[0], a[1], 'avec'); document.getElementById('ca_mode').value = 'Mobile money'; CA.encaisser(a[0]); closeM(); PP.dema …
+  await C.evaluate(a => { CA.assuranceOk(a[0], ['cnamgs']); PP.ouvrir(a[0]); document.getElementById('ca_mode').value = 'Mobile money'; CA.encaisser(a[0]); closeM(); PP.demander(a[0], 'x:labo'); }, [pA, lA]); await C.waitForTimeout(400);   // MODIFIE 0.9.9 : CNAMGS cochée dans les assurances (80 % du tarif CNAMGS)
+  // SUPPRIME 0.9.9 : ok('Caisse : tarif « avec CNAMGS » choisi : 5 000 F payés, 5 000 F à réclamer à la CNAMGS ; envoi au laboratoire', await C.evaluate(a => { const l = E …
+  ok('Caisse : CNAMGS cochée (n° de la fiche), prise de sang au tarif CNAMGS 5 000 F : 4 000 F à réclamer à la CNAMGS (80 %), 1 000 F payés ; envoi au laboratoire', await C.evaluate(a => { const v = EN.venueDe(PP.ST.pts[a[0]]), l = v.lignes.find(x => x.id === a[1]); return v.assur.id === 'cnamgs' && v.assur.num === '204417731' && l.tarif === 'avec' && l.mt === 1000 && l.partC === 4000 && l.etat === 'paye' && PP.ST.pts[a[0]].sal === 'x:labo'; }, [pA, lA]), '');   // MODIFIE 0.9.9 : CNAMGS cochée dans les assurances (80 % du tarif CNAMGS)
   await C.waitForTimeout(3000);
   await attendre(LB, id => PP.ST.pts[id] && PP.ST.pts[id].sal === 'x:labo', pA);
   await LB.evaluate(id => { PP.ouvrir(id); DM.resultats(id); }, pA); await LB.waitForTimeout(200);
@@ -188,7 +191,8 @@ async function enroler(E, f){   // fiche patient saisie au bureau d'enrôlement 
   await PH.evaluate(id => CA.chiffrer(id), pA); await PH.waitForTimeout(200);
   ok('Pharmacie (M. MOUSSOUNDA) : lignes pré-remplies par l\'ordonnance du médecin', await PH.evaluate(() => document.querySelectorAll('.ca_mn')[0].value === 'Artéméther-luméfantrine 20/120 mg'), 'Interopérabilité médecin → pharmacie.');
   await PH.evaluate(id => { const p = document.querySelectorAll('.ca_mp'); p[0].value = '250'; p[1].value = '100'; CA.chiffrerOk(id); }, pA); await PH.waitForTimeout(300);
-  ok('Pharmacie : médicaments chiffrés (24 × 250 + 9 × 100 = 6 900 F), patiente envoyée à la caisse', await PH.evaluate(id => PP.ST.pts[id].sal === 'caisse' && EN.venueDe(PP.ST.pts[id]).lignes.filter(l => l.k === 'med').reduce((s, l) => s + l.mt, 0) === 6900, pA), '');
+  // SUPPRIME 0.9.9 : ok('Pharmacie : médicaments chiffrés (24 × 250 + 9 × 100 = 6 900 F), patiente envoyée à la caisse', await PH.evaluate(id => PP.ST.pts[id].sal === 'cai …
+  ok('Pharmacie : médicaments chiffrés (24 × 250 + 9 × 100 = 6 900 F), patiente envoyée à la caisse', await PH.evaluate(id => PP.ST.pts[id].sal === 'caisse' && EN.venueDe(PP.ST.pts[id]).lignes.filter(l => l.k === 'med').reduce((s, l) => s + (l.mt0 !== undefined && l.mt0 !== null ? l.mt0 : l.mt), 0) === 6900, pA), '');   // MODIFIE 0.9.9 : prix avant la part CNAMGS (mt0)
   ok('Pharmacie : remise refusée tant que ce n\'est pas payé', await PH.evaluate(id => { CA.remettre(id); return !EN.venueDe(PP.ST.pts[id]).medRemis; }, pA), 'Règle : médicaments remis après paiement.');
   await PH.waitForTimeout(3000);
   await attendre(C, id => PP.ST.pts[id] && PP.ST.pts[id].sal === 'caisse' && EN.venueDe(PP.ST.pts[id]).lignes.some(l => l.k === 'med'), pA);
@@ -219,7 +223,8 @@ async function enroler(E, f){   // fiche patient saisie au bureau d'enrôlement 
   ok('Cardiologue (Pr MAGANGA) demande une radiographie du thorax (salle ' + (svcRadio || 'x:labo') + ') : retour à la caisse', lB.ex === 'Radiographie' && lB.ts === 20000 && lB.ta === 12000 && await PM.evaluate(id => PP.ST.pts[id].sal === 'caisse', pB), 'Examens proposés au labo : ' + exRadio.join(', ') + ' ; à l\'imagerie : ' + exImg.join(', ') + '.');
   await PM.waitForTimeout(3000);
   await attendre(C, id => PP.ST.pts[id].sal === 'caisse' && EN.venueDe(PP.ST.pts[id]).lignes.some(l => l.k === 'exam'), pB);
-  await C.evaluate(a => { PP.ouvrir(a[0]); CA.tarif(a[0], a[1], 'sans'); document.getElementById('ca_mode').value = 'Carte bancaire'; CA.encaisser(a[0]); closeM(); PP.demander(a[0], a[2] || 'x:labo'); }, [pB, lB.id, svcRadio]); await C.waitForTimeout(400);
+  // SUPPRIME 0.9.9 : await C.evaluate(a => { PP.ouvrir(a[0]); CA.tarif(a[0], a[1], 'sans'); document.getElementById('ca_mode').value = 'Carte bancaire'; CA.encaisser(a[0]) …
+  await C.evaluate(a => { PP.ouvrir(a[0]); document.getElementById('ca_mode').value = 'Carte bancaire'; CA.encaisser(a[0]); closeM(); PP.demander(a[0], a[2] || 'x:labo'); }, [pB, lB.id, svcRadio]); await C.waitForTimeout(400);   // MODIFIE 0.9.9 : pas d'assurance, tarif normal (plus de choix à la main)
   ok('Caisse : patient sans CNAMGS, tarif normal 20 000 F payé par carte', await C.evaluate(a => { const l = EN.venueDe(PP.ST.pts[a[0]]).lignes.find(x => x.id === a[1]); return l.tarif === 'sans' && l.mt === 20000 && l.partC === 0 && l.etat === 'paye'; }, [pB, lB.id]), '');
   await C.waitForTimeout(3000);
   const dansRadio = await attendre(RX, a => PP.ST.pts[a[0]] && PP.ST.pts[a[0]].sal === (a[1] || 'x:labo'), [pB, svcRadio]);
@@ -278,7 +283,8 @@ async function enroler(E, f){   // fiche patient saisie au bureau d'enrôlement 
   const clo = await C.evaluate(() => S.caisse.clotures[S.caisse.clotures.length - 1]);
   ok('Clôture de caisse : net ' + clo.net + ' F, ' + clo.nbRecus + ' reçus, ' + clo.nbAnnul + ' annulation, écart ' + clo.ecart + ' F', clo && clo.ecart === 0 && clo.nbAnnul === 1, attendu);
   const bil = (clo.ex || []).map(x => x.ex + ' ' + (x.tarif === 'avec' ? 'avec' : 'sans') + ' CNAMGS : ' + x.nb + ' × ' + x.mt + ' F (part CNAMGS ' + x.partC + ' F)');
-  ok('Clôture : bilan des examens — ' + bil.join(' ; '), (clo.ex || []).some(x => x.ex === 'Prise de sang' && x.tarif === 'avec' && x.partC === 5000) && (clo.ex || []).some(x => x.ex === 'Radiographie' && x.tarif === 'sans' && x.mt === 20000), '');
+  // SUPPRIME 0.9.9 : ok('Clôture : bilan des examens — ' + bil.join(' ; '), (clo.ex || []).some(x => x.ex === 'Prise de sang' && x.tarif === 'avec' && x.partC === 5000) && …
+  ok('Clôture : bilan des examens — ' + bil.join(' ; '), (clo.ex || []).some(x => x.ex === 'Prise de sang' && x.tarif === 'avec' && x.partC === 4000) && (clo.ex || []).some(x => x.ex === 'Radiographie' && x.tarif === 'sans' && x.mt === 20000), '');   // MODIFIE 0.9.9 : CNAMGS cochée dans les assurances (80 % du tarif CNAMGS)
   await C.evaluate(() => closeM()); await C.waitForTimeout(3000);
   await attendre(DF, () => S.caisse.clotures.length > 0); await DF.evaluate(() => render()); await DF.waitForTimeout(300);
   const vd = await vueTxt(DF);
@@ -321,7 +327,8 @@ async function enroler(E, f){   // fiche patient saisie au bureau d'enrôlement 
   ok('Plombier : page Comptes refusée', await PL.evaluate(() => { go('equipe'); return VIEW !== 'equipe'; }), '');
   ok('Pharmacie : pas de diagnostic dans le dossier', await PH.evaluate(a => { DM.consult(a[0], a[1]); const t = (document.getElementById('modal') || {}).textContent || ''; closeM(); return !/paludisme/.test(t); }, [DA, VA]), '');
   ok('Administrateur : aucun droit sur le dossier médical', await A.evaluate(a => DM.droits(a[0], a[1]).aucun, [DA, VA]), '');
-  ok('Journal de l\'hôpital : comptes, paiements, tarifs, annulation, clôture tracés', await A.evaluate(() => ['Compte', 'Tarif avec CNAMGS', 'Annulation validée', 'Clôture'].every(m => S.journal.some(j => j.txt.includes(m) || j.txt.toLowerCase().includes(m.toLowerCase())))), '');
+  // SUPPRIME 0.9.9 : ok('Journal de l\'hôpital : comptes, paiements, tarifs, annulation, clôture tracés', await A.evaluate(() => ['Compte', 'Tarif avec CNAMGS', 'Annulatio …
+  ok('Journal de l\'hôpital : comptes, paiements, assurances, annulation, clôture tracés', await A.evaluate(() => ['Compte', 'Assurance(s) CNAMGS', 'Annulation validée', 'Clôture'].every(m => S.journal.some(j => j.txt.includes(m) || j.txt.toLowerCase().includes(m.toLowerCase())))), '');   // MODIFIE 0.9.9 : CNAMGS cochée dans les assurances (80 % du tarif CNAMGS)
 
   const errs = [A].concat(Object.values(PC)).reduce((a, P) => a.concat(P.erreurs || []), []).filter(x => !/Failed to load|net::|favicon/.test(x));
   etape('Bilan technique');

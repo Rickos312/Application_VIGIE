@@ -82,8 +82,12 @@
   /* =========================================================
      1. CALCULS DE FACTURATION
      ========================================================= */
-  function partC(l){ return CA.deuxTarifs(l) && l.tarif === 'avec' ? Math.max(0, (+l.ts || 0) - (+l.ta || 0)) : 0; }   // part CNAMGS à réclamer
-  function plein(l){ return CA.deuxTarifs(l) && l.ts !== undefined ? +l.ts || 0 : (l.mt0 !== undefined && l.mt0 !== null ? +l.mt0 || 0 : (+l.mt || 0) + (+l.partA || 0)); }   // prix de la prestation avant CNAMGS et assurance
+  // SUPPRIME 0.9.9 : function partC(l){ return CA.deuxTarifs(l) && l.tarif === 'avec' ? Math.max(0, (+l.ts || 0) - (+l.ta || 0)) : 0; }   // part CNAMGS à réclamer
+  function partC(l){ return CA.partLigne ? CA.partLigne(l) : 0; }   // MODIFIE 0.9.9 : part CNAMGS à réclamer (80 % de chaque prestation ; lignes d'avant : écart des deux tarifs)
+  // SUPPRIME 0.9.9 : function plein(l){ return CA.deuxTarifs(l) && l.ts !== undefined ? +l.ts || 0 : (l.mt0 …) ; }
+  function plein(l){ return Array.isArray(l.parts) ? +l.mt0 || 0 : CA.deuxTarifs(l) && l.ts !== undefined ? +l.ts || 0 : (l.mt0 !== undefined && l.mt0 !== null ? +l.mt0 || 0 : (+l.mt || 0) + (+l.partA || 0)); }   // MODIFIE 0.9.9 : prix de la prestation avant CNAMGS et assurance (tarif retenu)
+  function assursV(v){ return CA.assursVenue ? CA.assursVenue(v) : (v.assur ? [v.assur] : []); }   // AJOUTE 0.9.9 : 1 ou 2 assurances de la venue
+  function libAssur(v){ return assursV(v).map(function(a){ return '<b>' + esc(a.nom) + '</b> (' + a.taux + ' %)' + (a.num ? ' · n° ' + esc(a.num) : ''); }).join(' + '); }   // AJOUTE 0.9.9
   function montants(v){
     var r = {total:0, patient:0, paye:0, reste:0, cnamgs:0, assur:0, nb:0};
     (v && v.lignes || []).forEach(function(l){
@@ -100,8 +104,11 @@
     (v.dem || []).forEach(function(x){ (x.ex || []).forEach(function(e){ var ok = (v.res || []).some(function(r){ return (r.ex || []).indexOf(e) > -1 || r.svc === x.svc; }); if(!ok) M.push('Résultat d\'examen absent : ' + e); }); });
     if((v.ords || []).length && !(v.lignes || []).some(function(l){ return l.k === 'med'; })) M.push('Médicaments de l\'ordonnance non chiffrés par la pharmacie (à vérifier : achat à l\'extérieur ?)');
     if(hospitalise(v) && !(v.lignes || []).some(function(l){ return l.k === 'nuit'; })) M.push('Nuits d\'hospitalisation non facturées');
-    if((v.lignes || []).some(function(l){ return l.tarif === 'avec'; }) && !d.cnamgs) M.push('N° CNAMGS absent de la fiche du patient');
-    if(v.assur && !v.assur.num) M.push('N° d\'adhérent de l\'assurance (' + v.assur.nom + ') absent');
+    // SUPPRIME 0.9.9 : if(… l.tarif === 'avec' … && !d.cnamgs) M.push('N° CNAMGS absent de la fiche du patient');
+    // SUPPRIME 0.9.9 : if(v.assur && !v.assur.num) M.push('N° d\'adhérent de l\'assurance (' + v.assur.nom + ') absent');
+    var cn = assursV(v).some(function(a){ return a.id === 'cnamgs'; });   // AJOUTE 0.9.9
+    if((cn || (v.lignes || []).some(function(l){ return l.tarif === 'avec'; })) && !d.cnamgs && !assursV(v).some(function(a){ return a.id === 'cnamgs' && a.num; })) M.push('N° CNAMGS absent de la fiche du patient');   // MODIFIE 0.9.9 : CNAMGS cochée ou tarif CNAMGS
+    assursV(v).forEach(function(a){ if(a.id !== 'cnamgs' && !a.num) M.push('N° d\'adhérent de l\'assurance (' + a.nom + ') absent'); });   // MODIFIE 0.9.9 : chaque assurance complémentaire
     if(v.medNom && !(v.cs || []).length && v.fin) M.push('Compte rendu de consultation absent');
     return M;
   }
@@ -109,7 +116,7 @@
   function manqMain(v){ return (fac(v).manq || []).filter(function(x){ return !x.regle; }); }
   function tousManquants(d, v){ return manquantsAuto(d, v).concat(manqMain(v).map(function(x){ return x.txt + ' (noté par ' + x.par + ')'; })); }
   AR.manquants = function(did, vid){ var d = D()[did], v = venue(did, vid); return d && v ? tousManquants(d, v) : []; };
-  function contenuFacture(did, v){ return JSON.stringify({did:did, vid:v.id, l:(v.lignes || []).map(function(l){ return [l.id, l.lib, plein(l), l.mt, l.partA || 0, partC(l), l.etat]; }), a:v.assur ? [v.assur.nom, v.assur.taux] : null}); }
+  function contenuFacture(did, v){ return JSON.stringify({did:did, vid:v.id, l:(v.lignes || []).map(function(l){ return [l.id, l.lib, plein(l), l.mt, l.partA || 0, partC(l), l.etat]; }), a:v.assur ? [v.assur.nom, v.assur.taux] : null, a2:v.assur2 ? [v.assur2.nom, v.assur2.taux] : null}); }   // MODIFIE 0.9.9 : + 2e assurance
   function empreinteFacture(did, v){ return empreinte(contenuFacture(did, v)); }
   AR.empreinte = function(did, vid){ var v = venue(did, vid); return v ? empreinteFacture(did, v) : ''; };
   function modifieeApresSignature(did, v){ var f = fac(v); return !!(f.signe && f.signe.emp && f.signe.emp !== empreinteFacture(did, v)); }
@@ -217,7 +224,7 @@
     tracer(did, 'facturation');
     var f = fac(v), MA = manquantsAuto(d, v), MM = (f.manq || []), R = recusDe(did, v), mod = modifieeApresSignature(did, v);
     var h = '<div id="ar_fac"><div style="font-size:12px;color:#0f766e;font-weight:700;letter-spacing:.5px">' + esc(S.etab && S.etab.nom || (S.settings && S.settings.hopital) || '') + ' · DOSSIER DE FACTURATION</div>' + identite(d, did, false) +
-      '<div style="margin:6px 0">' + enteteVenue(v) + (v.assur ? '<br>Assurance / mutuelle : <b>' + esc(v.assur.nom) + '</b> (' + v.assur.taux + ' %)' + (v.assur.num ? ' · n° adhérent ' + esc(v.assur.num) : '') : '') + '</div>' +
+      '<div style="margin:6px 0">' + enteteVenue(v) + (assursV(v).length ? '<br>Assurance(s) : ' + libAssur(v) : '') + '</div>' +
       '<h3 style="font-size:14px;margin:10px 0 4px">Actes réalisés</h3>' + actes(v) +
       '<h3 style="font-size:14px;margin:10px 0 4px">Facture</h3>' + tableFacture(v) +
       '<h3 style="font-size:14px;margin:10px 0 4px">Reçus de la caisse</h3>' + (R.length ? '<table class="ca-f" style="width:100%">' + R.map(function(r){ return '<tr><td>' + dateH(r.t) + '</td><td>Reçu n° ' + esc(r.n) + '</td><td>' + esc(r.mode) + '</td><td class="n">' + F(r.total) + '</td><td>' + esc(r.par) + '</td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucun reçu.</p>') +
@@ -294,7 +301,8 @@
   };
   function destinataires(did, v){
     var L = []; if(montants(v).cnamgs > 0 || D()[did].cnamgs) L.push('CNAMGS');
-    if(v.assur) L.push('Assurance : ' + v.assur.nom);
+    // SUPPRIME 0.9.9 : if(v.assur) L.push('Assurance : ' + v.assur.nom);
+    assursV(v).forEach(function(a){ if(a.id !== 'cnamgs') L.push('Assurance : ' + a.nom); });   // MODIFIE 0.9.9 : chaque assurance complémentaire (la CNAMGS est déjà proposée)
     L.push('Médecin traitant' + (v.medNom ? ' : ' + v.medNom : ''), 'Direction générale', 'Patient');
     return L;
   }

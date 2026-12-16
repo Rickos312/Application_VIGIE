@@ -70,20 +70,31 @@ const modalTxt = page => page.evaluate(() => (document.getElementById('modal') |
   await attendre(C, id => { const v = EN.venueDe(PP.ST.pts[id]); return PP.ST.pts[id].sal === 'caisse' && v && v.lignes.some(l => l.k === 'exam'); }, pid);
   await C.evaluate(id => PP.ouvrir(id), pid); await C.waitForTimeout(200);
   const tc = await modalTxt(C);
-  ok('Caisse : examen demandé, prescripteur, n° CNAMGS du patient, choix du tarif', /Prise de sang/.test(tc) && /Demandé par Dr Sylvie MINTSA/.test(tc) && /n° CNAMGS du patient : 123456789/.test(tc) && await C.evaluate(() => { const s = document.querySelector('#modal select.ca-tarif'); return !!s && s.options.length === 2 && /Sans CNAMGS : 10\s000/.test(s.options[0].text) && /Avec CNAMGS : 5\s000/.test(s.options[1].text); }));
+  // SUPPRIME 0.9.9 : ok('Caisse : examen demandé, prescripteur, n° CNAMGS du patient, choix du tarif', /Prise de sang/.test(tc) && /Demandé par Dr Sylvie MINTSA/.test(tc) && /n° CNA …
+  ok('Caisse : examen demandé, prescripteur, n° CNAMGS du patient, bouton des assurances (plus de choix du tarif à la main)', /Prise de sang/.test(tc) && /Demandé par Dr Sylvie MINTSA/.test(tc) && /n° CNAMGS du patient : 123456789/.test(tc) && await C.evaluate(() => !document.querySelector('#modal select.ca-tarif') && !!document.querySelector('#modal button[onclick^="CA.assurance"]')));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
+  await C.evaluate(id => CA.assurance(id), pid); await C.waitForTimeout(150);   // AJOUTE 0.9.9
+  ok('Fenêtre des assurances : CNAMGS 80 % en tête, cases à cocher, n° CNAMGS pré-rempli', await C.evaluate(() => { const c = [...document.querySelectorAll('.ca_asc')]; const n = document.querySelector('.ca_ascn[data-id="cnamgs"]'); return c.length >= 6 && c[0].value === 'cnamgs' && /CNAMGS \(80 %\)/.test(c[0].parentNode.textContent) && n && n.value === '123456789'; }));   // AJOUTE 0.9.9
   if(process.env.CAPTURES){ await C.evaluate(() => document.querySelector('#modal .ca-f').scrollIntoView()); await C.locator('#modal .ca-f').screenshot({path:process.env.CAPTURES + '/tarif_1_caisse.png'}); }
-  await C.evaluate(a => CA.tarif(a[0], a[1], 'avec'), [pid, l0.id]); await C.waitForTimeout(200);
+  // SUPPRIME 0.9.9 : await C.evaluate(a => CA.tarif(a[0], a[1], 'avec'), [pid, l0.id]); await C.waitForTimeout(200);
+  await C.evaluate(() => { document.querySelector('.ca_asc[value="cnamgs"]').checked = true; }); await C.evaluate(id => CA.assuranceOk(id), pid); await C.waitForTimeout(200);   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
   const l1 = await C.evaluate(a => EN.venueDe(PP.ST.pts[a[0]]).lignes.find(l => l.id === a[1]), [pid, l0.id]);
-  ok('Tarif avec CNAMGS : 5 000 F à payer, part CNAMGS 5 000 F, écrit dans le dossier du patient', l1.tarif === 'avec' && l1.mt === 5000 && l1.partC === 5000 && await C.evaluate(a => S.dossiers[a[0]].venues[0].lignes.find(l => l.id === a[1]).tarif === 'avec', [DID, l0.id]));
-  ok('Facture : reste 5 000 F et part CNAMGS affichée', /Reste 5\s000/.test(await modalTxt(C)) && /Part CNAMGS des examens \(à réclamer à la CNAMGS\) : 5\s000/.test(await modalTxt(C)));
-  ok('Journal : choix du tarif', await C.evaluate(() => S.journal.some(j => /Tarif avec CNAMGS pour Prise de sang \(5\s000/.test(j.txt))));
+  // SUPPRIME 0.9.9 : ok('Tarif avec CNAMGS : 5 000 F à payer, part CNAMGS 5 000 F, écrit dans le dossier du patient', l1.tarif === 'avec' && l1.mt === 5000 && l1.partC === 5000 && a …
+  ok('CNAMGS cochée : tarif CNAMGS 5 000 F, part CNAMGS 80 % = 4 000 F, 1 000 F à payer, écrit dans le dossier du patient', l1.tarif === 'avec' && l1.mt0 === 5000 && l1.partC === 4000 && l1.mt === 1000 && await C.evaluate(a => S.dossiers[a[0]].venues[0].lignes.find(l => l.id === a[1]).partC === 4000, [DID, l0.id]));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
+  // SUPPRIME 0.9.9 : ok('Facture : reste 5 000 F et part CNAMGS affichée', /Reste 5\s000/.test(await modalTxt(C)) && /Part CNAMGS des examens \(à réclamer à la CNAMGS\) : 5\s000/.te …
+  ok('Facture : reste 1 000 F, part CNAMGS affichée, CNAMGS dans les assurances', /Reste 1\s000/.test(await modalTxt(C)) && /Part CNAMGS \(à réclamer à la CNAMGS\) : 4\s000/.test(await modalTxt(C)) && /Assurance\(s\) : CNAMGS \(80 %\)/.test(await modalTxt(C)));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
+  // SUPPRIME 0.9.9 : ok('Journal : choix du tarif', await C.evaluate(() => S.journal.some(j => /Tarif avec CNAMGS pour Prise de sang \(5\s000/.test(j.txt))));
+  ok('Journal : assurance CNAMGS', await C.evaluate(() => S.journal.some(j => /Assurance\(s\) CNAMGS \(80 %\)/.test(j.txt))));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
   await C.evaluate(id => { document.getElementById('ca_mode').value = 'Mobile money'; CA.encaisser(id); }, pid); await C.waitForTimeout(300);
   const recu = await modalTxt(C);
-  ok('Reçu : examen « tarif CNAMGS », total payé 5 000 F, part CNAMGS 5 000 F', /Prise de sang \(tarif CNAMGS\)/.test(recu) && /Total payé5\s000/.test(recu.replace(/\s+F/g, ' F').replace('Total payé ', 'Total payé')) && /Part CNAMGS \(non payée par le patient\)/.test(recu));
-  ok('Reçu enregistré avec le tarif', await C.evaluate(() => { const r = S.caisse.recus[S.caisse.recus.length - 1], l = r.lignes.find(x => x.k === 'exam'); return l && l.tarif === 'avec' && l.partC === 5000 && l.ex === 'Prise de sang' && r.total === 5000; }));
+  // SUPPRIME 0.9.9 : ok('Reçu : examen « tarif CNAMGS », total payé 5 000 F, part CNAMGS 5 000 F', /Prise de sang \(tarif CNAMGS\)/.test(recu) && /Total payé5\s000/.test(recu.replac …
+  ok('Reçu : examen « tarif CNAMGS », total payé 1 000 F, part CNAMGS', /Prise de sang \(tarif CNAMGS\)/.test(recu) && /Total payé1\s000/.test(recu.replace(/\s+F/g, ' F').replace('Total payé ', 'Total payé')) && /Part CNAMGS \(non payée par le patient\)/.test(recu));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
+  // SUPPRIME 0.9.9 : ok('Reçu enregistré avec le tarif', await C.evaluate(() => { const r = S.caisse.recus[S.caisse.recus.length - 1], l = r.lignes.find(x => x.k === 'exam'); return …
+  ok('Reçu enregistré avec le tarif et la part CNAMGS', await C.evaluate(() => { const r = S.caisse.recus[S.caisse.recus.length - 1], l = r.lignes.find(x => x.k === 'exam'); return l && l.tarif === 'avec' && l.partC === 4000 && l.ex === 'Prise de sang' && r.total === 1000; }));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
   await C.evaluate(id => { closeM(); PP.ouvrir(id); }, pid); await C.waitForTimeout(200);
-  ok('Ligne payée : tarif affiché, plus de choix possible', /Tarif avec CNAMGS \(part CNAMGS 5\s000/.test(await modalTxt(C)) && await C.evaluate(() => !document.querySelector('#modal select.ca-tarif')));
-  ok('Ligne payée : tarif non modifiable', await C.evaluate(a => { CA.tarif(a[0], a[1], 'sans'); return EN.venueDe(PP.ST.pts[a[0]]).lignes.find(l => l.id === a[1]).mt === 5000; }, [pid, l0.id]));
+  // SUPPRIME 0.9.9 : ok('Ligne payée : tarif affiché, plus de choix possible', /Tarif avec CNAMGS \(part CNAMGS 5\s000/.test(await modalTxt(C)) && await C.evaluate(() => !document.q …
+  ok('Ligne payée : tarif et part CNAMGS affichés, pas de choix', /Tarif avec CNAMGS/.test(await modalTxt(C)) && /Part CNAMGS : 4\s000/.test(await modalTxt(C)) && await C.evaluate(() => !document.querySelector('#modal select.ca-tarif')));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
+  // SUPPRIME 0.9.9 : ok('Ligne payée : tarif non modifiable', await C.evaluate(a => { CA.tarif(a[0], a[1], 'sans'); return EN.venueDe(PP.ST.pts[a[0]]).lignes.find(l => l.id === a[1] …
+  ok('Ligne payée : inchangée si on retire la CNAMGS', await C.evaluate(a => { CA.assuranceOk(a[0], []); const l = EN.venueDe(PP.ST.pts[a[0]]).lignes.find(l => l.id === a[1]); const r = l.mt === 1000 && l.partC === 4000; CA.assuranceOk(a[0], ['cnamgs'], ['123456789']); closeM(); return r; }, [pid, l0.id]));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
   await C.evaluate(id => { closeM(); PP.demander(id, 'x:labo'); }, pid); await C.waitForTimeout(300);
   ok('Caisse → laboratoire sans redemander l\'examen', await C.evaluate(id => PP.ST.pts[id].sal === 'x:labo', pid));
 
@@ -91,27 +102,37 @@ const modalTxt = page => page.evaluate(() => (document.getElementById('modal') |
   await C.evaluate(id => { const p = PP.ST.pts[id]; p.etapes.push({s:'hospit', t0:Date.now() - 2 * 864e5 - 3600e3, t1:0, pc:0}); PP.I.ecrire(p); }, pid);   // 2 nuits passées en hospitalisation (simulées)
   await C.evaluate(id => { CA.nuits(id); document.getElementById('ca_lit').value = 'vip'; CA.nuitsOk(id); CA.soin(id); document.getElementById('ca_sl').value = 'Pansement'; CA.soinOk(id); }, pid); await C.waitForTimeout(200);
   const hn = await C.evaluate(id => EN.venueDe(PP.ST.pts[id]).lignes.filter(l => l.k === 'nuit' || l.k === 'soin').map(l => [l.k, l.nb, l.ts, l.ta, l.tarif, l.mt]), pid);
-  ok('Nuits VIP et soin facturés avec leurs deux tarifs, « sans prise en charge » par défaut : ' + JSON.stringify(hn), JSON.stringify(hn) === JSON.stringify([['nuit', 2, 50000, 36000, 'sans', 50000], ['soin', 1, 5000, 3000, 'sans', 5000]]));
+  // SUPPRIME 0.9.9 : ok('Nuits VIP et soin facturés avec leurs deux tarifs, « sans prise en charge » par défaut : ' + JSON.stringify(hn), JSON.stringify(hn) === JSON.stringify([['nu …
+  ok('Nuits VIP et soin : tarif avec prise en charge automatique (CNAMGS cochée), 80 % pris par la CNAMGS : ' + JSON.stringify(hn), JSON.stringify(hn) === JSON.stringify([['nuit', 2, 50000, 36000, 'avec', 7200], ['soin', 1, 5000, 3000, 'avec', 600]]));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
   await C.evaluate(id => PP.ouvrir(id), pid); await C.waitForTimeout(150);
-  ok('Facture : choix « Sans / Avec prise en charge CNAMGS » sur la nuit et le soin', await C.evaluate(() => { const s = [...document.querySelectorAll('#modal select.ca-tarif')]; return s.length === 2 && s.every(x => /Sans prise en charge/.test(x.options[0].text) && /Avec prise en charge CNAMGS/.test(x.options[1].text)); }));
+  // SUPPRIME 0.9.9 : ok('Facture : choix « Sans / Avec prise en charge CNAMGS » sur la nuit et le soin', await C.evaluate(() => { const s = [...document.querySelectorAll('#modal sel …
+  ok('Facture : pas de choix à la main sur la nuit et le soin', await C.evaluate(() => !document.querySelector('#modal select.ca-tarif')));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
   const ln = await C.evaluate(id => EN.venueDe(PP.ST.pts[id]).lignes.filter(l => l.k === 'nuit' || l.k === 'soin').map(l => l.id), pid);
-  await C.evaluate(a => { CA.tarif(a[0], a[1], 'avec'); CA.tarif(a[0], a[2], 'avec'); }, [pid, ln[0], ln[1]]); await C.waitForTimeout(150);
-  ok('Avec prise en charge : 36 000 F + 3 000 F à payer, part CNAMGS 14 000 + 2 000 F', await C.evaluate(a => { const L = EN.venueDe(PP.ST.pts[a[0]]).lignes; const n = L.find(l => l.id === a[1]), s = L.find(l => l.id === a[2]); return n.mt === 36000 && n.partC === 14000 && s.mt === 3000 && s.partC === 2000; }, [pid, ln[0], ln[1]]));
-  ok('Facture : part CNAMGS de l\'hospitalisation affichée (16 000 F)', /Part CNAMGS de l'hospitalisation, nuits et soins \(à réclamer à la CNAMGS\) : 16\s000/.test(await modalTxt(C)));
-  ok('Le médecin ne choisit pas le tarif d\'une nuit', await M.evaluate(a => { CA.tarif(a[0], a[1], 'sans'); return true; }, [pid, ln[0]]) && await C.evaluate(a => EN.venueDe(PP.ST.pts[a[0]]).lignes.find(l => l.id === a[1]).tarif === 'avec', [pid, ln[0]]));
+  // SUPPRIME 0.9.9 : await C.evaluate(a => { CA.tarif(a[0], a[1], 'avec'); CA.tarif(a[0], a[2], 'avec'); }, [pid, ln[0], ln[1]]); await C.waitForTimeout(150);
+  // SUPPRIME 0.9.9 : ok('Avec prise en charge : 36 000 F + 3 000 F à payer, part CNAMGS 14 000 + 2 000 F', await C.evaluate(a => { const L = EN.venueDe(PP.ST.pts[a[0]]).lignes; cons …
+  ok('Avec prise en charge : 7 200 F + 600 F à payer, part CNAMGS 28 800 + 2 400 F', await C.evaluate(a => { const L = EN.venueDe(PP.ST.pts[a[0]]).lignes; const n = L.find(l => l.id === a[1]), s = L.find(l => l.id === a[2]); return n.mt === 7200 && n.partC === 28800 && s.mt === 600 && s.partC === 2400; }, [pid, ln[0], ln[1]]));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
+  // SUPPRIME 0.9.9 : ok('Facture : part CNAMGS de l\'hospitalisation affichée (16 000 F)', /Part CNAMGS de l'hospitalisation, nuits et soins \(à réclamer à la CNAMGS\) : 16\s000/.te …
+  ok('Facture : part CNAMGS de toute la venue affichée (4 000 + 28 800 + 2 400 = 35 200 F)', /Part CNAMGS \(à réclamer à la CNAMGS\) : 35\s200/.test(await modalTxt(C)));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
+  // SUPPRIME 0.9.9 : ok('Le médecin ne choisit pas le tarif d\'une nuit', await M.evaluate(a => { CA.tarif(a[0], a[1], 'sans'); return true; }, [pid, ln[0]]) && await C.evaluate(a = …
+  ok('Le médecin ne change pas les assurances', await M.evaluate(id => { CA.assuranceOk(id, []); return true; }, pid) && await C.evaluate(a => EN.venueDe(PP.ST.pts[a[0]]).lignes.find(l => l.id === a[1]).tarif === 'avec', [pid, ln[0]]));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
   await C.evaluate(id => { document.getElementById('ca_mode').value = 'Espèces'; CA.encaisser(id); }, pid); await C.waitForTimeout(200);
   const rh = await modalTxt(C);
   ok('Reçu : « (prise en charge CNAMGS) » et part CNAMGS non payée par le patient', /prise en charge CNAMGS/.test(rh) && /Part CNAMGS \(non payée par le patient\)/.test(rh));
-  ok('Reçu enregistré : nuits (2, VIP) et soin avec tarif et part CNAMGS', await C.evaluate(() => { const r = S.caisse.recus[S.caisse.recus.length - 1], n = r.lignes.find(l => l.k === 'nuit'), s = r.lignes.find(l => l.k === 'soin'); return n && n.tarif === 'avec' && n.partC === 14000 && n.nb === 2 && n.lit === 'vip' && s && s.partC === 2000; }));
+  // SUPPRIME 0.9.9 : ok('Reçu enregistré : nuits (2, VIP) et soin avec tarif et part CNAMGS', await C.evaluate(() => { const r = S.caisse.recus[S.caisse.recus.length - 1], n = r.lig …
+  ok('Reçu enregistré : nuits (2, VIP) et soin avec tarif et part CNAMGS', await C.evaluate(() => { const r = S.caisse.recus[S.caisse.recus.length - 1], n = r.lignes.find(l => l.k === 'nuit'), s = r.lignes.find(l => l.k === 'soin'); return n && n.tarif === 'avec' && n.partC === 28800 && n.nb === 2 && n.lit === 'vip' && s && s.partC === 2400; }));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
   await C.evaluate(() => closeM());
 
   // ---------- clôture de caisse : bilan des examens
   await C.evaluate(() => CA.cloture()); await C.waitForTimeout(200);
   const tcl = await modalTxt(C);
-  ok('Clôture : tableau des examens (Prise de sang, avec CNAMGS, 1, 5 000 F, part 5 000 F)', /Examens/.test(tcl) && /Prise de sangAvec CNAMGS15\s000\sF5\s000/.test(tcl.replace(/ F/g, ' F')) || /Prise de sang.*Avec CNAMGS.*1.*5\s000.*5\s000/.test(tcl));
+  // SUPPRIME 0.9.9 : ok('Clôture : tableau des examens (Prise de sang, avec CNAMGS, 1, 5 000 F, part 5 000 F)', /Examens/.test(tcl) && /Prise de sangAvec CNAMGS15\s000\sF5\s000/.tes …
+  ok('Clôture : tableau des examens (Prise de sang, avec CNAMGS, 1, 1 000 F, part 4 000 F)', /Prise de sang.*Avec CNAMGS.*1.*1\s000.*4\s000/.test(tcl));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
   await C.evaluate(() => { document.getElementById('ca_esp').value = '15000'; CA.clotureOk(); }); await C.waitForTimeout(300);
-  ok('Clôture enregistrée avec le bilan des examens', await C.evaluate(() => { const k = S.caisse.clotures[0], x = (k.ex || [])[0]; return x && x.ex === 'Prise de sang' && x.tarif === 'avec' && x.nb === 1 && x.mt === 5000 && x.partC === 5000; }));
-  ok('Clôture : bilan de l\'hospitalisation (2 nuits VIP avec prise en charge 36 000 F, part 14 000 F ; 1 soin 3 000 F, part 2 000 F)', await C.evaluate(() => { const h = S.caisse.clotures[0].hosp || []; const n = h.find(x => x.ex === 'Nuit en lit VIP'), s = h.find(x => x.ex === 'Soin infirmier'); return n && n.tarif === 'avec' && n.nb === 2 && n.mt === 36000 && n.partC === 14000 && s && s.mt === 3000 && s.partC === 2000; }));   // AJOUTE (14/12/2026)
+  // SUPPRIME 0.9.9 : ok('Clôture enregistrée avec le bilan des examens', await C.evaluate(() => { const k = S.caisse.clotures[0], x = (k.ex || [])[0]; return x && x.ex === 'Prise de …
+  ok('Clôture enregistrée avec le bilan des examens', await C.evaluate(() => { const k = S.caisse.clotures[0], x = (k.ex || [])[0]; return x && x.ex === 'Prise de sang' && x.tarif === 'avec' && x.nb === 1 && x.mt === 1000 && x.partC === 4000; }));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
+  // SUPPRIME 0.9.9 : ok('Clôture : bilan de l\'hospitalisation (2 nuits VIP avec prise en charge 36 000 F, part 14 000 F ; 1 soin 3 000 F, part 2 000 F)', await C.evaluate(() => { c …
+  ok('Clôture : bilan de l\'hospitalisation (2 nuits VIP avec prise en charge 7 200 F, part 28 800 F ; 1 soin 600 F, part 2 400 F)', await C.evaluate(() => { const h = S.caisse.clotures[0].hosp || []; const n = h.find(x => x.ex === 'Nuit en lit VIP'), s = h.find(x => x.ex === 'Soin infirmier'); return n && n.tarif === 'avec' && n.nb === 2 && n.mt === 7200 && n.partC === 28800 && s && s.mt === 600 && s.partC === 2400; }));   // MODIFIE 0.9.9 : CNAMGS cochée (80 % du tarif CNAMGS)
+  ok('Clôture : CNAMGS dans « Part des assurances par organisme » (35 200 F)', await C.evaluate(() => { const a = (S.caisse.clotures[0].assur || []).find(o => o.org === 'CNAMGS'); return !!a && a.partA === 35200; }));   // AJOUTE 0.9.9
   ok('Clôture imprimable : examens inclus', /Examens/.test(await modalTxt(C)) && /Part CNAMGS/.test(await modalTxt(C)));
   await C.evaluate(() => closeM()); await C.waitForTimeout(3500);
 
