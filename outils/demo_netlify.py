@@ -31,7 +31,9 @@ export async function signOut(auth){ auth.currentUser=null; }
 """
 # Base de démonstration : une seule requête groupée toutes les 1,5 s pour tous les documents suivis (6 s si l'onglet est caché)
 FS_MOD = r"""// VIGIE démonstration : remplace Firestore par la base de démonstration partagée (/api/fs)
-async function fsA(op,a,b,c){const r=await fetch('/api/fs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,a:a===undefined?null:a,b:b===undefined?null:b,c:c===undefined?null:c}),cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.erreur||'base de démonstration');return j.r;}
+// SUPPRIME 0.9.9 : même fonction sans délai maximal (une requête sans réponse arrêtait la mise à jour automatique)
+// MODIFIE 0.9.9 : délai maximal de 20 s par requête, la mise à jour automatique reprend toujours
+async function fsA(op,a,b,c){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);try{const r=await fetch('/api/fs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,a:a===undefined?null:a,b:b===undefined?null:b,c:c===undefined?null:c}),cache:'no-store',signal:ac.signal});const j=await r.json();if(!r.ok)throw new Error(j.erreur||'base de démonstration');return j.r;}finally{clearTimeout(to);}}
 export function getFirestore(app){return {app};}
 export function doc(db,c,id){return {path:c+'/'+id,id};}
 export function deleteField(){return {__op:'del'};}

@@ -43,7 +43,7 @@ async function boite(p, re){ return p.evaluate(async r => { VIEW = 'msg'; render
   ok('DAF : signature électronique (nom, date, empreinte ' + (sg.s && sg.s.emp) + ')', !!sg.s && /Je soussigné/.test(sg.t) && !!sg.s.emp);
   await DA.screenshot({path:CAP + '03_signe_daf.png'});
   const env = await DA.evaluate(a => { const v = S.dossiers[a[0]].venues.find(x => x.id === a[1]); return AR.envoyerOk(a[0], a[1], ['Médecin traitant : ' + v.medNom, 'Direction générale', 'CNAMGS'], 'Courrier'); }, [DID, VID]);
-  ok('DAF : envoi au médecin traitant, à la DG (VIGIE) et à la CNAMGS (courrier)', !!env && env.length === 3 && env[0].mode === 'Messagerie VIGIE' && env[2].mode === 'Courrier');
+  ok('DAF : envoi au médecin traitant, à la DG (VIGIE) et à la CNAMGS (courrier)', !!env && env.length >= 3 && env[env.length - 3].mode === 'Messagerie VIGIE' && env[env.length - 1].mode === 'Courrier');   // MODIFIE : les envois s'ajoutent à chaque exécution du test
   const impF = await DA.evaluate(() => { let h = ''; const i0 = EN.imprimer; EN.imprimer = x => { h = x; }; const bt = document.querySelector('#modal button[onclick*="ar_fac"]'); if(bt) bt.click(); EN.imprimer = i0; return h; });
   ok('DAF : impression du dossier de facturation signé', /DOSSIER DE FACTURATION/.test(impF) && /Signé électroniquement/.test(impF));
   await DA.evaluate(() => { closeM(); VIEW = 'dpat'; render(); });
