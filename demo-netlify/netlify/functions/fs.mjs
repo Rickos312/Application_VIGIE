@@ -67,7 +67,7 @@ async function operation(st, op, a, b, c){
 }
 const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const POSTES = { admin: "Administrateur (création des comptes, tarifs)", dg: "Directeur général", enrolement: "Enrôlement (accueil et bureau d'admission)", caisse: "Caisse", medecin: "Médecin", infirmier: "Infirmier (prise des paramètres)", examen: "Laboratoire / imagerie", hospit: "Hospitalisation", pharma: "Pharmacie", daf: "DAF (validation des annulations, recettes)" };
+const POSTES = { admin: "Administrateur (création des comptes, tarifs)", dg: "Directeur général", enrolement: "Enrôlement (accueil et bureau d'admission)", caisse: "Caisse", medecin: "Médecin", infirmier: "Infirmier (prise des paramètres)", examen: "Laboratoire / imagerie", hospit: "Hospitalisation", pharma: "Pharmacie", daf: "DAF (validation des annulations, recettes)", facturation: "Responsable de facturation" };   // MODIFIE 0.9.9 : + Responsable de facturation (le reste de la ligne est inchangé)
 function page(msg){
   const L = COMPTES.comptes.map(c => `<tr><td>${esc(POSTES[c.role] || c.role)}${c.ordre ? `<br><small>N° d'Ordre ${esc(c.ordre)}</small>` : ""}</td><td>${esc(c.nom)}</td><td><code>${esc(c.login)}</code></td></tr>`).join("");
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>VIGIE · Démonstration</title>
