@@ -143,6 +143,8 @@ import patches_097   # AJOUTE 0.9.7 : reconnaissance faciale (visage illisible n
 h = patches_097.appliquer(h)   # AJOUTE 0.9.7
 import patches_098   # AJOUTE 0.9.8 : comptes en arborescence, plus de formule ni de paiement, anciens formulaires de comptes supprimes : voir patches_098.py
 h = patches_098.appliquer(h)   # AJOUTE 0.9.8
+import patches_099   # AJOUTE 0.9.9 : messagerie, messages automatiques de niveau « info » : voir patches_099.py
+h = patches_099.appliquer(h)   # AJOUTE 0.9.9
 h = h.replace('</head>', '<style>\n' + css + '</style>\n</head>', 1)
 # MODIFIE 0.9.8 : + js9 (comptes.js), charge en dernier (avant : js8 en dernier)
 h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5, js6, js7, js8, js9, js10, js11, js12, js13, js14, js15, js16, js17, js18)) + '</body>', 1)   # MODIFIE (0.9.9) : + archives.js ; MODIFIE (3.4) : + rapports.js ; MODIFIE 0.9.8 : + enrolement.js, caisse.js, dossier.js (etape 2) ; MODIFIE (14/12/2026) : + transport.js, tickets.js ; + rdv.js (cahier des charges 3.1), traitements.js (3.2)

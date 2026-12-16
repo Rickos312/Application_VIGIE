@@ -3,6 +3,8 @@
 <!-- AJOUTE 0.9.9 -->
 ## Fait dans la 0.9.9 (branche `vigie-0.9.9`, partie de `vigie-0.9.8-comptes` au commit 0eac827)
 
+- AJOUTE 0.9.9 : `src/patches_099.py` corrige la messagerie (niveau « info » inconnu de `NIV`, la page Messages s'arrêtait). Contrôle ajouté dans `tests/t_facturation.js` (43 contrôles). Démo de test mise à jour sans remise à zéro, compte `facturation` ajouté par l'administrateur ; test en conditions réelles : script `outils/test_demo_099.js`.
+
 | Fichier | Contenu |
 |---|---|
 | `src/archives.js` (nouveau) | Dossier patient archivé à 3 endroits (menu « Dossiers patients ») : médecin traitant (dossier médical complet, impression, rendez-vous), DAF et responsable de facturation (actes, facture, reçus, sans contenu clinique). Module « Facturation » : tableau de bord, filtres, manquants automatiques et manuels, compilation (responsable de facturation), signature électronique avec empreinte de contrôle et envoi (DAF), relance de la caisse, impression. Données : `v.fac` dans chaque venue. |

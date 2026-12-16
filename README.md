@@ -9,6 +9,8 @@ VIGIE montre en temps réel ce qui se passe dans un établissement de santé : q
 ## Nouveautés de la 0.9.9 : dossiers patients archivés et facturation (16 décembre 2026)
 
 <!-- AJOUTE 0.9.9 (demande d'Eric du 16/12/2026) : module src/archives.js, test tests/t_facturation.js -->
+**Correction (messagerie)** : les messages automatiques de niveau « info » (rendez-vous, résultats, transport, facturation) bloquaient l'affichage de la page Messages ; ils s'affichent désormais comme des messages normaux (`src/patches_099.py`). Défaut trouvé par le test en conditions réelles sur la démo de test.   <!-- AJOUTE 0.9.9 -->
+
 **Dossier patient archivé, consultable à 3 endroits** (menu **Dossiers patients**). Une venue est « En cours » jusqu'à la sortie du patient, puis « Archivée ».
 
 | Qui | Ce qu'il voit | Ce qu'il peut faire |

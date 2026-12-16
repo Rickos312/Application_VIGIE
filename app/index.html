@@ -5873,7 +5873,7 @@ function exportRetards(){
   ICON.msg = '<path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2zm3 5v2h10V9zm0 4v2h7v-2z"/>';
   var ROLE_MSG = window.ROLE_MSG = {admin:'Administrateur', dg:'Direction générale', drh:'Ressources humaines', chef:'Chef de service', major:'Major de service'};
   var NIV = {normal:{nom:'Normal', c:'#1f9d55'}, prio:{nom:'Prioritaire', c:'#d99a00'}, urgent:{nom:'Urgent', c:'#d63b3b'}};
-  function niveau(m){ return m.niv || (m.urgent ? 'urgent' : 'normal'); }
+  function niveau(m){ var n = m.niv || (m.urgent ? 'urgent' : 'normal'); return NIV[n] ? n : 'normal'; }   // MODIFIE 0.9.9 : niveau inconnu (« info » des messages automatiques) = normal
 
   function hopId(){ return (S && S.etab && S.etab.nom) ? normaliser(S.etab.nom) : ''; }
   function actifs(){ return (S && S.comptes || []).filter(function(c){ return c.actif !== false; }); }
