@@ -13812,7 +13812,8 @@ function exportRetards(){
     });
     return Object.keys(m).map(function(k){ return m[k]; }).sort(function(a, b){ return b.q - a.q; });
   }
-  function achats(dep, p){ return DB().mvts.filter(function(x){ return x.q > 0 && x.dep === dep && x.type === 'entree' && periode(x.t, p); }).reduce(function(s, x){ return s + x.q * (+x.pa || +((art(x.art) || {}).pa) || 0); }, 0); }
+  // MODIFIE 1.0 (après la mise en ligne) : le stock de départ d'un article n'est pas un achat
+  function achats(dep, p){ return DB().mvts.filter(function(x){ return x.q > 0 && x.dep === dep && x.type === 'entree' && x.motif !== 'Stock de départ' && periode(x.t, p); }).reduce(function(s, x){ return s + x.q * (+x.pa || +((art(x.art) || {}).pa) || 0); }, 0); }
   function valeur(dep){ return artsDe(dep).reduce(function(s, a){ return s + Math.max(0, qteArt(a.id)) * (+a.pa || 0); }, 0); }
   function medsDus(){   // médicaments chiffrés par la pharmacie et pas encore payés à la caisse
     var t = 0, n = 0;
