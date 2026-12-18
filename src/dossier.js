@@ -67,7 +67,7 @@
   function estPharma(did, v){ return role() === 'pharma' && !!v && dansMaSalle(did, v); }
   DM.droits = function(did, vid){
     var v = venue(did, vid), m = estMedecinDe(did, v), s = estSoignant(did, v), x = estExamen(did, v), ph = estPharma(did, v);
-    return {tout:m, params:m || s, ecrireParams:m || s, ords:m || s || ph, allergies:m || s || ph, resultats:x, aucun:!(m || s || x || ph)};
+    return {tout:m, params:m || s, ecrireParams:m || s, ords:m || s || ph, allergies:m || s || ph || x, resultats:x, clinique:x, aucun:!(m || s || x || ph)};   // MODIFIE 1.0 : + clinique (le laboratoire et l'imagerie lisent les paramètres et l'examen clinique, sans les modifier) ; allergies aussi pour eux
   };
   function tracer(did, quoi){   // journal des accès au dossier médical (100 derniers)
     var d = D()[did]; if(!d || !USER) return;
@@ -195,6 +195,24 @@
   }
   DM.resumeParams = function(m){ return resumeParams(m); };   // AJOUTE (cahier des charges §3.2) : utilisé par l'historique du patient (traitements.js)
   function derniers(v){ return v && v.params && v.params.length ? v.params[v.params.length - 1] : null; }
+  /* AJOUTE 1.0 (18/12/2026) : RENSEIGNEMENTS CLINIQUES POUR LE LABORATOIRE ET L'IMAGERIE
+     Le service qui réalise l'examen lit (sans les modifier) les derniers paramètres du patient
+     (poids, tension, température, glycémie…) et l'examen clinique du médecin (motif, examen
+     clinique, diagnostic), pour ajuster ses dosages et ses réactifs. Lecture tracée. */
+  function cliniqueLabo(did, v){
+    var d = D()[did] || {}, c = (v.cs || []).slice(-1)[0], m = derniers(v);
+    var h = '<div class="dm-s dm-cl" style="margin-top:10px"><b>Renseignements cliniques</b> <span class="mute" style="font-size:11px">(lecture seule, transmis par le médecin)</span>' +
+      '<div style="margin-top:4px">' + allergiesHTML(d) + '</div>' +
+      '<div style="margin-top:4px"><b>Paramètres :</b> ' + resumeParams(m) + '</div>';
+    if(c){
+      [['motif', 'Motif'], ['exam', 'Examen clinique'], ['diag', 'Diagnostic']].forEach(function(k){ if(c[k[0]]) h += '<div style="margin-top:4px"><b>' + k[1] + ' :</b> ' + nl(c[k[0]]) + '</div>'; });
+      h += '<div class="mute" style="font-size:11px">' + esc(c.medNom || '') + ' · ' + dateH(c.t) + '</div>';
+    } else h += '<div class="mute" style="font-size:12px;margin-top:4px">Pas encore d\'examen clinique saisi par le médecin.</div>';
+    var pp0 = patient(did), dm = (v.dem || []).filter(function(x){ return x.rc && (!pp0 || x.svc === pp0.sal); }).slice(-1)[0];   // renseignements destinés à ce service
+    if(dm) h += '<div style="margin-top:4px"><b>Renseignements du prescripteur :</b> ' + nl(dm.rc) + '</div>';
+    return h + '</div>';
+  }
+  DM.cliniqueLabo = function(did, vid){ var v = venue(did, vid); if(!v || !DM.droits(did, vid).clinique) return ''; tracer(did, 'clinique'); return cliniqueLabo(did, v); };   // SÉCURITÉ : service d'examen du patient seulement
   DM.params = function(did, vid){
     var v = venue(did, vid); if(!v) return;
     if(!DM.droits(did, vid).ecrireParams) return toast('Seuls l\'infirmier et le médecin du patient prennent ses paramètres.');   // SÉCURITÉ
@@ -426,7 +444,8 @@
      ========================================================= */
   function noterDemande(p, dest, ex){
     var v = EN.venueDe(p); if(!v || role() !== 'medecin' || !ex || !ex.length) return;
-    v.dem = v.dem || []; v.dem.push({id:'x' + uid(), svc:dest, ex:ex.slice(), t:maint(), par:USER.nom, parLogin:USER.login});
+    v.dem = v.dem || []; v.dem.push({id:'x' + uid(), svc:dest, ex:ex.slice(), t:maint(), par:USER.nom, parLogin:USER.login, rc:I.rcDemande || ''});   // MODIFIE 1.0 : + rc (renseignements cliniques du prescripteur)
+    I.rcDemande = '';   // AJOUTE 1.0 : une seule fois
   }
   var exCaisse0 = H.examensCaisse;
   if(exCaisse0) H.examensCaisse = function(id, dest, ex, prec){ var p = I.ST.pts[id]; if(p) noterDemande(p, dest, ex); return exCaisse0.apply(this, arguments); };
@@ -444,7 +463,7 @@
     var p = I.ST.pts[pid], v = EN.venueDe(p); if(!p || !v) return;
     if(!estExamen(p.dossier, v)) return toast('Seul le service qui réalise l\'examen saisit ses résultats.');   // SÉCURITÉ
     var ex = (p.ex && p.ex.length ? p.ex : ['Examen']), pour = prescripteur(v, p.sal, ex), c = compte(pour);
-    modal('Résultats : ' + esc(I.nomSalle(p.sal)), entete(p.dossier, v) +
+    modal('Résultats : ' + esc(I.nomSalle(p.sal)), entete(p.dossier, v) + DM.cliniqueLabo(p.dossier, v.id) +   // MODIFIE 1.0 : + renseignements cliniques (paramètres, examen clinique)
       '<div class="dm-f">' + ex.map(function(x, i){ return '<label>' + esc(x) + '<textarea class="dm_rv" data-ex="' + esc(x) + '" rows="2" maxlength="2000" placeholder="Résultat, valeurs et unités"></textarea></label>'; }).join('') +
       '<label>Compte rendu<textarea id="dm_rcr" rows="4" maxlength="6000"></textarea></label>' +
       '<label>Fichiers (PDF, JPG, PNG ; 2 Mo au plus chacun)<input type="file" id="dm_rf" multiple accept="application/pdf,image/jpeg,image/png,image/webp"></label></div>' +
@@ -529,6 +548,7 @@
         if(agir && t === 'param' && (v.params || []).length){ var dst = salleMedecin(v); if(dst) av += '<button class="btn pri" onclick="closeM();PP.demander(\'' + p.id + '\',\'' + dst + '\')">Envoyer vers ' + esc(I.nomSalle(dst)) + '</button>'; }
       } else if(dr.resultats){
         var mes = (v.res || []).filter(function(x){ return x.svc === p.sal; });
+        c += DM.cliniqueLabo(did, v.id);   // AJOUTE 1.0 : paramètres et examen clinique visibles du laboratoire
         c += '<div class="dm-s" style="margin-top:10px"><b>Examens demandés :</b> ' + esc((p.ex || []).join(', ') || '—') + (mes.length ? '<div style="margin-top:6px">' + mes.map(function(x){ return 'Résultats envoyés à ' + I.heure(x.t) + ' par ' + esc(x.par) + (x.fics.length ? ' (' + x.fics.length + ' fichier' + (x.fics.length > 1 ? 's' : '') + ')' : ''); }).join('<br>') + '</div>' : '') + '</div>';
         if(agir) av += '<button class="btn' + (mes.length ? '' : ' pri') + '" onclick="DM.resultats(\'' + p.id + '\')">Saisir les résultats</button>';
       } else if(dr.ords && (v.ords || []).length){

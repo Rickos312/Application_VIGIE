@@ -6244,7 +6244,7 @@ function exportRetards(){
      ========================================================= */
   var PP = window.PP = {};
   var H = PP.H = {};   // AJOUTE 0.9.8 : points d'accroche (enrolement.js, caisse.js)
-  var VERSION = '0.9.9';   // MODIFIE 0.9.9 (avant : 0.9.8)
+  var VERSION = '1.0';   // MODIFIE 1.0 : VIGIE 1 (avant : 0.9.9)
   var FB_VER = '10.14.1';
   // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
   var FB_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;
@@ -6692,6 +6692,7 @@ function exportRetards(){
       '<p style="margin-top:0"><b>' + esc(p.nom) + '</b> · n° ' + esc(p.num) + '</p><p class="mute" style="font-size:13px">Cochez le ou les examens. Seul le titre est affiché au service, jamais de détail médical.</p>' +
       '<div class="pp-chk">' + s.ex.map(function(x, i){ return '<label><input type="checkbox" name="pp_ex" value="' + esc(x) + '"' + (i === 0 && s.ex.length === 1 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>' +
       '<label class="pp-cfg" style="display:block">Précision (facultatif, par exemple « de la tête »)<input type="text" id="pp_exp" maxlength="30"></label>' +
+      (USER && USER.role === 'medecin' && window.DM ? '<label class="pp-cfg" style="display:block">Renseignements cliniques pour le service (facultatif ; vus seulement par le service qui fait l\'examen)<textarea id="pp_exrc" maxlength="500" rows="2" style="width:100%" placeholder="Ex. : diabétique sous insuline, à jeun depuis 8 h"></textarea></label>' : '') +   // AJOUTE 1.0 : renseignements cliniques au laboratoire / à l'imagerie
       (H.examensCaisse && salle('caisse') && p.dossier && typeDe(p.sal) !== 'caisse' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="pp_excaisse" checked> Le patient passe d\'abord à la caisse pour payer ses examens</label>' : ''),   // AJOUTE 0.9.8
       '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="PP.examensOk(\'' + id + '\',\'' + dest + '\')">Envoyer au ' + (dest === 'x:img' ? 'service d\'imagerie' : 'laboratoire') + '</button>');
   }
@@ -6699,6 +6700,7 @@ function exportRetards(){
     var ex = Array.prototype.map.call(document.querySelectorAll('input[name="pp_ex"]:checked'), function(x){ return x.value; });
     if(!ex.length) return toast('Cochez au moins un examen.');
     var pr = (document.getElementById('pp_exp') || {}).value || '';
+    PP.I.rcDemande = String((document.getElementById('pp_exrc') || {}).value || '').trim().slice(0, 500);   // AJOUTE 1.0 : renseignements cliniques, notés avec la demande (dossier.js)
     if(pr.trim()) ex = ex.map(function(x, i){ return i === ex.length - 1 ? x + ' ' + pr.trim() : x; });
     var cs = document.getElementById('pp_excaisse');   // AJOUTE 0.9.8 : paiement des examens avant le laboratoire
     if(cs && cs.checked && H.examensCaisse){ closeM(); return H.examensCaisse(id, dest, ex, pr.trim()); }   // AJOUTE 0.9.8
@@ -8559,7 +8561,8 @@ function exportRetards(){
       var id = idHop(); if(!id || ERGI.envoyees >= 20) return;
       msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg] || /permission-denied|insufficient permissions/i.test(msg)) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
       // SUPPRIME 0.9.9 : ancienne ligne identique avec version:'0.9.8'
-      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'0.9.9', nav:String(navigator.userAgent).slice(0, 160)};   // MODIFIE 0.9.9 : version (avant : 0.9.8)
+      // SUPPRIME 1.0 : ancienne ligne identique avec version:'0.9.9'
+      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'1.0', nav:String(navigator.userAgent).slice(0, 160)};   // MODIFIE 1.0 : version (avant : 0.9.9)
       PP.fb().then(function(f){ return f.fs.setDoc(f.fs.doc(f.db, 'ergi_erreurs', id + '--' + Date.now() + '--' + Math.random().toString(36).slice(2, 8)), o); }).catch(function(){});
     }catch(e){}
   }
@@ -8821,7 +8824,7 @@ function exportRetards(){
         Organisation du parcours).
      Méthode : ajout par-dessus (chargé en dernier), le code d'origine n'est pas modifié.
      ========================================================= */
-  var VERSION = '0.9.9';   // MODIFIE 0.9.9 (avant : 0.9.8)
+  var VERSION = '1.0';   // MODIFIE 1.0 : VIGIE 1 (avant : 0.9.9)
 
   /* ---------------------------------------------------------------- utilitaires */
   function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
@@ -9053,7 +9056,7 @@ function exportRetards(){
    ========================================================= */
 (function(){   // AJOUTE : module isolé (aucune variable globale sauf window.OF)
   'use strict';   // AJOUTE : mode strict
-  var VERSION = '0.9.9';   // MODIFIE 0.9.9 : numéro de version affiché (avant : 0.9.8)
+  var VERSION = '1.0';   // MODIFIE 1.0 : VIGIE 1 (avant : 0.9.9)
   var OF = window.OF = {};   // AJOUTE : fonctions appelées depuis les boutons
   function journal(txt){ S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:txt}); }   // AJOUTE : ajout au journal (jamais de mot de passe)
   function compteDe(login){ return (S.comptes || []).find(function(c){ return c.login === login; }); }   // AJOUTE : compte par identifiant
@@ -9842,7 +9845,8 @@ function exportRetards(){
      Méthode : module ajouté, chargé en dernier (comme les versions précédentes).
      ========================================================= */
   // SUPPRIME 0.9.9 : var VERSION = '0.9.8';   // AJOUTE 0.9.8
-  var VERSION = '0.9.9';   // MODIFIE 0.9.9 : version affichée en bas du menu
+  // SUPPRIME 1.0 : var VERSION = '0.9.9';   // MODIFIE 0.9.9
+  var VERSION = '1.0';   // MODIFIE 1.0 : VIGIE 1, version affichée en bas du menu
   var CPT = window.CPT = {};   // AJOUTE 0.9.8 : fonctions appelées depuis les boutons (et par les tests)
 
   /* ---------------------------------------------------------------- 1. ARBORESCENCE */
@@ -10382,7 +10386,7 @@ function exportRetards(){
   /* ---------------------------------------------------------------- styles */
   var css = document.createElement('style');
   css.textContent =
-    '.en-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.en-f label{display:block;font-size:13px;font-weight:600}.en-f input,.en-f select{width:100%;box-sizing:border-box;margin-top:3px}.en-f .full{grid-column:1/-1}' +
+    '.en-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.en-f label{display:block;font-size:13px;font-weight:600}.en-f input,.en-f select{width:100%;box-sizing:border-box;margin-top:3px}.en-pc-t{grid-column:1/-1;font-weight:700;font-size:13px;margin-top:6px;padding-top:6px;border-top:1px solid #e3e8ef}.en-f .full{grid-column:1/-1}' +   // MODIFIE 1.0 : + .en-pc-t (titre « Personne en charge »)
     '@media(max-width:600px){.en-f{grid-template-columns:minmax(0,1fr)}}' +
     '.en-sexe{display:flex;gap:18px;margin-top:6px;font-weight:400}.en-f .en-sexe label{display:inline-flex;gap:6px;align-items:center;font-weight:400;font-size:14px}.en-f .en-sexe input{width:auto;margin:0}.en-badge .enqr svg{width:100%;height:auto;display:block}.en-cout{background:#eef6ff;border-radius:8px;padding:8px 10px;font-size:14px}' +
     '.en-badge{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.en-badge .enqr{width:170px;height:auto;display:block;background:#fff;padding:6px;border:1px solid #dde5ee;border-radius:8px}.en-id{font:700 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.04em}' +
@@ -10422,6 +10426,7 @@ function exportRetards(){
       '<label>Date de naissance<input id="en_naiss" type="date" value="' + v('naiss') + '"></label><label>Lieu de naissance<input id="en_lieu" maxlength="60" value="' + v('lieu') + '"></label>' +
       '<label>Profession<input id="en_prof" maxlength="60" value="' + v('prof') + '"></label><label>N° CNAMGS<input id="en_cnamgs" maxlength="30" inputmode="numeric" value="' + v('cnamgs') + '"></label>' +
       '<label>Téléphone<input id="en_tel" maxlength="20" inputmode="tel" value="' + v('tel') + '"></label><label>E-mail<input id="en_mail" type="email" maxlength="80" value="' + v('mail') + '"></label>' +
+      chargeChamps(pre.charge) +   // AJOUTE 1.0 : partie « Personne en charge »
       '<label>Type de consultation<select id="en_type" onchange="EN.majMedecins()"><option>Généraliste</option><option>Professeur</option></select></label>' +
       '<label>Médecin attribué<select id="en_med" onchange="EN.majCout()">' + optMedecins('Généraliste') + '</select></label>' +
       '<div class="full en-cout" id="en_cout">Choisissez le médecin : le coût de sa prestation s\'affiche ici.</div>' +
@@ -10437,13 +10442,56 @@ function exportRetards(){
   function lireFiche(){
     var g = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; };
     var sx = document.querySelector('input[name="en_sexe"]:checked');
-    return {sexe:sx ? sx.value : '', nom:g('en_nom').toUpperCase(), prenom:g('en_prenom'), naiss:g('en_naiss'), lieu:g('en_lieu'), prof:g('en_prof'), cnamgs:g('en_cnamgs'), tel:g('en_tel'), mail:g('en_mail'), type:g('en_type'), med:g('en_med')};
+    return {sexe:sx ? sx.value : '', nom:g('en_nom').toUpperCase(), prenom:g('en_prenom'), naiss:g('en_naiss'), lieu:g('en_lieu'), prof:g('en_prof'), cnamgs:g('en_cnamgs'), tel:g('en_tel'), mail:g('en_mail'), type:g('en_type'), med:g('en_med'), charge:lireCharge()};   // MODIFIE 1.0 : + charge (personne en charge)
   }
+  /* AJOUTE 1.0 (18/12/2026) : PERSONNE EN CHARGE du patient (ayant droit, personne à prévenir, garant) :
+     nom, prénom, téléphone, e-mail, fonction ou lieu de travail / de domicile. Facultative ; visible là où
+     l'identité du patient l'est (enrôlement, caisse, médecin du patient). */
+  function chargeChamps(c){   // AJOUTE 1.0
+    c = c || {}; var w = function(k){ return esc(c[k] || ''); };
+    return '<div class="full en-pc-t">Personne en charge <span class="mute">(ayant droit, à prévenir ; facultatif)</span></div>' +
+      '<label>Nom<input id="en_pc_nom" maxlength="60" autocomplete="off" value="' + w('nom') + '"></label><label>Prénom<input id="en_pc_prenom" maxlength="60" autocomplete="off" value="' + w('prenom') + '"></label>' +
+      '<label>Téléphone<input id="en_pc_tel" maxlength="20" inputmode="tel" value="' + w('tel') + '"></label><label>E-mail<input id="en_pc_mail" type="email" maxlength="80" value="' + w('mail') + '"></label>' +
+      '<label class="full">Fonction, lieu de travail ou de domicile<input id="en_pc_fn" maxlength="100" placeholder="Ex. : enseignant, lycée Léon-Mba, Libreville" value="' + w('fn') + '"></label>';
+  }
+  function lireCharge(){   // AJOUTE 1.0
+    var g = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; };
+    var c = {nom:g('en_pc_nom').toUpperCase(), prenom:g('en_pc_prenom'), tel:g('en_pc_tel'), mail:g('en_pc_mail'), fn:g('en_pc_fn')};
+    return (c.nom || c.prenom || c.tel || c.mail || c.fn) ? c : null;
+  }
+  function erreurCharge(c){   // AJOUTE 1.0
+    if(!c) return '';
+    if(!c.nom) return 'Personne en charge : indiquez au moins son nom.';
+    if(!c.tel && !c.mail) return 'Personne en charge : indiquez son téléphone ou son e-mail.';
+    if(c.tel && !/^[+\d][\d .-]{5,19}$/.test(c.tel)) return 'Personne en charge : le téléphone n\'est pas valide.';
+    if(c.mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.mail)) return 'Personne en charge : l\'e-mail n\'est pas valide.';
+    return '';
+  }
+  function chargeHTML(c){   // AJOUTE 1.0 : affichage dans le dossier
+    if(!c) return '<span class="mute">Personne en charge : non renseignée</span>';
+    return '<b>Personne en charge :</b> ' + esc([c.nom, c.prenom].filter(Boolean).join(' ')) + (c.fn ? ' · ' + esc(c.fn) : '') + (c.tel ? ' · Tél. ' + esc(c.tel) : '') + (c.mail ? ' · ' + esc(c.mail) : '');
+  }
+  EN.chargeHTML = chargeHTML;   // AJOUTE 1.0
+  EN.charge = function(id){   // AJOUTE 1.0 : modifier la personne en charge (bureau d'enrôlement)
+    var d = D()[id]; if(!d) return;
+    if(!estEnrolement()) return toast('Seul le bureau d\'enrôlement modifie la fiche.');   // SÉCURITÉ
+    modal('Personne en charge', '<p class="mute" style="margin-top:0">' + esc(nomComplet(d)) + ' · ' + esc(idLisible(id)) + '</p><div class="en-f">' + chargeChamps(d.charge) + '</div><div id="en_err" style="color:#b42318;font-size:13px;margin-top:8px"></div>',
+      '<button class="btn" onclick="EN.dossier(\'' + id + '\')">Retour</button><button class="btn pri" onclick="EN.chargeOk(\'' + id + '\')">Enregistrer</button>');
+  };
+  EN.chargeOk = function(id){   // AJOUTE 1.0
+    var d = D()[id]; if(!d || !estEnrolement()) return false;   // SÉCURITÉ
+    var c = lireCharge(), pb = erreurCharge(c), er = document.getElementById('en_err');
+    if(pb){ if(er) er.textContent = pb; return false; }
+    d.charge = c; journal('Personne en charge ' + (c ? 'mise à jour' : 'retirée') + ' : dossier ' + idLisible(id)); save();
+    if(EN.ecrire) try{ EN.ecrire(id); }catch(e){}
+    EN.dossier(id); toast('Fiche mise à jour.'); return true;
+  };
   function erreurFiche(f){
     if(!f.sexe) return 'Choisissez le sexe (il compose l\'identifiant : 01 ou 02).';
     if(!f.nom || !f.prenom) return 'Le nom et le prénom sont obligatoires.';
     if(!/^\d{4}-\d{2}-\d{2}$/.test(f.naiss) || new Date(f.naiss) > new Date() || +f.naiss.slice(0, 4) < 1900) return 'Indiquez une date de naissance valide.';
     if(f.mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.mail)) return 'L\'e-mail n\'est pas valide.';
+    var ec = erreurCharge(f.charge); if(ec) return ec;   // AJOUTE 1.0 : personne en charge
     if(!f.med) return 'Choisissez le médecin attribué.';
     return '';
   }
@@ -10459,7 +10507,7 @@ function exportRetards(){
     if(dj){ if(er) er.innerHTML = 'Ce patient a déjà un dossier : <b>' + esc(idLisible(dj.id)) + '</b>. <button class="btn sm" onclick="EN.dossier(\'' + dj.id + '\')">Ouvrir son dossier</button>'; return; }
     var b = document.querySelector('#modal .ft .btn.pri, #modal button.btn.pri'); if(b) b.disabled = true;
     try{
-      var d = {id:'', sexe:f.sexe, nom:f.nom, prenom:f.prenom, naiss:f.naiss, lieu:f.lieu, prof:f.prof, cnamgs:f.cnamgs, tel:f.tel, mail:f.mail, cree:maint(), creePar:USER.nom, venues:[]};
+      var d = {id:'', sexe:f.sexe, nom:f.nom, prenom:f.prenom, naiss:f.naiss, lieu:f.lieu, prof:f.prof, cnamgs:f.cnamgs, tel:f.tel, mail:f.mail, charge:f.charge || null, cree:maint(), creePar:USER.nom, venues:[]};   // MODIFIE 1.0 : + charge (personne en charge)
       var p = await nouvelleVenue(d, f.med, pid);
       var parti = versCaisse(p);   // AJOUTE 0.9.8 (refonte, choix a) : le patient part aussitôt à la caisse
       closeM(); EN.badge(d.id, p && p.id, parti);
@@ -10560,6 +10608,7 @@ function exportRetards(){
     var vs = (d.venues || []).slice().reverse();
     modal('Dossier patient',
       '<div class="en-badge"><div style="width:220px;background:#fff;padding:4px;border-radius:8px">' + codeBarres(id, 50) + '</div><div><div class="en-id" style="font-size:18px">' + esc(idLisible(id)) + '</div><b>' + esc(nomComplet(d)) + '</b><div class="mute" style="font-size:13px">' + (d.sexe === '01' ? 'Masculin' : 'Féminin') + ' · né(e) le ' + esc(dateFr(d.naiss)) + (d.lieu ? ' à ' + esc(d.lieu) : '') + ' (' + age(d.naiss) + ' ans)' + (d.prof ? ' · ' + esc(d.prof) : '') + '<br>' + (d.cnamgs ? 'CNAMGS ' + esc(d.cnamgs) + ' · ' : '') + esc(d.tel || '') + (d.mail ? ' · ' + esc(d.mail) : '') + '</div></div></div>' +
+      '<div class="en-pc" style="margin-top:8px;font-size:13px">' + chargeHTML(d.charge) + (estEnrolement() ? ' <button class="btn sm" onclick="EN.charge(\'' + id + '\')">' + (d.charge ? 'Modifier' : 'Ajouter') + '</button>' : '') + '</div>' +   // AJOUTE 1.0 : personne en charge
       vs.map(function(v){ var tot = v.lignes.reduce(function(a, l){ return a + l.mt; }, 0), du = v.lignes.filter(function(l){ return l.etat === 'du'; }).reduce(function(a, l){ return a + l.mt; }, 0);
         return '<div class="card" style="margin-top:10px;padding:10px"><b>Venue du ' + esc(new Date(v.debut).toLocaleDateString('fr-FR')) + '</b> · n° ' + esc(v.num) + ' · ' + esc(v.medNom) + ' (' + esc(v.spec) + ')' + (v.fin ? ' · sorti à ' + I.heure(v.fin) : ' · <b>en cours</b>') +
           '<div class="mute" style="font-size:12px">Facture : ' + F(tot) + (du ? ' · <b style="color:#b42318">reste ' + F(du) + '</b>' : ' · payée') + '</div>' + trajetHTML(v.trajet) + (window.DM && !DM.droits(id, v.id).aucun && DM.droits(id, v.id).tout ? '<button class="btn sm pri" style="margin-top:6px" onclick="DM.consult(\'' + id + '\',\'' + v.id + '\')">Dossier médical</button>' : '') + '</div>'; }).join('') +   // MODIFIE 0.9.8 étape 2 : accès au dossier médical (médecin du patient)
@@ -10866,6 +10915,12 @@ function exportRetards(){
   function lignesDu(v){ return (v ? v.lignes : []).filter(function(l){ return l.etat === 'du'; }); }
   function reste(v){ return lignesDu(v).reduce(function(a, l){ return a + l.mt; }, 0); }
   function total(v){ return (v ? v.lignes : []).reduce(function(a, l){ return a + l.mt; }, 0); }
+  var AV = 'Avance du patient';   // AJOUTE 1.0 : mode de paiement « déduit de l'avance » (pas d'argent reçu : il l'a été au versement de l'avance)
+  function avances(v){ return (v && v.avances || []).filter(function(a){ return !a.annule; }); }   // AJOUTE 1.0 : avances versées sur la venue (sauf annulées)
+  function avVerse(v){ return avances(v).reduce(function(a, x){ return a + x.mt; }, 0); }   // AJOUTE 1.0 : total des avances
+  function avImpute(v){ return (v ? v.lignes : []).reduce(function(a, l){ return a + (l.etat === 'paye' && l.pay && l.pay.mode === AV ? l.mt : 0); }, 0); }   // AJOUTE 1.0 : part de l'avance déjà utilisée
+  function soldeAv(v){ return Math.max(0, avVerse(v) - avImpute(v)); }   // AJOUTE 1.0 : avance encore disponible
+  function encaisse(r){ return r.mode === AV ? 0 : r.total; }   // AJOUTE 1.0 : argent reçu par un reçu (0 pour un paiement déduit de l'avance)
   CA.reste = function(p){ return reste(venue(p)); };
   function patientsActifs(){ return Object.keys(I.ST.pts).map(function(k){ return I.ST.pts[k]; }).filter(function(p){ return p && !p.fin; }); }
   function P(pid){ return I.ST.pts[pid]; }
@@ -11014,7 +11069,10 @@ function exportRetards(){
       (pc ? '<div class="ca-tot mute" style="font-size:12px">Part CNAMGS (à réclamer à la CNAMGS) : ' + F(pc) + '</div>' : '') +   // AJOUTE
       (ph ? '<div class="ca-tot mute" style="font-size:12px">Part CNAMGS de l\'hospitalisation, nuits et soins (à réclamer à la CNAMGS) : ' + F(ph) + '</div>' : '') +   // AJOUTE (14/12/2026)
       (nh.n > 0 ? '<div class="pp-warn" style="margin:6px 0">Hospitalisation : ' + nh.n + ' nuit(s) pas encore facturée(s). <button class="btn sm" onclick="CA.nuits(\'' + p.id + '\')">Facturer les nuits</button></div>' : '') +
-      (edit && lignesDu(v).length ? '<div class="row" style="gap:8px;justify-content:flex-end"><span id="ca_sel" style="font-size:14px"></span><select id="ca_mode">' + MODES.map(function(m){ return '<option>' + m + '</option>'; }).join('') + '</select><button class="btn pri" onclick="CA.encaisser(\'' + p.id + '\')">Encaisser</button></div>' : '') +
+      (avVerse(v) ? '<div class="ca-tot ca-av" style="font-size:13px"><span>Avance versée ' + F(avVerse(v)) + '</span><span>Utilisée ' + F(avImpute(v)) + '</span><b>Solde de l\'avance ' + F(soldeAv(v)) + '</b></div>' : '') +   // AJOUTE 1.0 : avance sur facture
+      (reste(v) > soldeAv(v) ? '<div class="ca-tot"><b class="ca-du ca-pm">Paiement manquant : ' + F(reste(v) - soldeAv(v)) + '</b></div>' : '') +   // AJOUTE 1.0 : compte ouvert, en rouge
+      (edit ? '<div class="row" style="gap:8px;justify-content:flex-start;margin:6px 0"><button class="btn sm" onclick="CA.avance(\'' + p.id + '\')">Avance sur facture</button>' + avances(v).map(function(a){ return a.annulDem ? '<span class="ca-at" style="font-size:12px">Annulation de l\'avance ' + esc(a.n) + ' demandée</span>' : ''; }).join('') + '</div>' : '') +   // AJOUTE 1.0 : bouton de l'avance
+      (edit && lignesDu(v).length ? '<div class="row" style="gap:8px;justify-content:flex-end"><span id="ca_sel" style="font-size:14px"></span><select id="ca_mode">' + (soldeAv(v) ? '<option value="' + AV + '">Déduire de l\'avance (solde ' + F(soldeAv(v)) + ')</option>' : '') + MODES.map(function(m){ return '<option>' + m + '</option>'; }).join('') + '</select><button class="btn pri" onclick="CA.encaisser(\'' + p.id + '\')">Encaisser</button></div>' : '') +   // MODIFIE 1.0 : + option « Déduire de l'avance » quand une avance est disponible
       '</div>';
   }
   /* AJOUTE : choix du tarif d'un examen (sans / avec CNAMGS) par la caisse ; sinon affichage du tarif retenu */
@@ -11088,8 +11146,11 @@ function exportRetards(){
     var L = v.lignes.filter(function(l){ return ids.indexOf(l.id) > -1 && l.etat === 'du'; });
     if(!L.length) return toast('Cochez au moins une ligne à payer.');
     var mode = (document.getElementById('ca_mode') || {}).value || 'Espèces', t = maint(), n = numRecu(), c = C();
+    if(mode === AV){ var sel = L.reduce(function(a, l){ return a + l.mt; }, 0), so = soldeAv(v); if(sel > so) return toast('Solde de l\'avance insuffisant (' + F(so) + ' pour ' + F(sel) + ') : décochez des lignes ou choisissez un autre mode.'); }   // AJOUTE 1.0 : l'avance couvre toute la sélection
+    if(mode !== AV && MODES.indexOf(mode) < 0) mode = 'Espèces';   // AJOUTE 1.0 : mode inconnu refusé
     L.forEach(function(l){ l.etat = 'paye'; l.pay = {mode:mode, t:t, recu:n, par:USER.nom}; });
     var r = {n:n, t:t, pid:p.dossier, vid:v.id, num:p.num, mode:mode, lignes:L.map(function(l){ var o = {id:l.id, svc:l.svc, lib:l.lib, mt:l.mt, k:l.k, partA:+l.partA || 0, org:l.org || null, partC:partLigne(l), parts:nouveauCalcul(l) ? l.parts : null}; if(l.k === 'exam'){ tarifLigne(l); o.ex = l.ex; o.tarif = l.tarif; o.partC = partLigne(l); } else if(deuxTarifs(l)){ tarifLigne(l); o.tarif = l.tarif; o.partC = partLigne(l); o.nb = l.nb || 1; o.lit = l.lit || ''; } return o; }), total:L.reduce(function(a, l){ return a + l.mt; }, 0), session:c.session, par:USER.nom, parLogin:USER.login, assur:v.assur ? {nom:v.assur.nom, taux:v.assur.taux, num:v.assur.num || ''} : null, assur2:v.assur2 ? {nom:v.assur2.nom, taux:v.assur2.taux, num:v.assur2.num || ''} : null};   // MODIFIE (§3.3) : + assur ; lignes du reçu + partA, org ; MODIFIE 0.9.9 : + assur2, part CNAMGS (partC) de toutes les lignes, détail des parts
+    if(mode === AV) r.solde = soldeAv(v);   // AJOUTE 1.0 : solde de l'avance après le paiement
     c.recus.push(r);   // MODIFIE : les lignes d'examen du reçu portent le tarif choisi (sans / avec CNAMGS) et la part CNAMGS ; MODIFIE (14/12/2026) : nuits et soins aussi (tarif, part CNAMGS, nombre de nuits, lit)
     journal('Paiement de ' + F(r.total) + ' (' + mode + ') pour ' + idL(p.dossier) + ', reçu ' + n);
     save();
@@ -11097,6 +11158,74 @@ function exportRetards(){
     I.ecrire(p); I.redessiner();
     CA.recu(n);
   };
+  /* =========================================================
+     AJOUTE 1.0 (18/12/2026) : AVANCE SUR FACTURE
+     Le patient verse une somme à l'avance (par exemple à l'entrée en hospitalisation),
+     même avant les prestations. Un reçu « avance » est remis ; l'argent compte dans la
+     caisse du jour (mode choisi). Ensuite, à chaque paiement, la caisse choisit
+     « Déduire de l'avance » : les lignes sont payées sur le solde, sans nouvel argent.
+     Le solde restant et le « paiement manquant » (en rouge) sont sur la facture.
+     Une avance non utilisée peut être annulée (remboursée) : la caisse demande, le DAF valide.
+     ========================================================= */
+  CA.avance = function(pid){   // AJOUTE 1.0
+    if(!estCaisse()) return toast('Seule la caisse reçoit une avance.');   // SÉCURITÉ
+    var p = P(pid), v = venue(p); if(!v) return;
+    var L = avances(v);
+    modal('Avance sur facture', '<p class="mute" style="margin-top:0;font-size:13px">L\'avance est déduite des prestations de cette venue (consultation, examens, médicaments, nuits, soins). Reste à payer actuellement : <b>' + F(reste(v)) + '</b> · solde de l\'avance : <b>' + F(soldeAv(v)) + '</b>.</p>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><label style="flex:1;min-width:160px;font-size:13px;font-weight:600">Montant de l\'avance (F CFA)<input id="ca_avm" type="number" min="1" step="1" style="width:100%;margin-top:4px" value="' + (reste(v) > soldeAv(v) ? reste(v) - soldeAv(v) : '') + '"></label>' +
+      '<label style="flex:1;min-width:160px;font-size:13px;font-weight:600">Mode<select id="ca_avmode" style="width:100%;margin-top:4px">' + MODES.filter(function(m){ return m !== 'Prise en charge CNAMGS'; }).map(function(m){ return '<option>' + m + '</option>'; }).join('') + '</select></label></div>' +
+      (L.length ? '<h3 style="font-size:14px;margin:12px 0 4px">Avances de la venue</h3><table class="ca-f">' + L.map(function(a){ return '<tr><td>' + new Date(a.t).toLocaleString('fr-FR') + '<br><span class="mute">reçu ' + esc(a.n) + '</span></td><td>' + esc(a.mode) + '</td><td class="n">' + F(a.mt) + '</td><td>' + (a.annulDem ? '<span class="ca-at">Annulation demandée</span>' : '<button class="btn sm" onclick="CA.annulAvance(\'' + pid + '\',\'' + a.n + '\')">Annuler</button>') + ' <button class="btn sm" onclick="CA.recu(\'' + a.n + '\')">Reçu</button></td></tr>'; }).join('') + '</table>' : '') +
+      '<div id="ca_averr" class="ca-du" style="font-size:13px"></div>',
+      '<button class="btn" onclick="PP.ouvrir(\'' + pid + '\')">Retour</button><button class="btn pri" onclick="CA.avanceOk(\'' + pid + '\')">Encaisser l\'avance</button>');
+  };
+  CA.avanceOk = function(pid, montant, mode){   // AJOUTE 1.0 (montant et mode : utilisés par les tests)
+    if(!estCaisse()) return toast('Seule la caisse reçoit une avance.');   // SÉCURITÉ
+    var p = P(pid), v = venue(p); if(!v) return null;
+    var mt = Math.round(+(montant !== undefined ? montant : (document.getElementById('ca_avm') || {}).value) || 0);
+    mode = mode || (document.getElementById('ca_avmode') || {}).value || 'Espèces';
+    if(MODES.indexOf(mode) < 0 || mode === 'Prise en charge CNAMGS') mode = 'Espèces';   // SÉCURITÉ : mode connu, argent réellement reçu
+    if(!(mt > 0) || mt > 100000000){ var e = document.getElementById('ca_averr'); if(e) e.textContent = 'Indiquez un montant valable.'; else toast('Indiquez un montant valable.'); return null; }
+    var t = maint(), n = numRecu(), c = C();
+    v.avances = v.avances || [];
+    v.avances.push({n:n, t:t, mt:mt, mode:mode, par:USER.nom});
+    var r = {n:n, t:t, pid:p.dossier, vid:v.id, num:p.num, mode:mode, lignes:[], total:mt, avance:true, session:c.session, par:USER.nom, parLogin:USER.login};
+    c.recus.push(r);
+    journal('Avance sur facture de ' + F(mt) + ' (' + mode + ') pour ' + idL(p.dossier) + ', reçu ' + n);
+    save(); I.ecrire(p); I.redessiner();
+    CA.recu(n);
+    return r;
+  };
+  CA.annulAvance = function(pid, n){   // AJOUTE 1.0
+    if(!estCaisse()) return toast('Seule la caisse demande une annulation.');   // SÉCURITÉ
+    var v = venue(P(pid)), a = v && avances(v).find(function(x){ return x.n === n; }); if(!a) return;
+    if(soldeAv(v) < a.mt) return toast('Cette avance a déjà servi à payer des prestations : annulez d\'abord ces paiements.');
+    modal('Annuler l\'avance ' + esc(n), '<p class="mute" style="margin-top:0">Avance de ' + F(a.mt) + ' (' + esc(a.mode) + '). Le DAF valide le remboursement.</p><label style="display:block;font-size:13px;font-weight:600">Motif<textarea id="ca_motif" rows="2" maxlength="300" style="width:100%;margin-top:4px"></textarea></label>',
+      '<button class="btn" onclick="CA.avance(\'' + pid + '\')">Retour</button><button class="btn pri" onclick="CA.annulAvanceOk(\'' + pid + '\',\'' + n + '\')">Envoyer la demande au DAF</button>');
+  };
+  CA.annulAvanceOk = function(pid, n, motif){   // AJOUTE 1.0
+    if(!estCaisse()) return toast('Seule la caisse demande une annulation.');   // SÉCURITÉ
+    var p = P(pid), v = venue(p), x = v && avances(v).find(function(y){ return y.n === n; }); if(!x || x.annulDem) return;
+    var m = String(motif !== undefined ? motif : (document.getElementById('ca_motif') || {}).value || '').trim();
+    if(m.length < 4) return toast('Indiquez le motif de l\'annulation.');
+    if(soldeAv(v) < x.mt) return toast('Cette avance a déjà servi.');
+    var a = {id:'a' + uid(), t:maint(), pid:p.dossier, vid:v.id, lid:null, avance:n, lib:'Avance sur facture', mt:x.mt, mode:x.mode, recu:n, motif:m.slice(0, 300), dem:USER.nom, demLogin:USER.login, etat:'attente'};
+    C().annul.push(a); x.annulDem = a.id;
+    journal('Demande d\'annulation de l\'avance ' + n + ' (' + F(x.mt) + ') pour ' + idL(p.dossier) + ', motif : ' + a.motif);
+    save(); msg(comptesRole(function(c){ return c.role === 'daf'; }), 'Demande d\'annulation d\'une avance à valider : ' + F(x.mt) + ', reçu ' + n + ', patient ' + idL(p.dossier) + '. Motif : ' + a.motif + '. Page « Caisse et recettes ».');
+    toast('Demande envoyée au DAF.'); PP.ouvrir(pid);
+    return a;
+  };
+  function carteAvances(){   // AJOUTE 1.0 : page « Caisse et recettes » : avances reçues et soldes non utilisés
+    var L = [];
+    Object.keys(EN.D()).forEach(function(k){ (EN.D()[k].venues || []).forEach(function(v){ if(avVerse(v)) L.push({id:k, v:v, ve:avVerse(v), ut:avImpute(v), so:soldeAv(v), du:reste(v)}); }); });
+    if(!L.length) return '';
+    L.sort(function(a, b){ return (b.v.debut || 0) - (a.v.debut || 0); });
+    var tot = L.reduce(function(a, x){ return a + x.so; }, 0);
+    return '<div class="card"><h2>Avances sur facture</h2><table class="ca-f"><tr><th>Patient</th><th class="n">Versé</th><th class="n">Utilisé</th><th class="n">Solde</th><th class="n">Reste à payer</th></tr>' + L.slice(0, 60).map(function(x){ return '<tr><td>' + esc(idL(x.id)) + (x.v.fin ? '<br><span class="mute" style="font-size:11px">sorti le ' + new Date(x.v.fin).toLocaleDateString('fr-FR') + '</span>' : '') + '</td><td class="n">' + F(x.ve) + '</td><td class="n">' + F(x.ut) + '</td><td class="n"><b>' + F(x.so) + '</b></td><td class="n' + (x.du > x.so ? ' ca-du' : '') + '">' + F(x.du) + '</td></tr>'; }).join('') + '</table><div class="mute" style="font-size:12px">Solde des avances non encore utilisées : <b>' + F(tot) + '</b> (argent déjà en caisse, à valoir sur les prestations ou à rembourser).</div></div>';
+  }
+  CA.soldeAvance = function(v){ return soldeAv(v); };   // AJOUTE 1.0 : tests et autres modules
+  CA.AV = AV;   // AJOUTE 1.0
+
   /* le service concerné est prévenu du paiement */
   function prevenir(p, v, r){
     var groupes = {};
@@ -11116,8 +11245,8 @@ function exportRetards(){
     var r = C().recus.find(function(x){ return x.n === n; }); if(!r) return;
     var d = EN.D()[r.pid], hop = (S.settings && S.settings.hopital) || (S.etab && S.etab.nom) || '';
     var corps = '<div class="precu" id="ca_recu"><h2>' + esc(hop) + '</h2><div>Reçu n° <b>' + esc(r.n) + '</b></div><div>' + new Date(r.t).toLocaleString('fr-FR') + '</div><div>Patient : ' + esc(idL(r.pid)) + (d ? ' · ' + esc(EN.nomComplet(d)) : '') + '</div>' +
-      '<table style="margin-top:6px">' + r.lignes.map(function(l){ return '<tr><td>' + esc(l.svc) + ' · ' + esc(l.lib) + (l.k === 'exam' && l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'tarif CNAMGS' : 'sans CNAMGS') + ')</i>' : (l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'prise en charge CNAMGS' : 'sans prise en charge') + ')</i>' : '')) + '</td><td class="n">' + F(l.mt) + '</td></tr>'; }).join('') + '<tr><td><b>Total payé</b></td><td class="n"><b>' + F(r.total) + '</b></td></tr>' + (partRecu(r) ? '<tr><td>Part CNAMGS (non payée par le patient)</td><td class="n">' + F(partRecu(r)) + '</td></tr>' : '') + (assurRecu(r) ? '<tr><td>Part ' + esc(r.assur ? r.assur.nom : 'assurance') + (r.assur && r.assur.num ? ' (n° ' + esc(r.assur.num) + ')' : '') + ' (non payée par le patient)</td><td class="n">' + F(assurRecu(r)) + '</td></tr>' : '') + '</table>' +   // AJOUTE (§3.3) : part de l'assurance   // MODIFIE (14/12/2026) : tarif des nuits et soins sur le reçu
-      '<div style="margin-top:4px">Mode : ' + esc(r.mode) + ' · Caisse : ' + esc(r.par) + '</div></div>';
+      '<table style="margin-top:6px">' + (r.avance ? '<tr><td>Avance sur facture (à valoir sur les prestations de la venue)</td><td class="n">' + F(r.total) + '</td></tr>' : '') + r.lignes.map(function(l){ return '<tr><td>' + esc(l.svc) + ' · ' + esc(l.lib) + (l.k === 'exam' && l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'tarif CNAMGS' : 'sans CNAMGS') + ')</i>' : (l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'prise en charge CNAMGS' : 'sans prise en charge') + ')</i>' : '')) + '</td><td class="n">' + F(l.mt) + '</td></tr>'; }).join('') + '<tr><td><b>Total payé</b></td><td class="n"><b>' + F(r.total) + '</b></td></tr>' + (partRecu(r) ? '<tr><td>Part CNAMGS (non payée par le patient)</td><td class="n">' + F(partRecu(r)) + '</td></tr>' : '') + (assurRecu(r) ? '<tr><td>Part ' + esc(r.assur ? r.assur.nom : 'assurance') + (r.assur && r.assur.num ? ' (n° ' + esc(r.assur.num) + ')' : '') + ' (non payée par le patient)</td><td class="n">' + F(assurRecu(r)) + '</td></tr>' : '') + '</table>' +   // AJOUTE (§3.3) : part de l'assurance   // MODIFIE (14/12/2026) : tarif des nuits et soins sur le reçu
+      '<div style="margin-top:4px">Mode : ' + esc(r.mode === AV ? 'déduit de l\'avance versée' : r.mode) + ' · Caisse : ' + esc(r.par) + '</div>' + (r.solde !== undefined ? '<div>Solde de l\'avance après ce reçu : ' + F(r.solde) + '</div>' : '') + '</div>';
     var p = EN.ppDuDossier(r.pid);   // MODIFIE (reçu ci-dessus) : tarif de chaque examen et part CNAMGS ; MODIFIE (14/12/2026) : tarif des nuits et des soins
     modal('Reçu de paiement', corps, '<button class="btn" onclick="CA.imprimerRecu(\'' + r.n + '\')">Imprimer le reçu</button>' + (p ? '<button class="btn pri" onclick="closeM();PP.ouvrir(\'' + p.id + '\')">Retour au patient</button>' : '') + '<button class="btn" onclick="closeM()">Fermer</button>');
   };
@@ -11151,6 +11280,7 @@ function exportRetards(){
     var c = C(), a = c.annul.find(function(x){ return x.id === aid; }); if(!a || a.etat !== 'attente') return;
     var d = EN.D()[a.pid], v = d && (d.venues || []).find(function(x){ return x.id === a.vid; }), l = v && v.lignes.find(function(x){ return x.id === a.lid; });
     a.etat = ok ? 'validee' : 'refusee'; a.par = USER.nom; a.tv = maint(); a.sessionV = c.session;
+    if(a.avance && v){ var av = (v.avances || []).find(function(x){ return x.n === a.avance; }); if(av){ delete av.annulDem; if(ok) av.annule = {t:a.tv, par:USER.nom}; } }   // AJOUTE 1.0 : annulation d'une avance
     if(l){ delete l.annulDem; if(ok){ l.annule = (l.annule || []).concat([{recu:l.pay.recu, mode:l.pay.mode, t:a.tv, par:USER.nom}]); l.etat = 'du'; l.pay = null; } }
     journal((ok ? 'Annulation validée' : 'Annulation refusée') + ' : ' + a.lib + ' (' + F(a.mt) + ', reçu ' + a.recu + ')');
     save(); msg([a.demLogin], 'Annulation ' + (ok ? 'validée' : 'refusée') + ' par le DAF : ' + a.lib + ', ' + F(a.mt) + ', reçu ' + a.recu + (ok ? '. La ligne est de nouveau à payer.' : '.'));
@@ -11381,7 +11511,7 @@ function exportRetards(){
     var dus = []; Object.keys(EN.D()).forEach(function(k){ (EN.D()[k].venues || []).forEach(function(v){ var rr = reste(v); if(rr && v.fin) dus.push({id:k, v:v, r:rr}); }); });
     $('#view').innerHTML =
       (daf ? '' : '<div class="note" style="margin-bottom:12px">Consultation seule : les annulations sont validées par le DAF.</div>') +
-      '<div class="ca-k"><div><span class="mute">Encaissé aujourd\'hui</span><b>' + F(Rj.reduce(function(a, r){ return a + r.total; }, 0)) + '</b></div><div><span class="mute">Session en cours (n° ' + c.session + ')</span><b>' + F(s.net) + '</b></div><div><span class="mute">Annulations à valider</span><b>' + att.length + '</b></div><div><span class="mute">Restes dus après sortie</span><b>' + F(dus.reduce(function(a, x){ return a + x.r; }, 0)) + '</b></div></div>' +
+      '<div class="ca-k"><div><span class="mute">Encaissé aujourd\'hui</span><b>' + F(Rj.reduce(function(a, r){ return a + encaisse(r); }, 0)) + '</b></div><div><span class="mute">Session en cours (n° ' + c.session + ')</span><b>' + F(s.net) + '</b></div><div><span class="mute">Annulations à valider</span><b>' + att.length + '</b></div><div><span class="mute">Restes dus après sortie</span><b>' + F(dus.reduce(function(a, x){ return a + x.r; }, 0)) + '</b></div></div>' +
       '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:start">' +
       '<div class="card"><h2>Annulations de paiement</h2>' + (A.length ? '<div style="overflow-x:auto"><table class="ca-f"><tr><th>Demande</th><th>Prestation</th><th>Motif</th><th>État</th></tr>' + A.slice(0, 60).map(function(a){ return '<tr><td>' + new Date(a.t).toLocaleString('fr-FR') + '<br><span class="mute">' + esc(a.dem) + '</span></td><td>' + esc(a.lib) + '<br>' + F(a.mt) + ' · reçu ' + esc(a.recu) + '<br><span class="mute">' + esc(idL(a.pid)) + '</span></td><td>' + esc(a.motif) + '</td><td>' + (a.etat === 'attente' ? (daf ? '<button class="btn sm pri" onclick="CA.valider(\'' + a.id + '\',true)">Valider</button> <button class="btn sm dan" onclick="CA.valider(\'' + a.id + '\',false)">Refuser</button>' : '<span class="ca-at">En attente</span>') : (a.etat === 'validee' ? '<span class="ca-ok">Validée</span>' : '<span class="ca-du">Refusée</span>') + '<br><span class="mute">' + esc(a.par || '') + '</span>') + '</td></tr>'; }).join('') + '</table></div>' : '<p class="mute">Aucune demande.</p>') + '</div>' +
       '<div class="card"><h2>Recettes du jour par service</h2>' + (Object.keys(parSvc).length ? '<table class="ca-f">' + Object.keys(parSvc).map(function(k){ return '<tr><td>' + esc(k) + '</td><td class="n">' + F(parSvc[k]) + '</td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucun paiement aujourd\'hui.</p>') +
@@ -11391,6 +11521,7 @@ function exportRetards(){
       '<div class="card"><h2>Part des assurances à réclamer par organisme</h2>' + tableAssur(bilanAssur(c.recus, c.annul.filter(function(a){ return a.etat === 'validee'; }))) + '<p class="mute" style="font-size:12px">Tous les reçus depuis l\'ouverture de la caisse. Aujourd\'hui : ' + F(bilanAssur(Rj, Aj).reduce(function(a, o){ return a + o.partA; }, 0)) + '.</p></div>' +   // AJOUTE (§3.3)
       '<div class="card"><h2>Clôtures de caisse</h2>' + (c.clotures.length ? '<table class="ca-f"><tr><th>Session</th><th>Fin</th><th>Net</th><th>Écart espèces</th><th></th></tr>' + c.clotures.slice(0, 40).map(function(k){ return '<tr><td>' + k.session + '</td><td>' + new Date(k.fin).toLocaleString('fr-FR') + '<br><span class="mute">' + esc(k.par) + '</span></td><td class="n">' + F(k.net) + '</td><td class="n ' + (k.ecart ? 'ca-du' : 'ca-ok') + '">' + (k.ecart > 0 ? '+' : '') + F(k.ecart) + '</td><td><button class="btn sm" onclick="CA.voirCloture(' + k.session + ')">Voir</button></td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucune clôture.</p>') + '</div>' +
       '<div class="card"><h2>Derniers reçus</h2>' + (c.recus.length ? '<table class="ca-f">' + c.recus.slice(-30).reverse().map(function(r){ return '<tr><td>' + new Date(r.t).toLocaleString('fr-FR') + '<br><span class="mute">' + esc(r.n) + '</span></td><td>' + esc(idL(r.pid)) + '</td><td>' + esc(r.mode) + '</td><td class="n">' + F(r.total) + '</td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucun reçu.</p>') + '</div>' +
+      carteAvances() +   // AJOUTE 1.0 : avances sur facture
       (dus.length ? '<div class="card"><h2>Restes dus après la sortie</h2><table class="ca-f">' + dus.map(function(x){ return '<tr><td>' + esc(idL(x.id)) + '</td><td>' + new Date(x.v.fin).toLocaleDateString('fr-FR') + '</td><td class="n ca-du">' + F(x.r) + '</td></tr>'; }).join('') + '</table></div>' : '') +
       '</div>';
   }
@@ -11481,7 +11612,7 @@ function exportRetards(){
   function estPharma(did, v){ return role() === 'pharma' && !!v && dansMaSalle(did, v); }
   DM.droits = function(did, vid){
     var v = venue(did, vid), m = estMedecinDe(did, v), s = estSoignant(did, v), x = estExamen(did, v), ph = estPharma(did, v);
-    return {tout:m, params:m || s, ecrireParams:m || s, ords:m || s || ph, allergies:m || s || ph, resultats:x, aucun:!(m || s || x || ph)};
+    return {tout:m, params:m || s, ecrireParams:m || s, ords:m || s || ph, allergies:m || s || ph || x, resultats:x, clinique:x, aucun:!(m || s || x || ph)};   // MODIFIE 1.0 : + clinique (le laboratoire et l'imagerie lisent les paramètres et l'examen clinique, sans les modifier) ; allergies aussi pour eux
   };
   function tracer(did, quoi){   // journal des accès au dossier médical (100 derniers)
     var d = D()[did]; if(!d || !USER) return;
@@ -11609,6 +11740,24 @@ function exportRetards(){
   }
   DM.resumeParams = function(m){ return resumeParams(m); };   // AJOUTE (cahier des charges §3.2) : utilisé par l'historique du patient (traitements.js)
   function derniers(v){ return v && v.params && v.params.length ? v.params[v.params.length - 1] : null; }
+  /* AJOUTE 1.0 (18/12/2026) : RENSEIGNEMENTS CLINIQUES POUR LE LABORATOIRE ET L'IMAGERIE
+     Le service qui réalise l'examen lit (sans les modifier) les derniers paramètres du patient
+     (poids, tension, température, glycémie…) et l'examen clinique du médecin (motif, examen
+     clinique, diagnostic), pour ajuster ses dosages et ses réactifs. Lecture tracée. */
+  function cliniqueLabo(did, v){
+    var d = D()[did] || {}, c = (v.cs || []).slice(-1)[0], m = derniers(v);
+    var h = '<div class="dm-s dm-cl" style="margin-top:10px"><b>Renseignements cliniques</b> <span class="mute" style="font-size:11px">(lecture seule, transmis par le médecin)</span>' +
+      '<div style="margin-top:4px">' + allergiesHTML(d) + '</div>' +
+      '<div style="margin-top:4px"><b>Paramètres :</b> ' + resumeParams(m) + '</div>';
+    if(c){
+      [['motif', 'Motif'], ['exam', 'Examen clinique'], ['diag', 'Diagnostic']].forEach(function(k){ if(c[k[0]]) h += '<div style="margin-top:4px"><b>' + k[1] + ' :</b> ' + nl(c[k[0]]) + '</div>'; });
+      h += '<div class="mute" style="font-size:11px">' + esc(c.medNom || '') + ' · ' + dateH(c.t) + '</div>';
+    } else h += '<div class="mute" style="font-size:12px;margin-top:4px">Pas encore d\'examen clinique saisi par le médecin.</div>';
+    var pp0 = patient(did), dm = (v.dem || []).filter(function(x){ return x.rc && (!pp0 || x.svc === pp0.sal); }).slice(-1)[0];   // renseignements destinés à ce service
+    if(dm) h += '<div style="margin-top:4px"><b>Renseignements du prescripteur :</b> ' + nl(dm.rc) + '</div>';
+    return h + '</div>';
+  }
+  DM.cliniqueLabo = function(did, vid){ var v = venue(did, vid); if(!v || !DM.droits(did, vid).clinique) return ''; tracer(did, 'clinique'); return cliniqueLabo(did, v); };   // SÉCURITÉ : service d'examen du patient seulement
   DM.params = function(did, vid){
     var v = venue(did, vid); if(!v) return;
     if(!DM.droits(did, vid).ecrireParams) return toast('Seuls l\'infirmier et le médecin du patient prennent ses paramètres.');   // SÉCURITÉ
@@ -11840,7 +11989,8 @@ function exportRetards(){
      ========================================================= */
   function noterDemande(p, dest, ex){
     var v = EN.venueDe(p); if(!v || role() !== 'medecin' || !ex || !ex.length) return;
-    v.dem = v.dem || []; v.dem.push({id:'x' + uid(), svc:dest, ex:ex.slice(), t:maint(), par:USER.nom, parLogin:USER.login});
+    v.dem = v.dem || []; v.dem.push({id:'x' + uid(), svc:dest, ex:ex.slice(), t:maint(), par:USER.nom, parLogin:USER.login, rc:I.rcDemande || ''});   // MODIFIE 1.0 : + rc (renseignements cliniques du prescripteur)
+    I.rcDemande = '';   // AJOUTE 1.0 : une seule fois
   }
   var exCaisse0 = H.examensCaisse;
   if(exCaisse0) H.examensCaisse = function(id, dest, ex, prec){ var p = I.ST.pts[id]; if(p) noterDemande(p, dest, ex); return exCaisse0.apply(this, arguments); };
@@ -11858,7 +12008,7 @@ function exportRetards(){
     var p = I.ST.pts[pid], v = EN.venueDe(p); if(!p || !v) return;
     if(!estExamen(p.dossier, v)) return toast('Seul le service qui réalise l\'examen saisit ses résultats.');   // SÉCURITÉ
     var ex = (p.ex && p.ex.length ? p.ex : ['Examen']), pour = prescripteur(v, p.sal, ex), c = compte(pour);
-    modal('Résultats : ' + esc(I.nomSalle(p.sal)), entete(p.dossier, v) +
+    modal('Résultats : ' + esc(I.nomSalle(p.sal)), entete(p.dossier, v) + DM.cliniqueLabo(p.dossier, v.id) +   // MODIFIE 1.0 : + renseignements cliniques (paramètres, examen clinique)
       '<div class="dm-f">' + ex.map(function(x, i){ return '<label>' + esc(x) + '<textarea class="dm_rv" data-ex="' + esc(x) + '" rows="2" maxlength="2000" placeholder="Résultat, valeurs et unités"></textarea></label>'; }).join('') +
       '<label>Compte rendu<textarea id="dm_rcr" rows="4" maxlength="6000"></textarea></label>' +
       '<label>Fichiers (PDF, JPG, PNG ; 2 Mo au plus chacun)<input type="file" id="dm_rf" multiple accept="application/pdf,image/jpeg,image/png,image/webp"></label></div>' +
@@ -11943,6 +12093,7 @@ function exportRetards(){
         if(agir && t === 'param' && (v.params || []).length){ var dst = salleMedecin(v); if(dst) av += '<button class="btn pri" onclick="closeM();PP.demander(\'' + p.id + '\',\'' + dst + '\')">Envoyer vers ' + esc(I.nomSalle(dst)) + '</button>'; }
       } else if(dr.resultats){
         var mes = (v.res || []).filter(function(x){ return x.svc === p.sal; });
+        c += DM.cliniqueLabo(did, v.id);   // AJOUTE 1.0 : paramètres et examen clinique visibles du laboratoire
         c += '<div class="dm-s" style="margin-top:10px"><b>Examens demandés :</b> ' + esc((p.ex || []).join(', ') || '—') + (mes.length ? '<div style="margin-top:6px">' + mes.map(function(x){ return 'Résultats envoyés à ' + I.heure(x.t) + ' par ' + esc(x.par) + (x.fics.length ? ' (' + x.fics.length + ' fichier' + (x.fics.length > 1 ? 's' : '') + ')' : ''); }).join('<br>') + '</div>' : '') + '</div>';
         if(agir) av += '<button class="btn' + (mes.length ? '' : ' pri') + '" onclick="DM.resultats(\'' + p.id + '\')">Saisir les résultats</button>';
       } else if(dr.ords && (v.ords || []).length){
@@ -13564,6 +13715,483 @@ function exportRetards(){
     }
     return r;
   };
+})();
+
+</script>
+<script>
+(function(){   // AJOUTE 1.0 : module isolé (une seule variable globale : window.SK)
+  'use strict';
+  /* =========================================================
+     VIGIE 1.0 (18/12/2026) – GESTION DES STOCKS ET COMMANDES
+     ERGI SYSTEMS NUMERIC
+     1. PHARMACIE (menu « Gestion de stock ») : médicaments (principes actifs), produits
+        réactifs, consommables ; prix d'achat et tarif ; stock par lot avec DATE DE
+        PÉREMPTION ; alertes (rupture, sous le seuil, périmé, bientôt périmé) ;
+        ANOMALIES (casse, écart d'inventaire, produit défectueux, vol…) ; consommation
+        par jour, mois et année ; coût d'achat ; médicaments restant à payer (caisse).
+     2. LABORATOIRE (menu « Réactifs et consommables ») : produits actifs (réactifs) et
+        consommables, liste des tarifs et du stock, péremptions ; chaque réactif utilisé
+        pour un examen est DÉCOMPTÉ DU STOCK (saisie des résultats). L'imagerie a la même page.
+     3. COMMANDES DE RÉAPPROVISIONNEMENT : la pharmacie ou le laboratoire prépare la
+        commande → la DAF (ou la facturation) l'examine et la transmet → le DG valide ou
+        refuse → le service réceptionne (lots et péremptions) : le stock augmente.
+        Bon de commande imprimable ; message automatique à chaque étape.
+     4. DAF ET DG (menu « Stocks et commandes ») : valeur des stocks, alertes,
+        consommations et achats du mois, anomalies, commandes à traiter.
+     DONNÉES : S.stock = {arts:[], lots:[], mvts:[], cmds:[], anoms:[]} (éléments à identifiant
+     unique : deux postes qui travaillent en même temps ne s'écrasent pas). La quantité d'un lot
+     est la somme de ses mouvements (entrées +, sorties −).
+     ========================================================= */
+  var VERSION = '1.0';
+  if(!window.PP || !PP.I || !window.EN) return;   // parcours patient et enrôlement nécessaires
+  var I = PP.I;
+  var SK = window.SK = {version:VERSION};
+  var DEPS = {pharma:'Pharmacie', labo:'Laboratoire', img:'Imagerie'};
+  var CATS = {
+    pharma:{med:'Médicaments (principes actifs)', reactif:'Produits réactifs', conso:'Consommables'},
+    labo:{reactif:'Produits actifs (réactifs)', conso:'Consommables'},
+    img:{reactif:'Produits actifs (contraste…)', conso:'Consommables'}
+  };
+  var SORTIES = {conso:'Consommation du service', patient:'Délivré au patient', examen:'Utilisé pour un examen', retour:'Retour au fournisseur', autre:'Autre motif'};
+  var ANOMS = {casse:'Casse ou détérioration', ecart:'Écart d\'inventaire', defaut:'Produit défectueux ou non conforme', vol:'Vol ou disparition', rupture:'Rupture constatée', autre:'Autre anomalie'};
+  var ETATS = {daf:'À examiner par la DAF', dg:'À valider par le DG', validee:'Validée par le DG', refusee:'Refusée', recue:'Reçue'};
+  var ALERTE_J = 90;   // péremption : alerte 90 jours avant
+  var ST = {tab:'liste', q:'', dep:''};
+
+  /* ---------------------------------------------------------------- outils */
+  function F(n){ return EN.F(Math.round(n || 0)); }
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function maint(){ return Date.now(); }
+  function role(){ return USER ? USER.role : ''; }
+  function compte(login){ return (S.comptes || []).find(function(c){ return c.login === login; }); }
+  function journal(t){ S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:'Stock : ' + t + ', par ' + (USER ? USER.nom : '')}); }
+  function comptesRole(f){ return (S.comptes || []).filter(function(c){ return c.actif !== false && f(c); }).map(function(c){ return c.login; }); }
+  function msg(logins, txt){ logins = (logins || []).filter(function(l){ return l && (!USER || l !== USER.login); }); try{ if(window.VG && VG.envoyerAuto && logins.length) VG.envoyerAuto(logins, txt, 'normal'); }catch(e){} }
+  function num(v){ var x = parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isFinite(x) ? x : 0; }
+  function ent(v){ return Math.max(0, Math.round(num(v))); }
+  function val(id){ var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; }
+  function jour(t){ var d = new Date(t); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dateFr(j){ return j ? j.split('-').reverse().join('/') : ''; }
+  function joursAvant(per){ if(!per) return Infinity; return Math.floor((new Date(per + 'T23:59:59') - new Date()) / 864e5); }
+  function DB(){
+    var s = S.stock = S.stock || {};
+    ['arts', 'lots', 'mvts', 'cmds', 'anoms'].forEach(function(k){ if(!Array.isArray(s[k])) s[k] = []; });
+    return s;
+  }
+  SK.DB = DB;
+
+  /* ---------------------------------------------------------------- droits (SÉCURITÉ) */
+  function monDep(){   // service de stock du compte connecté
+    var r = role(); if(r === 'pharma') return 'pharma';
+    if(r === 'examen'){ var c = compte(USER.login) || {}; return (c.ex || 'labo') === 'img' ? 'img' : 'labo'; }
+    return '';
+  }
+  function estPilote(){ return ['daf', 'dg', 'facturation'].indexOf(role()) > -1; }   // DAF, DG, facturation : vue d'ensemble
+  function peutGerer(dep){ return !!dep && monDep() === dep; }   // seul le service gère ses articles et ses mouvements
+  SK.monDep = monDep;
+
+  /* ---------------------------------------------------------------- calculs */
+  function art(id){ return DB().arts.find(function(a){ return a.id === id; }); }
+  function lot(id){ return DB().lots.find(function(l){ return l.id === id; }); }
+  function qteLot(lid){ return DB().mvts.reduce(function(a, m){ return a + (m.lot === lid ? m.q : 0); }, 0); }
+  function lotsDe(aid){ return DB().lots.filter(function(l){ return l.art === aid; }).map(function(l){ return Object.assign({q:qteLot(l.id)}, l); }).filter(function(l){ return l.q > 0; }).sort(function(a, b){ return (a.per || '9999') < (b.per || '9999') ? -1 : 1; }); }
+  function qteArt(aid){ return DB().mvts.reduce(function(a, m){ return a + (m.art === aid ? m.q : 0); }, 0); }
+  function artsDe(dep){ return DB().arts.filter(function(a){ return a.dep === dep && a.actif !== false; }).sort(function(a, b){ return a.cat < b.cat ? -1 : a.cat > b.cat ? 1 : a.nom.localeCompare(b.nom); }); }
+  function alerte(a){   // état d'un article
+    var q = qteArt(a.id), L = lotsDe(a.id), per = L.filter(function(l){ return joursAvant(l.per) < 0; }), proche = L.filter(function(l){ var j = joursAvant(l.per); return j >= 0 && j <= ALERTE_J; });
+    return {q:q, rupture:q <= 0, bas:q > 0 && q <= (+a.seuil || 0), perimes:per, proches:proche, prochaine:L.length ? L[0].per : ''};
+  }
+  SK.qteArt = qteArt; SK.alerte = alerte;
+  function periode(t, p){ var d = new Date(t), n = new Date(); if(p === 'j') return d.toDateString() === n.toDateString(); if(p === 'm') return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth(); return d.getFullYear() === n.getFullYear(); }
+  function conso(dep, p){   // sorties (hors anomalies) d'une période, par article : quantité, coût d'achat, valeur au tarif
+    var m = {};
+    DB().mvts.forEach(function(x){
+      if(x.q >= 0 || x.dep !== dep || x.type !== 'sortie' || !periode(x.t, p)) return;
+      var a = art(x.art); if(!a) return;
+      var o = m[a.id] = m[a.id] || {a:a, q:0, pa:0, pv:0}; o.q += -x.q; o.pa += -x.q * (+a.pa || 0); o.pv += -x.q * (+a.pv || 0);
+    });
+    return Object.keys(m).map(function(k){ return m[k]; }).sort(function(a, b){ return b.q - a.q; });
+  }
+  function achats(dep, p){ return DB().mvts.filter(function(x){ return x.q > 0 && x.dep === dep && x.type === 'entree' && periode(x.t, p); }).reduce(function(s, x){ return s + x.q * (+x.pa || +((art(x.art) || {}).pa) || 0); }, 0); }
+  function valeur(dep){ return artsDe(dep).reduce(function(s, a){ return s + Math.max(0, qteArt(a.id)) * (+a.pa || 0); }, 0); }
+  function medsDus(){   // médicaments chiffrés par la pharmacie et pas encore payés à la caisse
+    var t = 0, n = 0;
+    Object.keys(EN.D()).forEach(function(k){ (EN.D()[k].venues || []).forEach(function(v){ (v.lignes || []).forEach(function(l){ if(l.k === 'med' && l.etat === 'du'){ t += +l.mt || 0; n++; } }); }); });
+    return {t:t, n:n};
+  }
+  function bilan(dep){
+    var A = artsDe(dep), al = A.map(function(a){ return {a:a, e:alerte(a)}; });
+    return {nb:A.length, valeur:valeur(dep), ruptures:al.filter(function(x){ return x.e.rupture; }).length, bas:al.filter(function(x){ return x.e.bas; }).length,
+      perimes:al.reduce(function(s, x){ return s + x.e.perimes.length; }, 0), proches:al.reduce(function(s, x){ return s + x.e.proches.length; }, 0),
+      anoms:DB().anoms.filter(function(x){ return x.dep === dep && x.etat === 'ouverte'; }).length,
+      cmds:DB().cmds.filter(function(c){ return c.dep === dep && ['daf', 'dg', 'validee'].indexOf(c.etat) > -1; }).length,
+      consoM:conso(dep, 'm').reduce(function(s, x){ return s + x.pa; }, 0), achatsM:achats(dep, 'm')};
+  }
+  SK.bilan = bilan; SK.conso = conso; SK.medsDus = medsDus;
+
+  /* ---------------------------------------------------------------- mouvements */
+  function mouvement(o){   // o = {art, lot, q (+ entrée, − sortie), type, motif, pid, ref, pa}
+    var a = art(o.art); if(!a) return null;
+    var m = {id:'m' + uid(), t:maint(), dep:a.dep, art:a.id, lot:o.lot || '', q:Math.round(o.q), type:o.type, motif:String(o.motif || '').slice(0, 200), par:USER.nom, parLogin:USER.login};
+    if(o.pid) m.pid = o.pid; if(o.ref) m.ref = o.ref; if(o.pa !== undefined) m.pa = +o.pa || 0;
+    DB().mvts.push(m);
+    return m;
+  }
+  /* sortie d'une quantité : lots les plus proches de la péremption d'abord (lots périmés exclus) */
+  function sortir(aid, q, type, motif, extra){
+    var L = lotsDe(aid).filter(function(l){ return joursAvant(l.per) >= 0 || !l.per; }), dispo = L.reduce(function(s, l){ return s + l.q; }, 0);
+    if(q > dispo) return {err:'Stock insuffisant (' + dispo + ' disponible' + (dispo > 1 ? 's' : '') + ', lots périmés exclus).'};
+    var reste = q, M = [];
+    L.forEach(function(l){ if(reste <= 0) return; var x = Math.min(reste, l.q); M.push(mouvement(Object.assign({art:aid, lot:l.id, q:-x, type:type, motif:motif}, extra || {}))); reste -= x; });
+    return {mvts:M};
+  }
+  SK.sortir = function(aid, q, type, motif, extra){ var a = art(aid); if(!a || !peutGerer(a.dep)) return {err:'Seul le service gère ce stock.'}; var r = sortir(aid, ent(q), type || 'sortie', motif, extra); if(!r.err) save(); return r; };   // SÉCURITÉ
+
+  /* ---------------------------------------------------------------- articles */
+  SK.article = function(aid){
+    var dep = aid ? (art(aid) || {}).dep : (ST.dep || monDep()), a = aid ? art(aid) : {cat:Object.keys(CATS[dep] || {})[0], unite:'unité', seuil:10};
+    if(!peutGerer(dep)) return toast('Seul le service gère ses articles.');   // SÉCURITÉ
+    var cats = CATS[dep];
+    modal(aid ? 'Modifier l\'article' : 'Nouvel article : ' + DEPS[dep],
+      '<div class="sk-f"><label class="full">Désignation<input id="sk_nom" maxlength="80" value="' + esc(a.nom || '') + '" placeholder="Ex. : Paracétamol 500 mg comprimé"></label>' +
+      '<label>Catégorie<select id="sk_cat">' + Object.keys(cats).map(function(k){ return '<option value="' + k + '"' + (a.cat === k ? ' selected' : '') + '>' + cats[k] + '</option>'; }).join('') + '</select></label>' +
+      '<label>Unité<input id="sk_un" maxlength="30" value="' + esc(a.unite || '') + '" placeholder="boîte, flacon, test, ml"></label>' +
+      '<label>Prix d\'achat unitaire (F CFA)<input id="sk_pa" type="number" min="0" step="1" value="' + (a.pa || '') + '"></label>' +
+      '<label>Tarif unitaire (F CFA)<input id="sk_pv" type="number" min="0" step="1" value="' + (a.pv || '') + '"></label>' +
+      '<label>Seuil d\'alerte<input id="sk_seuil" type="number" min="0" step="1" value="' + (a.seuil || 0) + '"></label>' +
+      '<label>Référence ou code (facultatif)<input id="sk_ref" maxlength="40" value="' + esc(a.ref || '') + '"></label>' +
+      (aid ? '' : '<div class="full sk-st">Stock de départ (facultatif)</div><label>Quantité<input id="sk_q0" type="number" min="0" step="1"></label><label>N° de lot<input id="sk_lot0" maxlength="30"></label><label>Date de péremption<input id="sk_per0" type="date"></label>') +
+      '</div><div id="sk_err" class="sk-err"></div>',
+      (aid ? '<button class="btn" onclick="SK.retirer(\'' + aid + '\')">Retirer de la liste</button>' : '') + '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="SK.articleOk(\'' + (aid || '') + '\')">Enregistrer</button>');
+  };
+  SK.articleOk = function(aid, o){   // o : utilisé par les tests
+    var dep = aid ? (art(aid) || {}).dep : (o && o.dep) || ST.dep || monDep();
+    if(!peutGerer(dep)) return toast('Seul le service gère ses articles.');   // SÉCURITÉ
+    o = o || {nom:val('sk_nom'), cat:val('sk_cat'), unite:val('sk_un'), pa:val('sk_pa'), pv:val('sk_pv'), seuil:val('sk_seuil'), ref:val('sk_ref'), q0:val('sk_q0'), lot0:val('sk_lot0'), per0:val('sk_per0')};
+    var er = document.getElementById('sk_err'), dire = function(t){ if(er) er.textContent = t; else toast(t); return null; };
+    if(String(o.nom || '').trim().length < 2) return dire('Indiquez la désignation.');
+    if(!CATS[dep][o.cat]) return dire('Choisissez la catégorie.');
+    if(o.per0 && !/^\d{4}-\d{2}-\d{2}$/.test(o.per0)) return dire('Date de péremption non valable.');
+    var nom = String(o.nom).trim().slice(0, 80);
+    if(DB().arts.some(function(a){ return a.dep === dep && a.actif !== false && a.id !== aid && a.nom.toLowerCase() === nom.toLowerCase(); })) return dire('Cet article existe déjà.');
+    var a = aid ? art(aid) : {id:'k' + uid(), dep:dep, cree:maint(), creePar:USER.nom, actif:true};
+    Object.assign(a, {nom:nom, cat:o.cat, unite:String(o.unite || 'unité').slice(0, 30), pa:ent(o.pa), pv:ent(o.pv), seuil:ent(o.seuil), ref:String(o.ref || '').slice(0, 40), maj:maint()});
+    if(!aid) DB().arts.push(a);
+    if(!aid && ent(o.q0) > 0) entree(a.id, ent(o.q0), o.lot0, o.per0, 'Stock de départ', a.pa);
+    journal((aid ? 'article modifié : ' : 'article créé : ') + a.nom + ' (' + DEPS[dep] + ')'); save();
+    closeM(); render(); return a;
+  };
+  SK.retirer = function(aid){
+    var a = art(aid); if(!a || !peutGerer(a.dep)) return;   // SÉCURITÉ
+    if(!confirm('Retirer « ' + a.nom + ' » de la liste ? L\'historique est gardé.')) return;
+    a.actif = false; a.maj = maint(); journal('article retiré : ' + a.nom); save(); closeM(); render();
+  };
+  function entree(aid, q, numLot, per, motif, pa, ref){
+    var a = art(aid), l = {id:'l' + uid(), art:aid, lot:String(numLot || '').slice(0, 30), per:per || '', t:maint(), par:USER.nom};
+    DB().lots.push(l);
+    return mouvement({art:aid, lot:l.id, q:q, type:'entree', motif:motif, pa:pa !== undefined && pa !== '' ? ent(pa) : (a.pa || 0), ref:ref});
+  }
+
+  /* ---------------------------------------------------------------- entrée, sortie, anomalie */
+  SK.entree = function(aid){
+    var a = art(aid); if(!a || !peutGerer(a.dep)) return toast('Seul le service gère ce stock.');   // SÉCURITÉ
+    modal('Entrée en stock : ' + esc(a.nom), '<div class="sk-f"><label>Quantité (' + esc(a.unite) + ')<input id="sk_q" type="number" min="1" step="1"></label><label>Prix d\'achat unitaire<input id="sk_pa2" type="number" min="0" step="1" value="' + (a.pa || '') + '"></label>' +
+      '<label>N° de lot<input id="sk_lot" maxlength="30"></label><label>Date de péremption<input id="sk_per" type="date"></label><label class="full">Motif<input id="sk_mo" maxlength="120" value="Réception fournisseur"></label></div><div id="sk_err" class="sk-err"></div>',
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="SK.entreeOk(\'' + aid + '\')">Enregistrer l\'entrée</button>');
+  };
+  SK.entreeOk = function(aid, o){
+    var a = art(aid); if(!a || !peutGerer(a.dep)) return null;   // SÉCURITÉ
+    o = o || {q:val('sk_q'), pa:val('sk_pa2'), lot:val('sk_lot'), per:val('sk_per'), motif:val('sk_mo')};
+    var er = document.getElementById('sk_err');
+    if(!(ent(o.q) > 0)){ if(er) er.textContent = 'Indiquez la quantité.'; return null; }
+    if(a.cat !== 'conso' && !o.per){ if(er) er.textContent = 'Indiquez la date de péremption du lot.'; return null; }
+    var m = entree(aid, ent(o.q), o.lot, o.per, o.motif || 'Entrée', o.pa);
+    journal('entrée de ' + ent(o.q) + ' ' + a.unite + ' : ' + a.nom); save(); closeM(); render(); return m;
+  };
+  SK.sortie = function(aid){
+    var a = art(aid); if(!a || !peutGerer(a.dep)) return toast('Seul le service gère ce stock.');   // SÉCURITÉ
+    modal('Sortie de stock : ' + esc(a.nom), '<p class="mute" style="margin-top:0">Stock : ' + qteArt(aid) + ' ' + esc(a.unite) + '. Les lots les plus proches de la péremption sortent en premier.</p><div class="sk-f"><label>Quantité<input id="sk_q" type="number" min="1" step="1"></label>' +
+      '<label>Motif<select id="sk_ty">' + Object.keys(SORTIES).filter(function(k){ return a.dep === 'pharma' ? k !== 'examen' : k !== 'patient'; }).map(function(k){ return '<option value="' + k + '">' + SORTIES[k] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="full">Précision (patient, examen, service…)<input id="sk_mo" maxlength="120"></label></div><div id="sk_err" class="sk-err"></div>',
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="SK.sortieOk(\'' + aid + '\')">Enregistrer la sortie</button>');
+  };
+  SK.sortieOk = function(aid, o){
+    var a = art(aid); if(!a || !peutGerer(a.dep)) return null;   // SÉCURITÉ
+    o = o || {q:val('sk_q'), ty:val('sk_ty'), motif:val('sk_mo')};
+    var er = document.getElementById('sk_err'), q = ent(o.q);
+    if(!(q > 0)){ if(er) er.textContent = 'Indiquez la quantité.'; return null; }
+    var r = sortir(aid, q, 'sortie', (SORTIES[o.ty] || 'Sortie') + (o.motif ? ' : ' + o.motif : ''));
+    if(r.err){ if(er) er.textContent = r.err; else toast(r.err); return null; }
+    journal('sortie de ' + q + ' ' + a.unite + ' : ' + a.nom); save(); closeM(); render(); avertirSeuil(a); return r;
+  };
+  function avertirSeuil(a){   // passage sous le seuil : message au service et à la DAF
+    var e = alerte(a); if(!(e.rupture || e.bas)) return;
+    msg(comptesRole(function(c){ return c.role === 'daf'; }), 'Stock ' + DEPS[a.dep] + ' : ' + a.nom + (e.rupture ? ' en RUPTURE.' : ' sous le seuil (' + e.q + ' ' + a.unite + ' restant).') + ' Une commande de réapprovisionnement est à prévoir.');
+  }
+  SK.perime = function(lid){   // retrait d'un lot périmé
+    var l = lot(lid), a = l && art(l.art); if(!a || !peutGerer(a.dep)) return;   // SÉCURITÉ
+    var q = qteLot(lid); if(q <= 0) return;
+    if(typeof confirm === 'function' && !SK.sansConfirm && !confirm('Retirer du stock le lot ' + (l.lot || '') + ' (' + q + ' ' + a.unite + ', périmé le ' + dateFr(l.per) + ') ?')) return;
+    mouvement({art:a.id, lot:lid, q:-q, type:'perime', motif:'Lot périmé retiré (' + dateFr(l.per) + ')'});
+    journal('lot périmé retiré : ' + a.nom + ' (' + q + ')'); save(); render();
+  };
+  SK.anomalie = function(aid){
+    var a = art(aid); if(!a || !peutGerer(a.dep)) return toast('Seul le service gère ce stock.');   // SÉCURITÉ
+    modal('Signaler une anomalie : ' + esc(a.nom), '<div class="sk-f"><label>Type<select id="sk_at">' + Object.keys(ANOMS).map(function(k){ return '<option value="' + k + '">' + ANOMS[k] + '</option>'; }).join('') + '</select></label>' +
+      '<label>Quantité perdue (0 si aucune)<input id="sk_q" type="number" min="0" step="1" value="0"></label><label class="full">Description<textarea id="sk_ad" rows="3" maxlength="500"></textarea></label></div><div id="sk_err" class="sk-err"></div>',
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="SK.anomalieOk(\'' + aid + '\')">Signaler</button>');
+  };
+  SK.anomalieOk = function(aid, o){
+    var a = art(aid); if(!a || !peutGerer(a.dep)) return null;   // SÉCURITÉ
+    o = o || {type:val('sk_at'), q:val('sk_q'), txt:val('sk_ad')};
+    var er = document.getElementById('sk_err'), q = ent(o.q);
+    if(!ANOMS[o.type]) o.type = 'autre';
+    if(String(o.txt || '').trim().length < 4){ if(er) er.textContent = 'Décrivez l\'anomalie.'; return null; }
+    if(q > Math.max(0, qteArt(aid))){ if(er) er.textContent = 'La quantité dépasse le stock.'; return null; }
+    var x = {id:'n' + uid(), t:maint(), dep:a.dep, art:aid, nom:a.nom, type:o.type, q:q, txt:String(o.txt).trim().slice(0, 500), par:USER.nom, parLogin:USER.login, etat:'ouverte'};
+    if(q > 0){ var L = lotsDe(aid), reste = q; L.forEach(function(l){ if(reste <= 0) return; var y = Math.min(reste, l.q); mouvement({art:aid, lot:l.id, q:-y, type:'anomalie', motif:ANOMS[o.type], ref:x.id}); reste -= y; }); }
+    DB().anoms.push(x);
+    journal('anomalie signalée : ' + a.nom + ' (' + ANOMS[o.type] + ')'); save();
+    msg(comptesRole(function(c){ return c.role === 'daf' || c.role === 'dg'; }), 'Anomalie de stock (' + DEPS[a.dep] + ') : ' + a.nom + ', ' + ANOMS[o.type] + (q ? ', ' + q + ' ' + a.unite + ' perdu(s)' : '') + '. ' + x.txt);
+    closeM(); render(); avertirSeuil(a); return x;
+  };
+  SK.anomalieTraitee = function(nid){
+    var x = DB().anoms.find(function(y){ return y.id === nid; }); if(!x || x.etat !== 'ouverte') return;
+    if(!(estPilote() || peutGerer(x.dep))) return;   // SÉCURITÉ
+    var t = prompt('Suite donnée à l\'anomalie :', ''); if(t === null) return;
+    x.etat = 'traitee'; x.trait = {t:maint(), par:USER.nom, txt:String(t).slice(0, 300)}; journal('anomalie traitée : ' + x.nom); save(); render();
+  };
+
+  /* ---------------------------------------------------------------- commandes */
+  function numCmd(dep){ var d = new Date(); return 'BC-' + {pharma:'PH', labo:'LA', img:'IM'}[dep] + '-' + String(d.getFullYear()).slice(2) + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(); }
+  function cmd(id){ return DB().cmds.find(function(c){ return c.id === id; }); }
+  SK.commande = function(){
+    var dep = ST.dep || monDep(); if(!peutGerer(dep)) return toast('Seul le service prépare ses commandes.');   // SÉCURITÉ
+    var A = artsDe(dep);
+    if(!A.length) return toast('Ajoutez d\'abord des articles.');
+    modal('Commande de réapprovisionnement : ' + DEPS[dep], '<p class="mute" style="margin-top:0;font-size:13px">Les articles en rupture ou sous le seuil sont pré-remplis. Circuit : votre service → DAF (ou facturation) → validation du DG → réception.</p>' +
+      '<div style="max-height:46vh;overflow:auto"><table class="ca-f sk-t"><tr><th>Article</th><th class="n">Stock</th><th class="n">Seuil</th><th class="n">Prix d\'achat</th><th class="n">Quantité</th></tr>' + A.map(function(a){ var e = alerte(a), prop = e.rupture || e.bas ? Math.max((+a.seuil || 0) * 2 - Math.max(0, e.q), 1) : ''; return '<tr><td>' + esc(a.nom) + '<br><span class="mute" style="font-size:11px">' + esc(CATS[dep][a.cat]) + '</span></td><td class="n' + (e.rupture || e.bas ? ' ca-du' : '') + '">' + e.q + '</td><td class="n">' + (a.seuil || 0) + '</td><td class="n">' + F(a.pa) + '</td><td class="n"><input class="sk_cq" data-a="' + a.id + '" type="number" min="0" step="1" style="width:80px" value="' + prop + '"></td></tr>'; }).join('') + '</table></div>' +
+      '<label style="display:block;margin-top:8px;font-size:13px;font-weight:600">Observations (fournisseur, urgence…)<textarea id="sk_cn" rows="2" maxlength="500" style="width:100%"></textarea></label><div id="sk_err" class="sk-err"></div>',
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="SK.commandeOk()">Envoyer à la DAF</button>');
+  };
+  SK.commandeOk = function(lignes, note){   // lignes : [{art, qte}] (tests)
+    var dep = ST.dep || monDep(); if(!peutGerer(dep)) return null;   // SÉCURITÉ
+    if(!lignes){ lignes = []; document.querySelectorAll('.sk_cq').forEach(function(e){ if(ent(e.value) > 0) lignes.push({art:e.dataset.a, qte:ent(e.value)}); }); note = val('sk_cn'); }
+    var L = lignes.map(function(x){ var a = art(x.art); return a && a.dep === dep && ent(x.qte) > 0 ? {art:a.id, nom:a.nom, unite:a.unite, qte:ent(x.qte), pa:+a.pa || 0} : null; }).filter(Boolean);
+    var er = document.getElementById('sk_err');
+    if(!L.length){ if(er) er.textContent = 'Indiquez au moins une quantité.'; else toast('Indiquez au moins une quantité.'); return null; }
+    var c = {id:'c' + uid(), n:numCmd(dep), dep:dep, t:maint(), par:USER.nom, parLogin:USER.login, lignes:L, total:L.reduce(function(s, l){ return s + l.qte * l.pa; }, 0), note:String(note || '').slice(0, 500), etat:'daf', hist:[{t:maint(), par:USER.nom, quoi:'Commande préparée et envoyée à la DAF'}]};
+    DB().cmds.push(c);
+    journal('commande ' + c.n + ' envoyée à la DAF (' + F(c.total) + ')'); save();
+    msg(comptesRole(function(x){ return x.role === 'daf' || x.role === 'facturation'; }), 'Commande de réapprovisionnement ' + c.n + ' (' + DEPS[dep] + ', ' + L.length + ' article(s), ' + F(c.total) + ') à examiner. Menu « Stocks et commandes ».');
+    if(typeof closeM === 'function') closeM(); render(); return c;
+  };
+  SK.voirCmd = function(id){
+    var c = cmd(id); if(!c) return;
+    if(!(estPilote() || peutGerer(c.dep))) return;   // SÉCURITÉ
+    var r = role(), act = '';
+    if(c.etat === 'daf' && (r === 'daf' || r === 'facturation')) act = '<button class="btn" onclick="SK.decider(\'' + id + '\',\'refus\')">Refuser</button><button class="btn pri" onclick="SK.decider(\'' + id + '\',\'transmettre\')">Transmettre au DG</button>';
+    else if(c.etat === 'dg' && r === 'dg') act = '<button class="btn" onclick="SK.decider(\'' + id + '\',\'refus\')">Refuser</button><button class="btn pri" onclick="SK.decider(\'' + id + '\',\'valider\')">Valider la commande</button>';
+    else if(c.etat === 'validee' && peutGerer(c.dep)) act = '<button class="btn pri" onclick="SK.reception(\'' + id + '\')">Réceptionner</button>';
+    modal('Commande ' + esc(c.n), cmdHTML(c) + (act && c.etat !== 'validee' ? '<label style="display:block;margin-top:8px;font-size:13px;font-weight:600">Avis ou motif<textarea id="sk_av" rows="2" maxlength="300" style="width:100%"></textarea></label>' : ''),
+      '<button class="btn" onclick="SK.imprimerCmd(\'' + id + '\')">Imprimer le bon de commande</button>' + act + '<button class="btn" onclick="closeM()">Fermer</button>');
+  };
+  function cmdHTML(c, imp){
+    return '<div><b>' + esc(DEPS[c.dep]) + '</b> · ' + new Date(c.t).toLocaleString('fr-FR') + ' · demandé par ' + esc(c.par) + '<br>État : <b class="sk-e sk-e-' + c.etat + '">' + ETATS[c.etat] + '</b></div>' +
+      '<table class="ca-f" style="margin-top:8px;width:100%"' + (imp ? ' border="1" cellpadding="4" cellspacing="0"' : '') + '><tr><th>Article</th><th class="n">Quantité</th><th class="n">Prix d\'achat</th><th class="n">Montant</th></tr>' + c.lignes.map(function(l){ return '<tr><td>' + esc(l.nom) + '</td><td class="n">' + l.qte + ' ' + esc(l.unite || '') + '</td><td class="n">' + F(l.pa) + '</td><td class="n">' + F(l.qte * l.pa) + '</td></tr>'; }).join('') + '<tr><td colspan="3"><b>Total estimé</b></td><td class="n"><b>' + F(c.total) + '</b></td></tr></table>' +
+      (c.note ? '<div style="margin-top:6px">Observations : ' + esc(c.note) + '</div>' : '') +
+      '<div style="margin-top:8px;font-size:12px">' + c.hist.map(function(h){ return new Date(h.t).toLocaleString('fr-FR') + ' · ' + esc(h.par) + ' : ' + esc(h.quoi) + (h.avis ? ' (« ' + esc(h.avis) + ' »)' : ''); }).join('<br>') + '</div>';
+  }
+  SK.decider = function(id, quoi, avis){
+    var c = cmd(id), r = role(); if(!c) return null;
+    avis = String(avis !== undefined ? avis : val('sk_av')).slice(0, 300);
+    var t = maint(), dem = [c.parLogin];
+    if(c.etat === 'daf' && (r === 'daf' || r === 'facturation')){   // SÉCURITÉ : étape de la DAF
+      if(quoi === 'transmettre'){ c.etat = 'dg'; c.hist.push({t:t, par:USER.nom, quoi:'Examinée et transmise au DG', avis:avis}); msg(comptesRole(function(x){ return x.role === 'dg'; }), 'Commande ' + c.n + ' (' + DEPS[c.dep] + ', ' + F(c.total) + ') transmise par ' + USER.nom + ' : validation attendue. Menu « Stocks et commandes ».'); msg(dem, 'Votre commande ' + c.n + ' a été transmise au DG.'); }
+      else if(quoi === 'refus'){ if(avis.length < 3) return toast('Indiquez le motif du refus.'); c.etat = 'refusee'; c.hist.push({t:t, par:USER.nom, quoi:'Refusée par la DAF', avis:avis}); msg(dem, 'Votre commande ' + c.n + ' a été refusée par la DAF : ' + avis); }
+      else return null;
+    } else if(c.etat === 'dg' && r === 'dg'){   // SÉCURITÉ : décision du DG
+      if(quoi === 'valider'){ c.etat = 'validee'; c.hist.push({t:t, par:USER.nom, quoi:'Validée par le DG', avis:avis}); msg(dem.concat(comptesRole(function(x){ return x.role === 'daf' || x.role === 'facturation'; })), 'Commande ' + c.n + ' (' + DEPS[c.dep] + ', ' + F(c.total) + ') VALIDÉE par le DG. Achat à lancer ; le service la réceptionnera à la livraison.'); }
+      else if(quoi === 'refus'){ if(avis.length < 3) return toast('Indiquez le motif du refus.'); c.etat = 'refusee'; c.hist.push({t:t, par:USER.nom, quoi:'Refusée par le DG', avis:avis}); msg(dem.concat(comptesRole(function(x){ return x.role === 'daf'; })), 'Commande ' + c.n + ' refusée par le DG : ' + avis); }
+      else return null;
+    } else return toast('Cette étape ne vous revient pas.');
+    journal('commande ' + c.n + ' : ' + ETATS[c.etat]); save();
+    if(typeof closeM === 'function') closeM(); render(); return c;
+  };
+  SK.reception = function(id){
+    var c = cmd(id); if(!c || c.etat !== 'validee' || !peutGerer(c.dep)) return;   // SÉCURITÉ
+    modal('Réception de la commande ' + esc(c.n), '<p class="mute" style="margin-top:0;font-size:13px">Saisissez la quantité reçue, le lot et la date de péremption de chaque article.</p><table class="ca-f sk-t"><tr><th>Article</th><th class="n">Commandé</th><th>Reçu</th><th>Lot</th><th>Péremption</th></tr>' +
+      c.lignes.map(function(l, i){ return '<tr><td>' + esc(l.nom) + '</td><td class="n">' + l.qte + '</td><td><input class="sk_rq" data-i="' + i + '" type="number" min="0" step="1" style="width:70px" value="' + l.qte + '"></td><td><input class="sk_rl" data-i="' + i + '" maxlength="30" style="width:90px"></td><td><input class="sk_rp" data-i="' + i + '" type="date"></td></tr>'; }).join('') + '</table><div id="sk_err" class="sk-err"></div>',
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="SK.receptionOk(\'' + id + '\')">Enregistrer la réception</button>');
+  };
+  SK.receptionOk = function(id, recu){   // recu : [{qte, lot, per}] (tests)
+    var c = cmd(id); if(!c || c.etat !== 'validee' || !peutGerer(c.dep)) return null;   // SÉCURITÉ
+    if(!recu){ recu = c.lignes.map(function(l, i){ var g = function(cl){ var e = document.querySelector('.' + cl + '[data-i="' + i + '"]'); return e ? e.value : ''; }; return {qte:g('sk_rq'), lot:g('sk_rl'), per:g('sk_rp')}; }); }
+    var er = document.getElementById('sk_err');
+    for(var i = 0; i < c.lignes.length; i++){ var a = art(c.lignes[i].art); if(a && a.cat !== 'conso' && ent(recu[i].qte) > 0 && !recu[i].per){ if(er) er.textContent = 'Date de péremption manquante : ' + a.nom + '.'; return null; } }
+    c.lignes.forEach(function(l, k){ var q = ent(recu[k].qte); l.recu = q; if(q > 0 && art(l.art)) entree(l.art, q, recu[k].lot, recu[k].per, 'Réception de la commande ' + c.n, l.pa, c.id); });
+    c.etat = 'recue'; c.hist.push({t:maint(), par:USER.nom, quoi:'Reçue et entrée en stock'});
+    journal('commande ' + c.n + ' reçue'); save();
+    msg(comptesRole(function(x){ return x.role === 'daf' || x.role === 'facturation'; }), 'Commande ' + c.n + ' (' + DEPS[c.dep] + ') reçue et entrée en stock par ' + USER.nom + '.');
+    if(typeof closeM === 'function') closeM(); render(); return c;
+  };
+  SK.imprimerCmd = function(id){
+    var c = cmd(id); if(!c || !(estPilote() || peutGerer(c.dep))) return;   // SÉCURITÉ
+    var et = S.etab || {};
+    EN.imprimer('<div style="font:13px/1.45 Arial,sans-serif;padding:10mm"><b style="font-size:16px">' + esc(et.nom || (S.settings && S.settings.hopital) || '') + '</b><br>' + esc([et.adresse, et.ville].filter(Boolean).join(', ')) +
+      '<h2 style="text-align:center;letter-spacing:2px">BON DE COMMANDE N° ' + esc(c.n) + '</h2>' + cmdHTML(c, true) +
+      '<table style="width:100%;margin-top:22mm"><tr><td>Le service demandeur</td><td>La DAF</td><td>Le Directeur général</td></tr></table></div>');
+  };
+
+  /* ---------------------------------------------------------------- laboratoire : réactifs utilisés pour un examen */
+  function lignesReactifs(dep){
+    var A = artsDe(dep).filter(function(a){ return qteArt(a.id) > 0; });
+    if(!A.length) return '';
+    var opt = '<option value="">—</option>' + A.map(function(a){ return '<option value="' + a.id + '">' + esc(a.nom) + ' (' + qteArt(a.id) + ' ' + esc(a.unite) + ')</option>'; }).join('');
+    return '<div class="sk-reac"><b>Réactifs et consommables utilisés</b> <span class="mute" style="font-size:12px">(décomptés du stock à l\'envoi)</span>' +
+      [0, 1, 2, 3].map(function(){ return '<div class="row" style="gap:6px;margin-top:4px"><select class="sk_ra" style="flex:1">' + opt + '</select><input class="sk_rq2" type="number" min="1" step="1" value="1" style="width:70px" aria-label="Quantité"></div>'; }).join('') + '</div>';
+  }
+  if(window.DM && DM.resultats && DM.resultatsOk){
+    var res0 = DM.resultats;
+    DM.resultats = function(pid){
+      var r = res0.apply(this, arguments), dep = monDep();
+      var z = document.getElementById('dm_rerr');
+      if(z && dep && dep !== 'pharma'){ var h = lignesReactifs(dep); if(h) z.insertAdjacentHTML('beforebegin', h); }
+      return r;
+    };
+    var resOk0 = DM.resultatsOk;
+    DM.resultatsOk = async function(pid, fichiers, reactifs){   // reactifs : [{art, q}] (tests)
+      var p = I.ST.pts[pid], v = p && EN.venueDe(p), n0 = v ? (v.res || []).length : 0, dep = monDep();
+      var R = reactifs || [];
+      if(!reactifs){ var Q = document.querySelectorAll('.sk_rq2'); document.querySelectorAll('.sk_ra').forEach(function(e, i){ if(e.value) R.push({art:e.value, q:ent(Q[i] && Q[i].value)}); }); }
+      var tot = {}; R.forEach(function(x){ if(x.q > 0) tot[x.art] = (tot[x.art] || 0) + x.q; });
+      for(var k in tot){ var a = art(k); if(!a || a.dep !== dep){ toast('Article de stock inconnu.'); return; } var dispo = lotsDe(k).filter(function(l){ return joursAvant(l.per) >= 0 || !l.per; }).reduce(function(s, l){ return s + l.q; }, 0); if(tot[k] > dispo){ var er = document.getElementById('dm_rerr'); if(er) er.textContent = a.nom + ' : stock insuffisant (' + dispo + ').'; return; } }
+      var out = await resOk0.call(this, pid, fichiers);
+      v = p && EN.venueDe(p);
+      if(v && (v.res || []).length > n0 && Object.keys(tot).length){   // résultats bien envoyés : décompte des réactifs
+        var ex = (p.ex || []).join(', ') || 'examen';
+        Object.keys(tot).forEach(function(k){ sortir(k, tot[k], 'sortie', SORTIES.examen + ' : ' + ex + ' (patient ' + EN.idLisible(p.dossier) + ')', {pid:p.dossier}); avertirSeuil(art(k)); });
+        journal('réactifs décomptés pour ' + ex); save();
+      }
+      return out;
+    };
+  }
+
+  /* ---------------------------------------------------------------- pages */
+  function kpi(lib, v, cls){ return '<div class="' + (cls || '') + '"><span class="mute">' + lib + '</span><b>' + v + '</b></div>'; }
+  function onglets(L){ return '<div class="sk-tabs">' + L.map(function(x){ return '<button class="btn sm' + (ST.tab === x[0] ? ' pri' : '') + '" onclick="SK.onglet(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>'; }
+  SK.onglet = function(t){ ST.tab = t; render(); };
+  SK.chercher = function(q){ ST.q = q; var p = document.getElementById('sk_corps'); if(p) p.innerHTML = listeHTML(ST.dep, peutGerer(ST.dep)); };
+  SK.voirDep = function(d){ ST.dep = DEPS[d] ? d : ''; ST.tab = ST.dep ? 'liste' : 'cmd'; render(); };
+  function listeHTML(dep, gere){
+    var q = (ST.q || '').toLowerCase(), A = artsDe(dep).filter(function(a){ return !q || a.nom.toLowerCase().indexOf(q) > -1 || (a.ref || '').toLowerCase().indexOf(q) > -1; });
+    if(!A.length) return '<p class="mute">Aucun article' + (q ? ' pour cette recherche' : '') + '.' + (gere ? ' Cliquez sur « + Article ».' : '') + '</p>';
+    var cat = '';
+    return '<div style="overflow-x:auto"><table class="ca-f sk-t" style="width:100%"><tr><th>Article</th><th>Unité</th><th class="n">Prix d\'achat</th><th class="n">Tarif</th><th class="n">Stock</th><th class="n">Seuil</th><th>Prochaine péremption</th><th class="n">Valeur</th>' + (gere ? '<th></th>' : '') + '</tr>' +
+      A.map(function(a){ var e = alerte(a), h = '';
+        if(a.cat !== cat){ cat = a.cat; h += '<tr class="sk-cat"><td colspan="' + (gere ? 9 : 8) + '">' + esc(CATS[dep][a.cat]) + '</td></tr>'; }
+        var etat = e.rupture ? '<span class="sk-b sk-r">Rupture</span>' : e.bas ? '<span class="sk-b sk-o">Sous le seuil</span>' : '';
+        var per = e.perimes.length ? '<span class="sk-b sk-r">' + e.perimes.length + ' lot(s) périmé(s)</span>' : e.prochaine ? '<span class="' + (joursAvant(e.prochaine) <= ALERTE_J ? 'sk-b sk-o' : '') + '">' + dateFr(e.prochaine) + '</span>' : '<span class="mute">—</span>';
+        return h + '<tr><td><b>' + esc(a.nom) + '</b>' + (a.ref ? ' <span class="mute" style="font-size:11px">' + esc(a.ref) + '</span>' : '') + ' ' + etat + '</td><td>' + esc(a.unite) + '</td><td class="n">' + F(a.pa) + '</td><td class="n">' + F(a.pv) + '</td><td class="n"><b>' + e.q + '</b></td><td class="n">' + (a.seuil || 0) + '</td><td>' + per + '</td><td class="n">' + F(Math.max(0, e.q) * (a.pa || 0)) + '</td>' +
+          (gere ? '<td style="white-space:nowrap"><button class="btn sm" onclick="SK.entree(\'' + a.id + '\')">Entrée</button> <button class="btn sm" onclick="SK.sortie(\'' + a.id + '\')">Sortie</button> <button class="btn sm" onclick="SK.anomalie(\'' + a.id + '\')">Anomalie</button> <button class="btn sm" onclick="SK.article(\'' + a.id + '\')">Modifier</button></td>' : '') + '</tr>'; }).join('') + '</table></div>';
+  }
+  function peremptionsHTML(deps, gere){
+    var L = [];
+    DB().lots.forEach(function(l){ var a = art(l.art); if(!a || a.actif === false || deps.indexOf(a.dep) < 0 || !l.per) return; var q = qteLot(l.id); if(q > 0) L.push({l:l, a:a, q:q, j:joursAvant(l.per)}); });
+    L.sort(function(x, y){ return x.j - y.j; });
+    if(!L.length) return '<p class="mute">Aucun lot avec une date de péremption en stock.</p>';
+    return '<table class="ca-f sk-t" style="width:100%"><tr>' + (deps.length > 1 ? '<th>Service</th>' : '') + '<th>Article</th><th>Lot</th><th class="n">Quantité</th><th>Péremption</th><th>État</th>' + (gere ? '<th></th>' : '') + '</tr>' + L.map(function(x){
+      var et = x.j < 0 ? '<span class="sk-b sk-r">Périmé depuis ' + (-x.j) + ' j</span>' : x.j <= 30 ? '<span class="sk-b sk-r">Dans ' + x.j + ' j</span>' : x.j <= ALERTE_J ? '<span class="sk-b sk-o">Dans ' + x.j + ' j</span>' : '<span class="sk-b sk-v">Dans ' + x.j + ' j</span>';
+      return '<tr>' + (deps.length > 1 ? '<td>' + DEPS[x.a.dep] + '</td>' : '') + '<td>' + esc(x.a.nom) + '</td><td>' + esc(x.l.lot || '—') + '</td><td class="n">' + x.q + '</td><td>' + dateFr(x.l.per) + '</td><td>' + et + '</td>' + (gere ? '<td>' + (x.j < 0 ? '<button class="btn sm" onclick="SK.perime(\'' + x.l.id + '\')">Retirer du stock</button>' : '') + '</td>' : '') + '</tr>'; }).join('') + '</table>';
+  }
+  function consoHTML(dep){
+    return [['j', 'Aujourd\'hui'], ['m', 'Ce mois-ci'], ['a', 'Cette année']].map(function(p){
+      var L = conso(dep, p[0]), t = L.reduce(function(s, x){ return {pa:s.pa + x.pa, pv:s.pv + x.pv}; }, {pa:0, pv:0});
+      return '<h3 style="font-size:14px;margin:12px 0 4px">' + p[1] + '</h3>' + (L.length ? '<table class="ca-f sk-t" style="width:100%"><tr><th>Article</th><th class="n">Quantité sortie</th><th class="n">Coût d\'achat</th><th class="n">Valeur au tarif</th></tr>' + L.map(function(x){ return '<tr><td>' + esc(x.a.nom) + '</td><td class="n">' + x.q + ' ' + esc(x.a.unite) + '</td><td class="n">' + F(x.pa) + '</td><td class="n">' + F(x.pv) + '</td></tr>'; }).join('') + '<tr><td><b>Total</b></td><td></td><td class="n"><b>' + F(t.pa) + '</b></td><td class="n"><b>' + F(t.pv) + '</b></td></tr></table>' : '<p class="mute">Aucune sortie.</p>');
+    }).join('') + '<p class="mute" style="font-size:12px">Achats entrés en stock ce mois-ci : <b>' + F(achats(dep, 'm')) + '</b> · cette année : <b>' + F(achats(dep, 'a')) + '</b>.</p>';
+  }
+  function mvtsHTML(deps){
+    var L = DB().mvts.filter(function(m){ return deps.indexOf(m.dep) > -1; }).slice(-150).reverse();
+    if(!L.length) return '<p class="mute">Aucun mouvement.</p>';
+    var TY = {entree:'Entrée', sortie:'Sortie', perime:'Périmé retiré', anomalie:'Anomalie'};
+    return '<table class="ca-f sk-t" style="width:100%"><tr><th>Date</th>' + (deps.length > 1 ? '<th>Service</th>' : '') + '<th>Article</th><th>Mouvement</th><th class="n">Quantité</th><th>Motif</th><th>Par</th></tr>' + L.map(function(m){ var a = art(m.art) || {nom:'?'}, l = lot(m.lot); return '<tr><td>' + new Date(m.t).toLocaleString('fr-FR') + '</td>' + (deps.length > 1 ? '<td>' + DEPS[m.dep] + '</td>' : '') + '<td>' + esc(a.nom) + (l && l.lot ? '<br><span class="mute" style="font-size:11px">lot ' + esc(l.lot) + '</span>' : '') + '</td><td>' + (TY[m.type] || m.type) + '</td><td class="n ' + (m.q < 0 ? 'ca-du' : 'ca-ok') + '">' + (m.q > 0 ? '+' : '') + m.q + '</td><td>' + esc(m.motif) + '</td><td>' + esc(m.par) + '</td></tr>'; }).join('') + '</table>';
+  }
+  function cmdsHTML(deps){
+    var L = DB().cmds.filter(function(c){ return deps.indexOf(c.dep) > -1; }).slice().reverse();
+    if(!L.length) return '<p class="mute">Aucune commande.</p>';
+    return '<table class="ca-f sk-t" style="width:100%"><tr><th>N°</th><th>Date</th>' + (deps.length > 1 ? '<th>Service</th>' : '') + '<th class="n">Articles</th><th class="n">Montant</th><th>État</th><th></th></tr>' + L.slice(0, 80).map(function(c){ return '<tr><td>' + esc(c.n) + '</td><td>' + new Date(c.t).toLocaleDateString('fr-FR') + '</td>' + (deps.length > 1 ? '<td>' + DEPS[c.dep] + '</td>' : '') + '<td class="n">' + c.lignes.length + '</td><td class="n">' + F(c.total) + '</td><td><span class="sk-e sk-e-' + c.etat + '">' + ETATS[c.etat] + '</span></td><td><button class="btn sm" onclick="SK.voirCmd(\'' + c.id + '\')">Ouvrir</button></td></tr>'; }).join('') + '</table>';
+  }
+  function anomsHTML(deps){
+    var L = DB().anoms.filter(function(x){ return deps.indexOf(x.dep) > -1; }).slice().reverse();
+    if(!L.length) return '<p class="mute">Aucune anomalie signalée.</p>';
+    return '<table class="ca-f sk-t" style="width:100%"><tr><th>Date</th>' + (deps.length > 1 ? '<th>Service</th>' : '') + '<th>Article</th><th>Anomalie</th><th class="n">Qté perdue</th><th>Description</th><th>État</th></tr>' + L.slice(0, 80).map(function(x){ return '<tr><td>' + new Date(x.t).toLocaleString('fr-FR') + '<br><span class="mute" style="font-size:11px">' + esc(x.par) + '</span></td>' + (deps.length > 1 ? '<td>' + DEPS[x.dep] + '</td>' : '') + '<td>' + esc(x.nom) + '</td><td>' + ANOMS[x.type] + '</td><td class="n">' + (x.q || '—') + '</td><td>' + esc(x.txt) + '</td><td>' + (x.etat === 'ouverte' ? '<span class="sk-b sk-o">Ouverte</span> <button class="btn sm" onclick="SK.anomalieTraitee(\'' + x.id + '\')">Marquer traitée</button>' : '<span class="sk-b sk-v">Traitée</span><br><span class="mute" style="font-size:11px">' + esc(x.trait.par) + (x.trait.txt ? ' : ' + esc(x.trait.txt) : '') + '</span>') + '</td></tr>'; }).join('') + '</table>';
+  }
+  function vService(){   // page du service (pharmacie, laboratoire, imagerie)
+    var dep = ST.dep = monDep(), b = bilan(dep), gere = peutGerer(dep), md = dep === 'pharma' ? medsDus() : null;
+    var tabs = [['liste', dep === 'pharma' ? 'Stock et tarifs' : 'Liste des tarifs et du stock'], ['per', 'Péremptions' + (b.perimes + b.proches ? ' (' + (b.perimes + b.proches) + ')' : '')], ['conso', 'Consommation'], ['mvt', 'Mouvements'], ['cmd', 'Commandes' + (b.cmds ? ' (' + b.cmds + ')' : '')], ['ano', 'Anomalies' + (b.anoms ? ' (' + b.anoms + ')' : '')]];
+    if(!tabs.some(function(t){ return t[0] === ST.tab; })) ST.tab = 'liste';
+    var corps = ST.tab === 'liste' ? listeHTML(dep, gere) : ST.tab === 'per' ? peremptionsHTML([dep], gere) : ST.tab === 'conso' ? consoHTML(dep) : ST.tab === 'mvt' ? mvtsHTML([dep]) : ST.tab === 'cmd' ? cmdsHTML([dep]) : anomsHTML([dep]);
+    $('#view').innerHTML = '<div class="ca-k sk-k">' + kpi('Articles', b.nb) + kpi('Valeur du stock (achat)', F(b.valeur)) + kpi('Ruptures / sous le seuil', b.ruptures + ' / ' + b.bas, b.ruptures + b.bas ? 'sk-al' : '') + kpi('Lots périmés / < ' + ALERTE_J + ' j', b.perimes + ' / ' + b.proches, b.perimes ? 'sk-al' : '') + kpi('Consommé ce mois (coût d\'achat)', F(b.consoM)) +
+      (md ? kpi('Médicaments restant à payer', F(md.t) + ' <span class="mute" style="font-size:12px">(' + md.n + ' ligne' + (md.n > 1 ? 's' : '') + ')</span>', md.t ? 'sk-al' : '') : '') + '</div>' +
+      '<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">' + onglets(tabs) + '<span class="row" style="gap:6px">' + (gere ? '<button class="btn sm" onclick="SK.article()">+ Article</button><button class="btn sm pri" onclick="SK.commande()">Nouvelle commande</button>' : '') + '<button class="btn sm" onclick="SK.csv(\'' + dep + '\')">Exporter (CSV)</button></span></div>' +
+      (ST.tab === 'liste' ? '<input id="sk_q" style="margin-top:8px;min-width:260px" placeholder="Rechercher un article" value="' + esc(ST.q) + '" oninput="SK.chercher(this.value)">' : '') +
+      '<div id="sk_corps" style="margin-top:10px">' + corps + '</div></div>';
+  }
+  function vPilote(){   // DAF, DG, facturation : vue d'ensemble et commandes
+    var deps = Object.keys(DEPS).filter(function(d){ return d === 'pharma' || artsDe(d).length || DB().cmds.some(function(c){ return c.dep === d; }) || d === 'labo'; });
+    var r = role(), aFaire = DB().cmds.filter(function(c){ return (c.etat === 'daf' && (r === 'daf' || r === 'facturation')) || (c.etat === 'dg' && r === 'dg'); });
+    var tabs = [['cmd', 'Commandes' + (aFaire.length ? ' (' + aFaire.length + ' à traiter)' : '')], ['per', 'Péremptions'], ['ano', 'Anomalies'], ['mvt', 'Mouvements']].concat(deps.map(function(d){ return ['d_' + d, 'Stock ' + DEPS[d]]; }));
+    if(!tabs.some(function(t){ return t[0] === ST.tab; })) ST.tab = 'cmd';
+    var md = medsDus();
+    var corps = ST.tab === 'cmd' ? (aFaire.length ? '<div class="pp-warn" style="margin-bottom:8px">' + aFaire.length + ' commande(s) attendent votre ' + (r === 'dg' ? 'validation' : 'examen') + '.</div>' : '') + cmdsHTML(deps) : ST.tab === 'per' ? peremptionsHTML(deps, false) : ST.tab === 'ano' ? anomsHTML(deps) : ST.tab === 'mvt' ? mvtsHTML(deps) : (function(){ var d = ST.tab.slice(2); ST.dep = d; return listeHTML(d, false) + consoHTML(d); })();
+    $('#view').innerHTML = '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start;margin-bottom:12px">' + deps.map(function(d){ var b = bilan(d); return '<div class="card sk-dep"><h2>' + DEPS[d] + '</h2><table class="ca-f" style="width:100%">' +
+        '<tr><td>Valeur du stock (prix d\'achat)</td><td class="n"><b>' + F(b.valeur) + '</b></td></tr><tr><td>Consommé ce mois (coût d\'achat)</td><td class="n">' + F(b.consoM) + '</td></tr><tr><td>Achats reçus ce mois</td><td class="n">' + F(b.achatsM) + '</td></tr>' +
+        '<tr><td>Ruptures / sous le seuil</td><td class="n' + (b.ruptures + b.bas ? ' ca-du' : '') + '">' + b.ruptures + ' / ' + b.bas + '</td></tr><tr><td>Lots périmés / bientôt périmés</td><td class="n' + (b.perimes ? ' ca-du' : '') + '">' + b.perimes + ' / ' + b.proches + '</td></tr>' +
+        '<tr><td>Anomalies ouvertes</td><td class="n' + (b.anoms ? ' ca-du' : '') + '">' + b.anoms + '</td></tr><tr><td>Commandes en cours</td><td class="n">' + b.cmds + '</td></tr>' +
+        (d === 'pharma' ? '<tr><td>Médicaments restant à payer (caisse)</td><td class="n' + (md.t ? ' ca-du' : '') + '">' + F(md.t) + '</td></tr>' : '') + '</table></div>'; }).join('') + '</div>' +
+      '<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap">' + onglets(tabs) + '</div><div id="sk_corps" style="margin-top:10px">' + corps + '</div></div>';
+  }
+  SK.csv = function(dep){
+    if(!(peutGerer(dep) || estPilote())) return;   // SÉCURITÉ
+    var L = [['Catégorie', 'Article', 'Référence', 'Unité', 'Prix achat', 'Tarif', 'Stock', 'Seuil', 'Prochaine péremption', 'Valeur achat']];
+    artsDe(dep).forEach(function(a){ var e = alerte(a); L.push([CATS[dep][a.cat], a.nom, a.ref || '', a.unite, a.pa || 0, a.pv || 0, e.q, a.seuil || 0, e.prochaine, Math.max(0, e.q) * (a.pa || 0)]); });
+    var txt = '\ufeff' + L.map(function(r){ return r.map(function(x){ x = String(x == null ? '' : x); if(/^[=+\-@]/.test(x)) x = "'" + x; return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }).join(';'); }).join('\n');
+    var u = URL.createObjectURL(new Blob([txt], {type:'text/csv;charset=utf-8'})), a = document.createElement('a'); a.href = u; a.download = 'stock-' + dep + '-' + jour(maint()) + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 2000);
+  };
+
+  /* ---------------------------------------------------------------- menus */
+  var ICO = '<path d="M3 7 12 2l9 5v10l-9 5-9-5zm2 1.7v7.1l6 3.4v-7.1zm14 0-6 3.4v7.1l6-3.4zM12 4.3 6 7.6l6 3.3 6-3.3z"/>';
+  ICON.stp = ICO; ICON.stl = ICO; ICON.stk = ICO;
+  MENU.push(['stp', 'Gestion de stock'], ['stl', 'Réactifs et consommables'], ['stk', 'Stocks et commandes']);
+  var PAGES = {stp:['Gestion de stock', vService, ['pharma']], stl:['Réactifs et consommables', vService, ['examen']], stk:['Stocks et commandes', vPilote, ['daf', 'dg', 'facturation']]};
+  function ajouterMenu(){
+    Object.keys(PAGES).forEach(function(k){ PAGES[k][2].forEach(function(r){ var m = ROLES[r] && ROLES[r].menu; if(!m || m.indexOf(k) > -1) return; m.push(k); }); });   // en fin de menu : l'ordre des menus existants ne change pas
+  }
+  ajouterMenu();
+  var render0 = window.render;
+  window.render = function(){
+    if(USER && ROLES[USER.role]) ajouterMenu();   // rôle créé plus tard (comptes)
+    var pg = USER && PAGES[VIEW];
+    if(pg){
+      var k = VIEW;
+      if(!ROLES[USER.role] || ROLES[USER.role].menu.indexOf(k) < 0 || pg[2].indexOf(USER.role) < 0){ VIEW = ROLES[USER.role] ? ROLES[USER.role].menu[0] : 'dash'; return render0.apply(this, arguments); }   // SÉCURITÉ
+      VIEW = 'msg';   // cadre de la page (menu, titre) : la messagerie est ouverte à tous
+      try{ render0.apply(this, arguments); }catch(e){} finally { VIEW = k; }
+      try{ nav(); }catch(e){}
+      var t = document.getElementById('title'); if(t && t.firstChild) t.firstChild.textContent = pg[0];
+      try{ pg[1](); }catch(e){ if(window.console) console.error(e); }
+      return;
+    }
+    return render0.apply(this, arguments);
+  };
+  var css = document.createElement('style');
+  css.textContent = '.sk-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.sk-f label{display:block;font-size:13px;font-weight:600}.sk-f input,.sk-f select,.sk-f textarea{width:100%;box-sizing:border-box;margin-top:3px}.sk-f .full{grid-column:1/-1}' +
+    '.sk-st{font-weight:700;font-size:13px;border-top:1px solid #e3e8ef;padding-top:6px}.sk-err{color:#b42318;font-size:13px;margin-top:8px}.sk-tabs{display:flex;gap:6px;flex-wrap:wrap}' +
+    '.sk-t td,.sk-t th{vertical-align:middle}.sk-cat td{background:#f1f5f9;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.4px}' +
+    '.sk-b{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700}.sk-r{background:#fde8e7;color:#b42318}.sk-o{background:#fff4e0;color:#a15c00}.sk-v{background:#e6f6ee;color:#127a46}' +
+    '.sk-e{font-weight:700}.sk-e-daf,.sk-e-dg{color:#a15c00}.sk-e-validee{color:#1d4ed8}.sk-e-refusee{color:#b42318}.sk-e-recue{color:#127a46}.sk-k .sk-al b{color:#b42318}' +
+    '.sk-reac{margin:10px 0;padding:8px;border:1px dashed #c8d3df;border-radius:8px}@media(max-width:600px){.sk-f{grid-template-columns:minmax(0,1fr)}}';
+  document.head.appendChild(css);
 })();
 
 </script>

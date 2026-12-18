@@ -21,7 +21,8 @@ shutil.copytree(APP, SITE, ignore=shutil.ignore_patterns('EMPREINTES_SHA256.txt'
 
 open(os.path.join(SITE, 'config.js'), 'w', encoding='utf-8').write(
   # MODIFIE 0.9.9 : version de la démonstration (avant : "0.9.8-demo")
-  "window.VIGIE_CONFIG = " + '{"version":"0.9.9-demo","authUrl":"/auth","demo":true,"firebase":{"apiKey":"demo","authDomain":"vigie-demo.netlify.app","projectId":"vigie-demo","appId":"1:1:web:demo"}}' + ";\n")
+  # MODIFIE 1.0 : "1.0-demo" (avant : "0.9.9-demo")
+  "window.VIGIE_CONFIG = " + '{"version":"1.0-demo","authUrl":"/auth","demo":true,"firebase":{"apiKey":"demo","authDomain":"vigie-demo.netlify.app","projectId":"vigie-demo","appId":"1:1:web:demo"}}' + ";\n")
 
 APP_MOD = "const apps=[];export function initializeApp(o,n){n=n||'[DEFAULT]';if(apps.find(a=>a.name===n)){throw new Error('duplicate-app '+n);}const a={name:n,options:o};apps.push(a);return a;}export function getApps(){return apps.slice();}export function getApp(n){n=n||'[DEFAULT]';return apps.find(a=>a.name===n);}\n"
 AUTH_MOD = """// démonstration : pas de service d'authentification ERGI ; VIGIE vérifie le mot de passe sur le poste

@@ -140,7 +140,8 @@ const modalTxt = page => page.evaluate(() => (document.getElementById('modal') |
   await attendre(L, id => PP.ST.pts[id] && PP.ST.pts[id].sal === 'x:labo', pid);
   await L.evaluate(id => PP.ouvrir(id), pid); await L.waitForTimeout(200);
   const tl = await modalTxt(L);
-  ok('Laboratoire : « Saisir les résultats », nom visible, ni consultation ni allergies', /Saisir les résultats/.test(tl) && /NGUEMA Paul/.test(tl) && !/Pneumopathie|Pénicilline/.test(tl));
+  // SUPPRIME 1.0 : ok('Laboratoire : « Saisir les résultats », nom visible, ni consultation ni allergies', … && !/Pneumopathie|Pénicilline/.test(tl));
+  ok('Laboratoire : « Saisir les résultats », nom visible, renseignements cliniques en lecture seule (allergies, examen clinique)', /Saisir les résultats/.test(tl) && /NGUEMA Paul/.test(tl) && /Renseignements cliniques/.test(tl) && /Pénicilline/.test(tl) && !/Prendre les paramètres|Dossier médical/.test(tl));   // MODIFIE 1.0 : demande d'Eric (18/12/2026) : le laboratoire voit les paramètres et l'examen clinique pour ajuster ses réactifs
   await L.evaluate(id => DM.resultats(id), pid); await L.waitForTimeout(200);
   await shot(L, '6_resultats_labo');
   ok('Résultats : destinataire = médecin prescripteur', /Dr Sylvie MINTSA/.test(await modalTxt(L)));

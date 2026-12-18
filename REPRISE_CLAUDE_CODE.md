@@ -1,4 +1,23 @@
-# VIGIE 0.9.9 – état du projet au 16/12/2026 <!-- MODIFIE 0.9.9 (avant : VIGIE 0.9.8 – état du projet au 14/12/2026) -->
+# VIGIE 1.0 (VIGIE 1) – état du projet au 18/12/2026 <!-- MODIFIE 1.0 (avant : VIGIE 0.9.9 – état du projet au 16/12/2026) -->
+
+<!-- AJOUTE 1.0 -->
+## Fait dans la 1.0 (branche `vigie-1.0`, partie de `vigie-0.9.9` au commit dcef586, sauvegarde f282057)
+
+Demande d'Eric du 18/12/2026 : « Patch nouvelles fonctionnalités dans le parcours du patient » sur 5 interfaces, passage en VIGIE 1.
+
+| Fichier | Contenu |
+|---|---|
+| `src/enrolement.js` | Partie « Personne en charge » (`d.charge = {nom, prenom, tel, mail, fn}`), facultative ; contrôles (`erreurCharge`) ; affichage et modification dans le dossier (`EN.charge`, `EN.chargeOk`). |
+| `src/caisse.js` | Avance sur facture : `v.avances = [{n, t, mt, mode, par, annulDem, annule}]`, reçu `r.avance`, mode `AV = 'Avance du patient'` (« Déduire de l'avance », non compté dans les modes d'argent), solde (`soldeAv`), « Paiement manquant » en rouge, annulation d'avance validée par le DAF, carte « Avances sur facture » (page DAF). |
+| `src/dossier.js`, `src/pp.js` | Droit `clinique` du service d'examen : allergies, derniers paramètres, examen clinique (motif, examen, diagnostic) en lecture seule (`DM.cliniqueLabo`, lecture tracée) ; champ « Renseignements cliniques pour le service » dans la demande d'examen (`v.dem[].rc`). |
+| `src/stock.js` (nouveau) | Stocks pharmacie / laboratoire / imagerie (`S.stock = {arts, lots, mvts, cmds, anoms}`, quantité = somme des mouvements), péremptions (alerte 90 j, lots périmés non délivrables), anomalies, consommation jour/mois/année, médicaments restant à payer, réactifs décomptés à la saisie des résultats, commandes service → DAF/facturation → DG → réception. Menus `stp` (pharmacie), `stl` (laboratoire), `stk` (DAF, DG, facturation). |
+| `tests/t_v1.js` (nouveau) | 54 contrôles : les 5 interfaces et les 3 scénarios de `SCENARIOS_VIGIE_1.0.md`. Tests mis à jour : `t_094`, `t_095`, `t_comptes`, `t_ergi` (version 1.0, menus DG et DAF), `t_dossier` (le laboratoire voit désormais les renseignements cliniques). |
+| `outils/catalogue_demo.json`, `outils/demo_stock.js` (nouveaux) | Catalogue de démonstration (pharmacie, laboratoire) ; `node outils/demo_stock.js <adresse>` l'ajoute à une démo en ligne sans remise à zéro ; `tests/demo_graine.js` l'ajoute à la base de départ. |
+
+Décisions prises sans Eric (à confirmer) : la personne en charge est facultative ; l'avance ne peut pas couvrir partiellement une ligne (le mode « Déduire de l'avance » exige un solde suffisant pour toute la sélection) ; la facturation peut, comme la DAF, transmettre une commande au DG ; seul le DG valide.
+Remarque : `t_facturation` a 2 contrôles de rendez-vous qui échouent selon l'heure, déjà dans la 0.9.9 (vérifié sur le build dcef586).
+La branche `vigie-0.10` (partie par erreur de `main` 0.9.2) est abandonnée : ne pas la fusionner.
+
 
 <!-- AJOUTE 0.9.9 -->
 ## Fait dans la 0.9.9 (branche `vigie-0.9.9`, partie de `vigie-0.9.8-comptes` au commit 0eac827)
@@ -62,12 +81,14 @@ Tests : les 25 fichiers `tests/t_*.js` passent (14/12/2026 : `t_rdv` 31, `t_trai
 - Contrôle hygiène qualité : tickets d'intervention ; le ticket est clos par le demandeur (personne ou service) quand il est satisfait (14/12/2026).
 - Cahier des charges §3 (14/12/2026) : toutes les assurances (ASCOMA, Gras Savoye, AXA, NSIA, Ogar, 80 % modifiable) en complément de la CNAMGS ; rendez-vous pris par l'enrôlement, la secrétaire médicale et le médecin lui-même.
 - Version : rester en 0.9.8 tant qu'Eric n'a pas fini ses vérifications sur la démo. <!-- MODIFIE 0.9.9 : Eric a demandé le passage à la 0.9.9 le 16/12/2026 -->
+- Version 1.0 (VIGIE 1) demandée par Eric le 18/12/2026 ; mise à jour de la démo sur le lien existant (pas de nouveau site Netlify). <!-- AJOUTE 1.0 -->
 
 ## Démonstration en ligne
 
 - Site Netlify `vigie-demo-ergi` (équipe ergi-systems-numeric-pme) : https://vigie-demo-ergi.netlify.app/__demo
 - Établissement « Clinique VIGIE Démo », mot de passe commun `VigieDemo2026`, comptes dans `demo-netlify/netlify/functions/comptes-demo.json`.
 - Remise en ligne après une modification de `src/` : `python3 outils/demo_netlify.py`, puis `node tests/demo_graine.js app` si la base de départ doit changer, puis déploiement du dossier `demo-netlify/`.
+- AJOUTE 1.0 : stocks de démonstration sur la démo en ligne sans remise à zéro : `node outils/demo_stock.js https://vigie-demo-ergi.netlify.app/`.
 
 ## Reste à faire
 

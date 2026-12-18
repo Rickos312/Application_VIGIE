@@ -20,6 +20,7 @@ js15 = open('rdv.js', encoding='utf-8').read()   # AJOUTE (cahier des charges 3.
 js16 = open('traitements.js', encoding='utf-8').read()   # AJOUTE (cahier des charges 3.2) : suivi des traitements, historique complet du patient
 js17 = open('rapports.js', encoding='utf-8').read()   # AJOUTE (cahier des charges 3.4) : rapports d'activité et tableaux de bord
 js18 = open('archives.js', encoding='utf-8').read()   # AJOUTE (0.9.9) : dossiers patients archives (medecin, DAF, facturation) et module de facturation
+js19 = open('stock.js', encoding='utf-8').read()   # AJOUTE 1.0 : gestion des stocks (pharmacie, laboratoire), commandes pharmacie/labo -> DAF -> DG
 import os
 # Le service d'authentification est servi a la meme adresse que VIGIE (chemin /auth) : rien a ajouter.
 # S'il est sur une autre adresse, la declarer ici pour la CSP : VIGIE_AUTH_ORIGINE=https://auth.exemple.com
@@ -147,6 +148,6 @@ import patches_099   # AJOUTE 0.9.9 : messagerie, messages automatiques de nivea
 h = patches_099.appliquer(h)   # AJOUTE 0.9.9
 h = h.replace('</head>', '<style>\n' + css + '</style>\n</head>', 1)
 # MODIFIE 0.9.8 : + js9 (comptes.js), charge en dernier (avant : js8 en dernier)
-h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5, js6, js7, js8, js9, js10, js11, js12, js13, js14, js15, js16, js17, js18)) + '</body>', 1)   # MODIFIE (0.9.9) : + archives.js ; MODIFIE (3.4) : + rapports.js ; MODIFIE 0.9.8 : + enrolement.js, caisse.js, dossier.js (etape 2) ; MODIFIE (14/12/2026) : + transport.js, tickets.js ; + rdv.js (cahier des charges 3.1), traitements.js (3.2)
+h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5, js6, js7, js8, js9, js10, js11, js12, js13, js14, js15, js16, js17, js18, js19)) + '</body>', 1)   # MODIFIE 1.0 : + stock.js ; MODIFIE (0.9.9) : + archives.js ; MODIFIE (3.4) : + rapports.js ; MODIFIE 0.9.8 : + enrolement.js, caisse.js, dossier.js (etape 2) ; MODIFIE (14/12/2026) : + transport.js, tickets.js ; + rdv.js (cahier des charges 3.1), traitements.js (3.2)
 open(out, 'w', encoding='utf-8').write(h)
 print(out, len(h))

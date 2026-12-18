@@ -69,6 +69,17 @@ const log = m => console.log(m);
     await V.context().close();
   }
   log('Connexions vérifiées : ' + bons + ' / ' + comptes.length);
+  // AJOUTE 1.0 : stocks de départ (pharmacie, laboratoire) créés par l'application elle-même (outils/catalogue_demo.json)
+  const CAT = require(path.join(__dirname, '..', 'outils', 'catalogue_demo.json'));   // AJOUTE 1.0
+  const jour = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);   // AJOUTE 1.0 : péremption relative au jour de la graine
+  for(const [lg, L] of [['pharmacie', CAT.pharmacie], ['labo.sang', CAT.labo]]){   // AJOUTE 1.0
+    const P = await H.ordinateur(browser, 'stock-' + lg, url);   // AJOUTE 1.0
+    await P.evaluate(() => vLogin()); await P.waitForTimeout(200);   // AJOUTE 1.0
+    await P.evaluate(a => { document.getElementById('lg_h').value = a[0]; document.getElementById('lg_u').value = a[1]; document.getElementById('lg_p').value = a[2]; connexion(); }, [HOP, lg, MDP]);   // AJOUTE 1.0
+    await P.waitForTimeout(2500);   // AJOUTE 1.0
+    const n = await P.evaluate(a => { closeM(); let n = 0; a.forEach(x => { if(SK.articleOk('', Object.assign({}, x, {per0:x.per0 || ''}))) n++; }); return n; }, L.map(x => Object.assign({}, x, {per0:x.per !== undefined ? jour(x.per) : ''})));   // AJOUTE 1.0
+    await P.waitForTimeout(3000); log('Stock ' + lg + ' : ' + n + ' article(s)'); await P.context().close();   // AJOUTE 1.0
+  }
   const out = {};
   for(const [k, v] of H.STORE.entries()) out[k] = v;
   const dest = path.join(__dirname, '..', 'demo-netlify', 'netlify', 'functions', 'graine.json');

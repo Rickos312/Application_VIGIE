@@ -61,6 +61,12 @@
   function lignesDu(v){ return (v ? v.lignes : []).filter(function(l){ return l.etat === 'du'; }); }
   function reste(v){ return lignesDu(v).reduce(function(a, l){ return a + l.mt; }, 0); }
   function total(v){ return (v ? v.lignes : []).reduce(function(a, l){ return a + l.mt; }, 0); }
+  var AV = 'Avance du patient';   // AJOUTE 1.0 : mode de paiement « déduit de l'avance » (pas d'argent reçu : il l'a été au versement de l'avance)
+  function avances(v){ return (v && v.avances || []).filter(function(a){ return !a.annule; }); }   // AJOUTE 1.0 : avances versées sur la venue (sauf annulées)
+  function avVerse(v){ return avances(v).reduce(function(a, x){ return a + x.mt; }, 0); }   // AJOUTE 1.0 : total des avances
+  function avImpute(v){ return (v ? v.lignes : []).reduce(function(a, l){ return a + (l.etat === 'paye' && l.pay && l.pay.mode === AV ? l.mt : 0); }, 0); }   // AJOUTE 1.0 : part de l'avance déjà utilisée
+  function soldeAv(v){ return Math.max(0, avVerse(v) - avImpute(v)); }   // AJOUTE 1.0 : avance encore disponible
+  function encaisse(r){ return r.mode === AV ? 0 : r.total; }   // AJOUTE 1.0 : argent reçu par un reçu (0 pour un paiement déduit de l'avance)
   CA.reste = function(p){ return reste(venue(p)); };
   function patientsActifs(){ return Object.keys(I.ST.pts).map(function(k){ return I.ST.pts[k]; }).filter(function(p){ return p && !p.fin; }); }
   function P(pid){ return I.ST.pts[pid]; }
@@ -209,7 +215,10 @@
       (pc ? '<div class="ca-tot mute" style="font-size:12px">Part CNAMGS (à réclamer à la CNAMGS) : ' + F(pc) + '</div>' : '') +   // AJOUTE
       (ph ? '<div class="ca-tot mute" style="font-size:12px">Part CNAMGS de l\'hospitalisation, nuits et soins (à réclamer à la CNAMGS) : ' + F(ph) + '</div>' : '') +   // AJOUTE (14/12/2026)
       (nh.n > 0 ? '<div class="pp-warn" style="margin:6px 0">Hospitalisation : ' + nh.n + ' nuit(s) pas encore facturée(s). <button class="btn sm" onclick="CA.nuits(\'' + p.id + '\')">Facturer les nuits</button></div>' : '') +
-      (edit && lignesDu(v).length ? '<div class="row" style="gap:8px;justify-content:flex-end"><span id="ca_sel" style="font-size:14px"></span><select id="ca_mode">' + MODES.map(function(m){ return '<option>' + m + '</option>'; }).join('') + '</select><button class="btn pri" onclick="CA.encaisser(\'' + p.id + '\')">Encaisser</button></div>' : '') +
+      (avVerse(v) ? '<div class="ca-tot ca-av" style="font-size:13px"><span>Avance versée ' + F(avVerse(v)) + '</span><span>Utilisée ' + F(avImpute(v)) + '</span><b>Solde de l\'avance ' + F(soldeAv(v)) + '</b></div>' : '') +   // AJOUTE 1.0 : avance sur facture
+      (reste(v) > soldeAv(v) ? '<div class="ca-tot"><b class="ca-du ca-pm">Paiement manquant : ' + F(reste(v) - soldeAv(v)) + '</b></div>' : '') +   // AJOUTE 1.0 : compte ouvert, en rouge
+      (edit ? '<div class="row" style="gap:8px;justify-content:flex-start;margin:6px 0"><button class="btn sm" onclick="CA.avance(\'' + p.id + '\')">Avance sur facture</button>' + avances(v).map(function(a){ return a.annulDem ? '<span class="ca-at" style="font-size:12px">Annulation de l\'avance ' + esc(a.n) + ' demandée</span>' : ''; }).join('') + '</div>' : '') +   // AJOUTE 1.0 : bouton de l'avance
+      (edit && lignesDu(v).length ? '<div class="row" style="gap:8px;justify-content:flex-end"><span id="ca_sel" style="font-size:14px"></span><select id="ca_mode">' + (soldeAv(v) ? '<option value="' + AV + '">Déduire de l\'avance (solde ' + F(soldeAv(v)) + ')</option>' : '') + MODES.map(function(m){ return '<option>' + m + '</option>'; }).join('') + '</select><button class="btn pri" onclick="CA.encaisser(\'' + p.id + '\')">Encaisser</button></div>' : '') +   // MODIFIE 1.0 : + option « Déduire de l'avance » quand une avance est disponible
       '</div>';
   }
   /* AJOUTE : choix du tarif d'un examen (sans / avec CNAMGS) par la caisse ; sinon affichage du tarif retenu */
@@ -283,8 +292,11 @@
     var L = v.lignes.filter(function(l){ return ids.indexOf(l.id) > -1 && l.etat === 'du'; });
     if(!L.length) return toast('Cochez au moins une ligne à payer.');
     var mode = (document.getElementById('ca_mode') || {}).value || 'Espèces', t = maint(), n = numRecu(), c = C();
+    if(mode === AV){ var sel = L.reduce(function(a, l){ return a + l.mt; }, 0), so = soldeAv(v); if(sel > so) return toast('Solde de l\'avance insuffisant (' + F(so) + ' pour ' + F(sel) + ') : décochez des lignes ou choisissez un autre mode.'); }   // AJOUTE 1.0 : l'avance couvre toute la sélection
+    if(mode !== AV && MODES.indexOf(mode) < 0) mode = 'Espèces';   // AJOUTE 1.0 : mode inconnu refusé
     L.forEach(function(l){ l.etat = 'paye'; l.pay = {mode:mode, t:t, recu:n, par:USER.nom}; });
     var r = {n:n, t:t, pid:p.dossier, vid:v.id, num:p.num, mode:mode, lignes:L.map(function(l){ var o = {id:l.id, svc:l.svc, lib:l.lib, mt:l.mt, k:l.k, partA:+l.partA || 0, org:l.org || null, partC:partLigne(l), parts:nouveauCalcul(l) ? l.parts : null}; if(l.k === 'exam'){ tarifLigne(l); o.ex = l.ex; o.tarif = l.tarif; o.partC = partLigne(l); } else if(deuxTarifs(l)){ tarifLigne(l); o.tarif = l.tarif; o.partC = partLigne(l); o.nb = l.nb || 1; o.lit = l.lit || ''; } return o; }), total:L.reduce(function(a, l){ return a + l.mt; }, 0), session:c.session, par:USER.nom, parLogin:USER.login, assur:v.assur ? {nom:v.assur.nom, taux:v.assur.taux, num:v.assur.num || ''} : null, assur2:v.assur2 ? {nom:v.assur2.nom, taux:v.assur2.taux, num:v.assur2.num || ''} : null};   // MODIFIE (§3.3) : + assur ; lignes du reçu + partA, org ; MODIFIE 0.9.9 : + assur2, part CNAMGS (partC) de toutes les lignes, détail des parts
+    if(mode === AV) r.solde = soldeAv(v);   // AJOUTE 1.0 : solde de l'avance après le paiement
     c.recus.push(r);   // MODIFIE : les lignes d'examen du reçu portent le tarif choisi (sans / avec CNAMGS) et la part CNAMGS ; MODIFIE (14/12/2026) : nuits et soins aussi (tarif, part CNAMGS, nombre de nuits, lit)
     journal('Paiement de ' + F(r.total) + ' (' + mode + ') pour ' + idL(p.dossier) + ', reçu ' + n);
     save();
@@ -292,6 +304,74 @@
     I.ecrire(p); I.redessiner();
     CA.recu(n);
   };
+  /* =========================================================
+     AJOUTE 1.0 (18/12/2026) : AVANCE SUR FACTURE
+     Le patient verse une somme à l'avance (par exemple à l'entrée en hospitalisation),
+     même avant les prestations. Un reçu « avance » est remis ; l'argent compte dans la
+     caisse du jour (mode choisi). Ensuite, à chaque paiement, la caisse choisit
+     « Déduire de l'avance » : les lignes sont payées sur le solde, sans nouvel argent.
+     Le solde restant et le « paiement manquant » (en rouge) sont sur la facture.
+     Une avance non utilisée peut être annulée (remboursée) : la caisse demande, le DAF valide.
+     ========================================================= */
+  CA.avance = function(pid){   // AJOUTE 1.0
+    if(!estCaisse()) return toast('Seule la caisse reçoit une avance.');   // SÉCURITÉ
+    var p = P(pid), v = venue(p); if(!v) return;
+    var L = avances(v);
+    modal('Avance sur facture', '<p class="mute" style="margin-top:0;font-size:13px">L\'avance est déduite des prestations de cette venue (consultation, examens, médicaments, nuits, soins). Reste à payer actuellement : <b>' + F(reste(v)) + '</b> · solde de l\'avance : <b>' + F(soldeAv(v)) + '</b>.</p>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><label style="flex:1;min-width:160px;font-size:13px;font-weight:600">Montant de l\'avance (F CFA)<input id="ca_avm" type="number" min="1" step="1" style="width:100%;margin-top:4px" value="' + (reste(v) > soldeAv(v) ? reste(v) - soldeAv(v) : '') + '"></label>' +
+      '<label style="flex:1;min-width:160px;font-size:13px;font-weight:600">Mode<select id="ca_avmode" style="width:100%;margin-top:4px">' + MODES.filter(function(m){ return m !== 'Prise en charge CNAMGS'; }).map(function(m){ return '<option>' + m + '</option>'; }).join('') + '</select></label></div>' +
+      (L.length ? '<h3 style="font-size:14px;margin:12px 0 4px">Avances de la venue</h3><table class="ca-f">' + L.map(function(a){ return '<tr><td>' + new Date(a.t).toLocaleString('fr-FR') + '<br><span class="mute">reçu ' + esc(a.n) + '</span></td><td>' + esc(a.mode) + '</td><td class="n">' + F(a.mt) + '</td><td>' + (a.annulDem ? '<span class="ca-at">Annulation demandée</span>' : '<button class="btn sm" onclick="CA.annulAvance(\'' + pid + '\',\'' + a.n + '\')">Annuler</button>') + ' <button class="btn sm" onclick="CA.recu(\'' + a.n + '\')">Reçu</button></td></tr>'; }).join('') + '</table>' : '') +
+      '<div id="ca_averr" class="ca-du" style="font-size:13px"></div>',
+      '<button class="btn" onclick="PP.ouvrir(\'' + pid + '\')">Retour</button><button class="btn pri" onclick="CA.avanceOk(\'' + pid + '\')">Encaisser l\'avance</button>');
+  };
+  CA.avanceOk = function(pid, montant, mode){   // AJOUTE 1.0 (montant et mode : utilisés par les tests)
+    if(!estCaisse()) return toast('Seule la caisse reçoit une avance.');   // SÉCURITÉ
+    var p = P(pid), v = venue(p); if(!v) return null;
+    var mt = Math.round(+(montant !== undefined ? montant : (document.getElementById('ca_avm') || {}).value) || 0);
+    mode = mode || (document.getElementById('ca_avmode') || {}).value || 'Espèces';
+    if(MODES.indexOf(mode) < 0 || mode === 'Prise en charge CNAMGS') mode = 'Espèces';   // SÉCURITÉ : mode connu, argent réellement reçu
+    if(!(mt > 0) || mt > 100000000){ var e = document.getElementById('ca_averr'); if(e) e.textContent = 'Indiquez un montant valable.'; else toast('Indiquez un montant valable.'); return null; }
+    var t = maint(), n = numRecu(), c = C();
+    v.avances = v.avances || [];
+    v.avances.push({n:n, t:t, mt:mt, mode:mode, par:USER.nom});
+    var r = {n:n, t:t, pid:p.dossier, vid:v.id, num:p.num, mode:mode, lignes:[], total:mt, avance:true, session:c.session, par:USER.nom, parLogin:USER.login};
+    c.recus.push(r);
+    journal('Avance sur facture de ' + F(mt) + ' (' + mode + ') pour ' + idL(p.dossier) + ', reçu ' + n);
+    save(); I.ecrire(p); I.redessiner();
+    CA.recu(n);
+    return r;
+  };
+  CA.annulAvance = function(pid, n){   // AJOUTE 1.0
+    if(!estCaisse()) return toast('Seule la caisse demande une annulation.');   // SÉCURITÉ
+    var v = venue(P(pid)), a = v && avances(v).find(function(x){ return x.n === n; }); if(!a) return;
+    if(soldeAv(v) < a.mt) return toast('Cette avance a déjà servi à payer des prestations : annulez d\'abord ces paiements.');
+    modal('Annuler l\'avance ' + esc(n), '<p class="mute" style="margin-top:0">Avance de ' + F(a.mt) + ' (' + esc(a.mode) + '). Le DAF valide le remboursement.</p><label style="display:block;font-size:13px;font-weight:600">Motif<textarea id="ca_motif" rows="2" maxlength="300" style="width:100%;margin-top:4px"></textarea></label>',
+      '<button class="btn" onclick="CA.avance(\'' + pid + '\')">Retour</button><button class="btn pri" onclick="CA.annulAvanceOk(\'' + pid + '\',\'' + n + '\')">Envoyer la demande au DAF</button>');
+  };
+  CA.annulAvanceOk = function(pid, n, motif){   // AJOUTE 1.0
+    if(!estCaisse()) return toast('Seule la caisse demande une annulation.');   // SÉCURITÉ
+    var p = P(pid), v = venue(p), x = v && avances(v).find(function(y){ return y.n === n; }); if(!x || x.annulDem) return;
+    var m = String(motif !== undefined ? motif : (document.getElementById('ca_motif') || {}).value || '').trim();
+    if(m.length < 4) return toast('Indiquez le motif de l\'annulation.');
+    if(soldeAv(v) < x.mt) return toast('Cette avance a déjà servi.');
+    var a = {id:'a' + uid(), t:maint(), pid:p.dossier, vid:v.id, lid:null, avance:n, lib:'Avance sur facture', mt:x.mt, mode:x.mode, recu:n, motif:m.slice(0, 300), dem:USER.nom, demLogin:USER.login, etat:'attente'};
+    C().annul.push(a); x.annulDem = a.id;
+    journal('Demande d\'annulation de l\'avance ' + n + ' (' + F(x.mt) + ') pour ' + idL(p.dossier) + ', motif : ' + a.motif);
+    save(); msg(comptesRole(function(c){ return c.role === 'daf'; }), 'Demande d\'annulation d\'une avance à valider : ' + F(x.mt) + ', reçu ' + n + ', patient ' + idL(p.dossier) + '. Motif : ' + a.motif + '. Page « Caisse et recettes ».');
+    toast('Demande envoyée au DAF.'); PP.ouvrir(pid);
+    return a;
+  };
+  function carteAvances(){   // AJOUTE 1.0 : page « Caisse et recettes » : avances reçues et soldes non utilisés
+    var L = [];
+    Object.keys(EN.D()).forEach(function(k){ (EN.D()[k].venues || []).forEach(function(v){ if(avVerse(v)) L.push({id:k, v:v, ve:avVerse(v), ut:avImpute(v), so:soldeAv(v), du:reste(v)}); }); });
+    if(!L.length) return '';
+    L.sort(function(a, b){ return (b.v.debut || 0) - (a.v.debut || 0); });
+    var tot = L.reduce(function(a, x){ return a + x.so; }, 0);
+    return '<div class="card"><h2>Avances sur facture</h2><table class="ca-f"><tr><th>Patient</th><th class="n">Versé</th><th class="n">Utilisé</th><th class="n">Solde</th><th class="n">Reste à payer</th></tr>' + L.slice(0, 60).map(function(x){ return '<tr><td>' + esc(idL(x.id)) + (x.v.fin ? '<br><span class="mute" style="font-size:11px">sorti le ' + new Date(x.v.fin).toLocaleDateString('fr-FR') + '</span>' : '') + '</td><td class="n">' + F(x.ve) + '</td><td class="n">' + F(x.ut) + '</td><td class="n"><b>' + F(x.so) + '</b></td><td class="n' + (x.du > x.so ? ' ca-du' : '') + '">' + F(x.du) + '</td></tr>'; }).join('') + '</table><div class="mute" style="font-size:12px">Solde des avances non encore utilisées : <b>' + F(tot) + '</b> (argent déjà en caisse, à valoir sur les prestations ou à rembourser).</div></div>';
+  }
+  CA.soldeAvance = function(v){ return soldeAv(v); };   // AJOUTE 1.0 : tests et autres modules
+  CA.AV = AV;   // AJOUTE 1.0
+
   /* le service concerné est prévenu du paiement */
   function prevenir(p, v, r){
     var groupes = {};
@@ -311,8 +391,8 @@
     var r = C().recus.find(function(x){ return x.n === n; }); if(!r) return;
     var d = EN.D()[r.pid], hop = (S.settings && S.settings.hopital) || (S.etab && S.etab.nom) || '';
     var corps = '<div class="precu" id="ca_recu"><h2>' + esc(hop) + '</h2><div>Reçu n° <b>' + esc(r.n) + '</b></div><div>' + new Date(r.t).toLocaleString('fr-FR') + '</div><div>Patient : ' + esc(idL(r.pid)) + (d ? ' · ' + esc(EN.nomComplet(d)) : '') + '</div>' +
-      '<table style="margin-top:6px">' + r.lignes.map(function(l){ return '<tr><td>' + esc(l.svc) + ' · ' + esc(l.lib) + (l.k === 'exam' && l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'tarif CNAMGS' : 'sans CNAMGS') + ')</i>' : (l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'prise en charge CNAMGS' : 'sans prise en charge') + ')</i>' : '')) + '</td><td class="n">' + F(l.mt) + '</td></tr>'; }).join('') + '<tr><td><b>Total payé</b></td><td class="n"><b>' + F(r.total) + '</b></td></tr>' + (partRecu(r) ? '<tr><td>Part CNAMGS (non payée par le patient)</td><td class="n">' + F(partRecu(r)) + '</td></tr>' : '') + (assurRecu(r) ? '<tr><td>Part ' + esc(r.assur ? r.assur.nom : 'assurance') + (r.assur && r.assur.num ? ' (n° ' + esc(r.assur.num) + ')' : '') + ' (non payée par le patient)</td><td class="n">' + F(assurRecu(r)) + '</td></tr>' : '') + '</table>' +   // AJOUTE (§3.3) : part de l'assurance   // MODIFIE (14/12/2026) : tarif des nuits et soins sur le reçu
-      '<div style="margin-top:4px">Mode : ' + esc(r.mode) + ' · Caisse : ' + esc(r.par) + '</div></div>';
+      '<table style="margin-top:6px">' + (r.avance ? '<tr><td>Avance sur facture (à valoir sur les prestations de la venue)</td><td class="n">' + F(r.total) + '</td></tr>' : '') + r.lignes.map(function(l){ return '<tr><td>' + esc(l.svc) + ' · ' + esc(l.lib) + (l.k === 'exam' && l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'tarif CNAMGS' : 'sans CNAMGS') + ')</i>' : (l.tarif ? ' <i>(' + (l.tarif === 'avec' ? 'prise en charge CNAMGS' : 'sans prise en charge') + ')</i>' : '')) + '</td><td class="n">' + F(l.mt) + '</td></tr>'; }).join('') + '<tr><td><b>Total payé</b></td><td class="n"><b>' + F(r.total) + '</b></td></tr>' + (partRecu(r) ? '<tr><td>Part CNAMGS (non payée par le patient)</td><td class="n">' + F(partRecu(r)) + '</td></tr>' : '') + (assurRecu(r) ? '<tr><td>Part ' + esc(r.assur ? r.assur.nom : 'assurance') + (r.assur && r.assur.num ? ' (n° ' + esc(r.assur.num) + ')' : '') + ' (non payée par le patient)</td><td class="n">' + F(assurRecu(r)) + '</td></tr>' : '') + '</table>' +   // AJOUTE (§3.3) : part de l'assurance   // MODIFIE (14/12/2026) : tarif des nuits et soins sur le reçu
+      '<div style="margin-top:4px">Mode : ' + esc(r.mode === AV ? 'déduit de l\'avance versée' : r.mode) + ' · Caisse : ' + esc(r.par) + '</div>' + (r.solde !== undefined ? '<div>Solde de l\'avance après ce reçu : ' + F(r.solde) + '</div>' : '') + '</div>';
     var p = EN.ppDuDossier(r.pid);   // MODIFIE (reçu ci-dessus) : tarif de chaque examen et part CNAMGS ; MODIFIE (14/12/2026) : tarif des nuits et des soins
     modal('Reçu de paiement', corps, '<button class="btn" onclick="CA.imprimerRecu(\'' + r.n + '\')">Imprimer le reçu</button>' + (p ? '<button class="btn pri" onclick="closeM();PP.ouvrir(\'' + p.id + '\')">Retour au patient</button>' : '') + '<button class="btn" onclick="closeM()">Fermer</button>');
   };
@@ -346,6 +426,7 @@
     var c = C(), a = c.annul.find(function(x){ return x.id === aid; }); if(!a || a.etat !== 'attente') return;
     var d = EN.D()[a.pid], v = d && (d.venues || []).find(function(x){ return x.id === a.vid; }), l = v && v.lignes.find(function(x){ return x.id === a.lid; });
     a.etat = ok ? 'validee' : 'refusee'; a.par = USER.nom; a.tv = maint(); a.sessionV = c.session;
+    if(a.avance && v){ var av = (v.avances || []).find(function(x){ return x.n === a.avance; }); if(av){ delete av.annulDem; if(ok) av.annule = {t:a.tv, par:USER.nom}; } }   // AJOUTE 1.0 : annulation d'une avance
     if(l){ delete l.annulDem; if(ok){ l.annule = (l.annule || []).concat([{recu:l.pay.recu, mode:l.pay.mode, t:a.tv, par:USER.nom}]); l.etat = 'du'; l.pay = null; } }
     journal((ok ? 'Annulation validée' : 'Annulation refusée') + ' : ' + a.lib + ' (' + F(a.mt) + ', reçu ' + a.recu + ')');
     save(); msg([a.demLogin], 'Annulation ' + (ok ? 'validée' : 'refusée') + ' par le DAF : ' + a.lib + ', ' + F(a.mt) + ', reçu ' + a.recu + (ok ? '. La ligne est de nouveau à payer.' : '.'));
@@ -576,7 +657,7 @@
     var dus = []; Object.keys(EN.D()).forEach(function(k){ (EN.D()[k].venues || []).forEach(function(v){ var rr = reste(v); if(rr && v.fin) dus.push({id:k, v:v, r:rr}); }); });
     $('#view').innerHTML =
       (daf ? '' : '<div class="note" style="margin-bottom:12px">Consultation seule : les annulations sont validées par le DAF.</div>') +
-      '<div class="ca-k"><div><span class="mute">Encaissé aujourd\'hui</span><b>' + F(Rj.reduce(function(a, r){ return a + r.total; }, 0)) + '</b></div><div><span class="mute">Session en cours (n° ' + c.session + ')</span><b>' + F(s.net) + '</b></div><div><span class="mute">Annulations à valider</span><b>' + att.length + '</b></div><div><span class="mute">Restes dus après sortie</span><b>' + F(dus.reduce(function(a, x){ return a + x.r; }, 0)) + '</b></div></div>' +
+      '<div class="ca-k"><div><span class="mute">Encaissé aujourd\'hui</span><b>' + F(Rj.reduce(function(a, r){ return a + encaisse(r); }, 0)) + '</b></div><div><span class="mute">Session en cours (n° ' + c.session + ')</span><b>' + F(s.net) + '</b></div><div><span class="mute">Annulations à valider</span><b>' + att.length + '</b></div><div><span class="mute">Restes dus après sortie</span><b>' + F(dus.reduce(function(a, x){ return a + x.r; }, 0)) + '</b></div></div>' +
       '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:start">' +
       '<div class="card"><h2>Annulations de paiement</h2>' + (A.length ? '<div style="overflow-x:auto"><table class="ca-f"><tr><th>Demande</th><th>Prestation</th><th>Motif</th><th>État</th></tr>' + A.slice(0, 60).map(function(a){ return '<tr><td>' + new Date(a.t).toLocaleString('fr-FR') + '<br><span class="mute">' + esc(a.dem) + '</span></td><td>' + esc(a.lib) + '<br>' + F(a.mt) + ' · reçu ' + esc(a.recu) + '<br><span class="mute">' + esc(idL(a.pid)) + '</span></td><td>' + esc(a.motif) + '</td><td>' + (a.etat === 'attente' ? (daf ? '<button class="btn sm pri" onclick="CA.valider(\'' + a.id + '\',true)">Valider</button> <button class="btn sm dan" onclick="CA.valider(\'' + a.id + '\',false)">Refuser</button>' : '<span class="ca-at">En attente</span>') : (a.etat === 'validee' ? '<span class="ca-ok">Validée</span>' : '<span class="ca-du">Refusée</span>') + '<br><span class="mute">' + esc(a.par || '') + '</span>') + '</td></tr>'; }).join('') + '</table></div>' : '<p class="mute">Aucune demande.</p>') + '</div>' +
       '<div class="card"><h2>Recettes du jour par service</h2>' + (Object.keys(parSvc).length ? '<table class="ca-f">' + Object.keys(parSvc).map(function(k){ return '<tr><td>' + esc(k) + '</td><td class="n">' + F(parSvc[k]) + '</td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucun paiement aujourd\'hui.</p>') +
@@ -586,6 +667,7 @@
       '<div class="card"><h2>Part des assurances à réclamer par organisme</h2>' + tableAssur(bilanAssur(c.recus, c.annul.filter(function(a){ return a.etat === 'validee'; }))) + '<p class="mute" style="font-size:12px">Tous les reçus depuis l\'ouverture de la caisse. Aujourd\'hui : ' + F(bilanAssur(Rj, Aj).reduce(function(a, o){ return a + o.partA; }, 0)) + '.</p></div>' +   // AJOUTE (§3.3)
       '<div class="card"><h2>Clôtures de caisse</h2>' + (c.clotures.length ? '<table class="ca-f"><tr><th>Session</th><th>Fin</th><th>Net</th><th>Écart espèces</th><th></th></tr>' + c.clotures.slice(0, 40).map(function(k){ return '<tr><td>' + k.session + '</td><td>' + new Date(k.fin).toLocaleString('fr-FR') + '<br><span class="mute">' + esc(k.par) + '</span></td><td class="n">' + F(k.net) + '</td><td class="n ' + (k.ecart ? 'ca-du' : 'ca-ok') + '">' + (k.ecart > 0 ? '+' : '') + F(k.ecart) + '</td><td><button class="btn sm" onclick="CA.voirCloture(' + k.session + ')">Voir</button></td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucune clôture.</p>') + '</div>' +
       '<div class="card"><h2>Derniers reçus</h2>' + (c.recus.length ? '<table class="ca-f">' + c.recus.slice(-30).reverse().map(function(r){ return '<tr><td>' + new Date(r.t).toLocaleString('fr-FR') + '<br><span class="mute">' + esc(r.n) + '</span></td><td>' + esc(idL(r.pid)) + '</td><td>' + esc(r.mode) + '</td><td class="n">' + F(r.total) + '</td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucun reçu.</p>') + '</div>' +
+      carteAvances() +   // AJOUTE 1.0 : avances sur facture
       (dus.length ? '<div class="card"><h2>Restes dus après la sortie</h2><table class="ca-f">' + dus.map(function(x){ return '<tr><td>' + esc(idL(x.id)) + '</td><td>' + new Date(x.v.fin).toLocaleDateString('fr-FR') + '</td><td class="n ca-du">' + F(x.r) + '</td></tr>'; }).join('') + '</table></div>' : '') +
       '</div>';
   }

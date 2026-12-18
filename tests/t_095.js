@@ -33,7 +33,8 @@ const MDP = 'MotDePasseTest2026';   // AJOUTE : mot de passe des comptes de test
   // ---------- 3. menus par rôle ----------
   const menus = await ev(() => ({admin:ROLES.admin.menu.join(','), dg:ROLES.dg.menu.join(','), drh:ROLES.drh.menu.join(',')}));
   ok('Menu administrateur : ' + menus.admin, menus.admin === 'dash,msg,rdv,parc,pers,svc,badge,borne,param,adm,tic,act');   // MODIFIE 14/12/2026 : + Interventions (tickets.js) ; + Rendez-vous (rdv.js, §3.1) et Rapports d'activité (rapports.js, §3.4)
-  ok('Menu directeur : ' + menus.dg, menus.dg === 'dash,msg,rdv,parc,rap,paie,conges,svc,pers,badge,borne,param,fin,tic,act');   // MODIFIE (§3.1, §3.4) : + rdv, act ;   // MODIFIE 0.9.8 : + Caisse et recettes (consultation) ; 14/12/2026 : + Interventions (lecture)
+  // SUPPRIME 1.0 : ok('Menu directeur : ' + menus.dg, menus.dg === 'dash,msg,rdv,parc,rap,paie,conges,svc,pers,badge,borne,param,fin,tic,act');
+  ok('Menu directeur : ' + menus.dg, menus.dg === 'dash,msg,rdv,parc,rap,paie,conges,svc,pers,badge,borne,param,fin,tic,act,stk');   // MODIFIE 1.0 : + Stocks et commandes (stock.js) ;   // MODIFIE (§3.1, §3.4) : + rdv, act ;   // MODIFIE 0.9.8 : + Caisse et recettes (consultation) ; 14/12/2026 : + Interventions (lecture)
   ok('Menu RH : ' + menus.drh, menus.drh === 'dash,msg,pers,svc,badge,paie,conges,borne,rap,tic');   // MODIFIE 14/12/2026 : + Interventions (tickets.js)
   await entrer('admin');
   ok('Administrateur connecté', await ev(() => USER && USER.role === 'admin'));
@@ -152,7 +153,7 @@ const MDP = 'MotDePasseTest2026';   // AJOUTE : mot de passe des comptes de test
   const html = await ev(() => document.documentElement.innerHTML);
   ok('Messagerie : séparateurs de jour (Aujourd\'hui, Hier, jour, date complète)', /function jourMsg/.test(html) && /"Aujourd'hui"/.test(html));
 
-  ok('Version 0.9.9 affichée', /0\.9\.9/.test(   // MODIFIE 0.9.9 (avant : 0.9.8)
+  ok('Version 1.0 affichée', /Version 1\.0/.test(   // MODIFIE 1.0 (avant : 0.9.9)
     await ev(() => document.querySelector('.side .foot').textContent)));
   ok('Aucune erreur JS (' + (A.erreurs || []).join(' | ').slice(0, 200) + ')', !(A.erreurs || []).length);
   console.log(log.join('\n'));

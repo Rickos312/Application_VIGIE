@@ -104,7 +104,7 @@
   /* ---------------------------------------------------------------- styles */
   var css = document.createElement('style');
   css.textContent =
-    '.en-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.en-f label{display:block;font-size:13px;font-weight:600}.en-f input,.en-f select{width:100%;box-sizing:border-box;margin-top:3px}.en-f .full{grid-column:1/-1}' +
+    '.en-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.en-f label{display:block;font-size:13px;font-weight:600}.en-f input,.en-f select{width:100%;box-sizing:border-box;margin-top:3px}.en-pc-t{grid-column:1/-1;font-weight:700;font-size:13px;margin-top:6px;padding-top:6px;border-top:1px solid #e3e8ef}.en-f .full{grid-column:1/-1}' +   // MODIFIE 1.0 : + .en-pc-t (titre « Personne en charge »)
     '@media(max-width:600px){.en-f{grid-template-columns:minmax(0,1fr)}}' +
     '.en-sexe{display:flex;gap:18px;margin-top:6px;font-weight:400}.en-f .en-sexe label{display:inline-flex;gap:6px;align-items:center;font-weight:400;font-size:14px}.en-f .en-sexe input{width:auto;margin:0}.en-badge .enqr svg{width:100%;height:auto;display:block}.en-cout{background:#eef6ff;border-radius:8px;padding:8px 10px;font-size:14px}' +
     '.en-badge{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.en-badge .enqr{width:170px;height:auto;display:block;background:#fff;padding:6px;border:1px solid #dde5ee;border-radius:8px}.en-id{font:700 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.04em}' +
@@ -144,6 +144,7 @@
       '<label>Date de naissance<input id="en_naiss" type="date" value="' + v('naiss') + '"></label><label>Lieu de naissance<input id="en_lieu" maxlength="60" value="' + v('lieu') + '"></label>' +
       '<label>Profession<input id="en_prof" maxlength="60" value="' + v('prof') + '"></label><label>N° CNAMGS<input id="en_cnamgs" maxlength="30" inputmode="numeric" value="' + v('cnamgs') + '"></label>' +
       '<label>Téléphone<input id="en_tel" maxlength="20" inputmode="tel" value="' + v('tel') + '"></label><label>E-mail<input id="en_mail" type="email" maxlength="80" value="' + v('mail') + '"></label>' +
+      chargeChamps(pre.charge) +   // AJOUTE 1.0 : partie « Personne en charge »
       '<label>Type de consultation<select id="en_type" onchange="EN.majMedecins()"><option>Généraliste</option><option>Professeur</option></select></label>' +
       '<label>Médecin attribué<select id="en_med" onchange="EN.majCout()">' + optMedecins('Généraliste') + '</select></label>' +
       '<div class="full en-cout" id="en_cout">Choisissez le médecin : le coût de sa prestation s\'affiche ici.</div>' +
@@ -159,13 +160,56 @@
   function lireFiche(){
     var g = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; };
     var sx = document.querySelector('input[name="en_sexe"]:checked');
-    return {sexe:sx ? sx.value : '', nom:g('en_nom').toUpperCase(), prenom:g('en_prenom'), naiss:g('en_naiss'), lieu:g('en_lieu'), prof:g('en_prof'), cnamgs:g('en_cnamgs'), tel:g('en_tel'), mail:g('en_mail'), type:g('en_type'), med:g('en_med')};
+    return {sexe:sx ? sx.value : '', nom:g('en_nom').toUpperCase(), prenom:g('en_prenom'), naiss:g('en_naiss'), lieu:g('en_lieu'), prof:g('en_prof'), cnamgs:g('en_cnamgs'), tel:g('en_tel'), mail:g('en_mail'), type:g('en_type'), med:g('en_med'), charge:lireCharge()};   // MODIFIE 1.0 : + charge (personne en charge)
   }
+  /* AJOUTE 1.0 (18/12/2026) : PERSONNE EN CHARGE du patient (ayant droit, personne à prévenir, garant) :
+     nom, prénom, téléphone, e-mail, fonction ou lieu de travail / de domicile. Facultative ; visible là où
+     l'identité du patient l'est (enrôlement, caisse, médecin du patient). */
+  function chargeChamps(c){   // AJOUTE 1.0
+    c = c || {}; var w = function(k){ return esc(c[k] || ''); };
+    return '<div class="full en-pc-t">Personne en charge <span class="mute">(ayant droit, à prévenir ; facultatif)</span></div>' +
+      '<label>Nom<input id="en_pc_nom" maxlength="60" autocomplete="off" value="' + w('nom') + '"></label><label>Prénom<input id="en_pc_prenom" maxlength="60" autocomplete="off" value="' + w('prenom') + '"></label>' +
+      '<label>Téléphone<input id="en_pc_tel" maxlength="20" inputmode="tel" value="' + w('tel') + '"></label><label>E-mail<input id="en_pc_mail" type="email" maxlength="80" value="' + w('mail') + '"></label>' +
+      '<label class="full">Fonction, lieu de travail ou de domicile<input id="en_pc_fn" maxlength="100" placeholder="Ex. : enseignant, lycée Léon-Mba, Libreville" value="' + w('fn') + '"></label>';
+  }
+  function lireCharge(){   // AJOUTE 1.0
+    var g = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; };
+    var c = {nom:g('en_pc_nom').toUpperCase(), prenom:g('en_pc_prenom'), tel:g('en_pc_tel'), mail:g('en_pc_mail'), fn:g('en_pc_fn')};
+    return (c.nom || c.prenom || c.tel || c.mail || c.fn) ? c : null;
+  }
+  function erreurCharge(c){   // AJOUTE 1.0
+    if(!c) return '';
+    if(!c.nom) return 'Personne en charge : indiquez au moins son nom.';
+    if(!c.tel && !c.mail) return 'Personne en charge : indiquez son téléphone ou son e-mail.';
+    if(c.tel && !/^[+\d][\d .-]{5,19}$/.test(c.tel)) return 'Personne en charge : le téléphone n\'est pas valide.';
+    if(c.mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.mail)) return 'Personne en charge : l\'e-mail n\'est pas valide.';
+    return '';
+  }
+  function chargeHTML(c){   // AJOUTE 1.0 : affichage dans le dossier
+    if(!c) return '<span class="mute">Personne en charge : non renseignée</span>';
+    return '<b>Personne en charge :</b> ' + esc([c.nom, c.prenom].filter(Boolean).join(' ')) + (c.fn ? ' · ' + esc(c.fn) : '') + (c.tel ? ' · Tél. ' + esc(c.tel) : '') + (c.mail ? ' · ' + esc(c.mail) : '');
+  }
+  EN.chargeHTML = chargeHTML;   // AJOUTE 1.0
+  EN.charge = function(id){   // AJOUTE 1.0 : modifier la personne en charge (bureau d'enrôlement)
+    var d = D()[id]; if(!d) return;
+    if(!estEnrolement()) return toast('Seul le bureau d\'enrôlement modifie la fiche.');   // SÉCURITÉ
+    modal('Personne en charge', '<p class="mute" style="margin-top:0">' + esc(nomComplet(d)) + ' · ' + esc(idLisible(id)) + '</p><div class="en-f">' + chargeChamps(d.charge) + '</div><div id="en_err" style="color:#b42318;font-size:13px;margin-top:8px"></div>',
+      '<button class="btn" onclick="EN.dossier(\'' + id + '\')">Retour</button><button class="btn pri" onclick="EN.chargeOk(\'' + id + '\')">Enregistrer</button>');
+  };
+  EN.chargeOk = function(id){   // AJOUTE 1.0
+    var d = D()[id]; if(!d || !estEnrolement()) return false;   // SÉCURITÉ
+    var c = lireCharge(), pb = erreurCharge(c), er = document.getElementById('en_err');
+    if(pb){ if(er) er.textContent = pb; return false; }
+    d.charge = c; journal('Personne en charge ' + (c ? 'mise à jour' : 'retirée') + ' : dossier ' + idLisible(id)); save();
+    if(EN.ecrire) try{ EN.ecrire(id); }catch(e){}
+    EN.dossier(id); toast('Fiche mise à jour.'); return true;
+  };
   function erreurFiche(f){
     if(!f.sexe) return 'Choisissez le sexe (il compose l\'identifiant : 01 ou 02).';
     if(!f.nom || !f.prenom) return 'Le nom et le prénom sont obligatoires.';
     if(!/^\d{4}-\d{2}-\d{2}$/.test(f.naiss) || new Date(f.naiss) > new Date() || +f.naiss.slice(0, 4) < 1900) return 'Indiquez une date de naissance valide.';
     if(f.mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.mail)) return 'L\'e-mail n\'est pas valide.';
+    var ec = erreurCharge(f.charge); if(ec) return ec;   // AJOUTE 1.0 : personne en charge
     if(!f.med) return 'Choisissez le médecin attribué.';
     return '';
   }
@@ -181,7 +225,7 @@
     if(dj){ if(er) er.innerHTML = 'Ce patient a déjà un dossier : <b>' + esc(idLisible(dj.id)) + '</b>. <button class="btn sm" onclick="EN.dossier(\'' + dj.id + '\')">Ouvrir son dossier</button>'; return; }
     var b = document.querySelector('#modal .ft .btn.pri, #modal button.btn.pri'); if(b) b.disabled = true;
     try{
-      var d = {id:'', sexe:f.sexe, nom:f.nom, prenom:f.prenom, naiss:f.naiss, lieu:f.lieu, prof:f.prof, cnamgs:f.cnamgs, tel:f.tel, mail:f.mail, cree:maint(), creePar:USER.nom, venues:[]};
+      var d = {id:'', sexe:f.sexe, nom:f.nom, prenom:f.prenom, naiss:f.naiss, lieu:f.lieu, prof:f.prof, cnamgs:f.cnamgs, tel:f.tel, mail:f.mail, charge:f.charge || null, cree:maint(), creePar:USER.nom, venues:[]};   // MODIFIE 1.0 : + charge (personne en charge)
       var p = await nouvelleVenue(d, f.med, pid);
       var parti = versCaisse(p);   // AJOUTE 0.9.8 (refonte, choix a) : le patient part aussitôt à la caisse
       closeM(); EN.badge(d.id, p && p.id, parti);
@@ -282,6 +326,7 @@
     var vs = (d.venues || []).slice().reverse();
     modal('Dossier patient',
       '<div class="en-badge"><div style="width:220px;background:#fff;padding:4px;border-radius:8px">' + codeBarres(id, 50) + '</div><div><div class="en-id" style="font-size:18px">' + esc(idLisible(id)) + '</div><b>' + esc(nomComplet(d)) + '</b><div class="mute" style="font-size:13px">' + (d.sexe === '01' ? 'Masculin' : 'Féminin') + ' · né(e) le ' + esc(dateFr(d.naiss)) + (d.lieu ? ' à ' + esc(d.lieu) : '') + ' (' + age(d.naiss) + ' ans)' + (d.prof ? ' · ' + esc(d.prof) : '') + '<br>' + (d.cnamgs ? 'CNAMGS ' + esc(d.cnamgs) + ' · ' : '') + esc(d.tel || '') + (d.mail ? ' · ' + esc(d.mail) : '') + '</div></div></div>' +
+      '<div class="en-pc" style="margin-top:8px;font-size:13px">' + chargeHTML(d.charge) + (estEnrolement() ? ' <button class="btn sm" onclick="EN.charge(\'' + id + '\')">' + (d.charge ? 'Modifier' : 'Ajouter') + '</button>' : '') + '</div>' +   // AJOUTE 1.0 : personne en charge
       vs.map(function(v){ var tot = v.lignes.reduce(function(a, l){ return a + l.mt; }, 0), du = v.lignes.filter(function(l){ return l.etat === 'du'; }).reduce(function(a, l){ return a + l.mt; }, 0);
         return '<div class="card" style="margin-top:10px;padding:10px"><b>Venue du ' + esc(new Date(v.debut).toLocaleDateString('fr-FR')) + '</b> · n° ' + esc(v.num) + ' · ' + esc(v.medNom) + ' (' + esc(v.spec) + ')' + (v.fin ? ' · sorti à ' + I.heure(v.fin) : ' · <b>en cours</b>') +
           '<div class="mute" style="font-size:12px">Facture : ' + F(tot) + (du ? ' · <b style="color:#b42318">reste ' + F(du) + '</b>' : ' · payée') + '</div>' + trajetHTML(v.trajet) + (window.DM && !DM.droits(id, v.id).aucun && DM.droits(id, v.id).tout ? '<button class="btn sm pri" style="margin-top:6px" onclick="DM.consult(\'' + id + '\',\'' + v.id + '\')">Dossier médical</button>' : '') + '</div>'; }).join('') +   // MODIFIE 0.9.8 étape 2 : accès au dossier médical (médecin du patient)
