@@ -1,4 +1,4 @@
-// VIGIE 0.9.8 - démonstration en ligne (ERGI SYSTEMS NUMERIC)
+// VIGIE 1.0 - démonstration en ligne (ERGI SYSTEMS NUMERIC)   // MODIFIE 1.0 (avant : VIGIE 0.9.8)
 // Base de démonstration partagée entre tous les postes : remplace Firestore pour la démo seulement
 // (mêmes opérations que test-local/serveur-test.js). Données FICTIVES : aucun vrai patient.
 //   POST /api/fs        {op, a, b, c}  op = get | many | set | commit
@@ -10,7 +10,9 @@ import GRAINE from "./graine.json";
 import COMPTES from "./comptes-demo.json";
 
 const magasin = () => getStore({ name: "vigie-demo", consistency: "strong" });
-const INIT = "__init-0.9.8-tous-comptes";   // MODIFIE (14/12/2026) : nouvelle base de départ (nuits et soins sans / avec prise en charge, 27 comptes : tous les postes dont RH, autres postes, scanner, IRM, ambulancier, brancardier, Contrôle hygiène qualité) chargée une fois au déploiement
+// SUPPRIME 1.0 : const INIT = "__init-0.9.8-tous-comptes";
+const INIT = "__init-1.0-vigie1";   // MODIFIE 1.0 : base de départ de la 1.0 (stock pharmacie / labo, compte facturation) chargée une fois
+// (suite de la note précédente) ancien commentaire :   // MODIFIE (14/12/2026) : nouvelle base de départ (nuits et soins sans / avec prise en charge, 27 comptes : tous les postes dont RH, autres postes, scanner, IRM, ambulancier, brancardier, Contrôle hygiène qualité) chargée une fois au déploiement
 let pret = false;
 
 const isObj = v => v && typeof v === "object" && !Array.isArray(v);
@@ -27,6 +29,7 @@ function fusion(t, s){
 async function semer(st, forcer){
   if(pret && !forcer) return;
   if(!forcer && await st.getMetadata(INIT)){ pret = true; return; }
+  if(!forcer) forcer = true;   // AJOUTE 1.0 : nouvelle base de départ : on efface l'ancienne (données fictives de la 0.9.x) pour repartir propre
   if(forcer){ const { blobs } = await st.list(); for(const b of blobs) await st.delete(b.key); }
   for(const [k, d] of Object.entries(GRAINE)) await st.setJSON(k, d.data, { metadata: { v: d.v || 1 } });
   await st.set(INIT, String(Date.now()));
@@ -74,7 +77,7 @@ function page(msg){
 <style>body{font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;margin:0;background:#eef3f8;color:#14212e}header{background:linear-gradient(120deg,#0d2b45,#12807a);color:#fff;padding:22px 24px}main{max-width:900px;margin:0 auto;padding:18px}
 .c{background:#fff;border-radius:14px;padding:16px 18px;margin-bottom:14px;border:1px solid #d5dfea}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 8px;border-bottom:1px solid #e3eaf2;vertical-align:top}code{background:#eef3f8;padding:2px 6px;border-radius:6px;font-size:14px}
 a.b,button{display:inline-block;font:700 15px system-ui;border-radius:10px;border:0;background:#12807a;color:#fff;padding:11px 18px;text-decoration:none;cursor:pointer}button.d{background:#fff;color:#b42318;border:1px solid #b42318}.n{background:#fff4e0;border:1px solid #f0c27a;border-radius:10px;padding:10px 12px;font-size:14px}.ok{background:#e3f7ee;border:1px solid #8fd3ae;border-radius:10px;padding:10px 12px}</style></head><body>
-<header><b style="font-size:22px">VIGIE · Démonstration</b><div style="opacity:.9">ERGI SYSTEMS NUMERIC · version 0.9.8 · données fictives</div></header><main>
+<header><b style="font-size:22px">VIGIE · Démonstration</b><div style="opacity:.9">ERGI SYSTEMS NUMERIC · version 1.0 · données fictives</div></header><main>
 ${msg ? `<div class="ok">${esc(msg)}</div><br>` : ""}
 <div class="c"><a class="b" href="/">Ouvrir VIGIE</a><p>Ouvrez VIGIE sur plusieurs ordinateurs, téléphones ou onglets : chacun est un poste de l'hôpital, tous voient les mêmes patients en direct.</p>
 <p><b>Établissement :</b> <code>${esc(COMPTES.hopital)}</code><br><b>Mot de passe de tous les comptes :</b> <code>${esc(COMPTES.mdp)}</code></p></div>

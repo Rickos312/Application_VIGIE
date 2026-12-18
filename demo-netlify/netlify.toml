@@ -1,4 +1,4 @@
-# VIGIE 0.9.8 - démonstration en ligne (ERGI SYSTEMS NUMERIC)
+# VIGIE 1.0 - démonstration en ligne (ERGI SYSTEMS NUMERIC)
 # site/ : application assemblée (outils/demo_netlify.py), Firebase remplacé par la base de démonstration
 # netlify/functions/fs.mjs : base de démonstration partagée entre les postes (Netlify Blobs), page /__demo
 [build]
