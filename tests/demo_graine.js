@@ -10,6 +10,7 @@ const COMPTES = [
   ['medecin', 'Pr Alain NZE', {spec:'Cardiologie', grade:'Professeur', ordre:'GAB-0042'}],
   ['infirmier', 'Mme Rose ONDO'], ['labo', 'Mme Annick ELLA', {labo:'Prise de sang'}], ['labo', 'M. Serge MOUELE', {labo:'Radiologie'}],
   ['hospit', 'M. Rodrigue MBOUMBA'], ['pharma', 'M. Joël BIYOGHE'], ['daf', 'Mme Nadège MOUSSAVOU'],
+  ['facturation', 'Mme Nadège KOUMBA'],   // AJOUTE 1.0 : responsable de facturation (ajouté à la main sur la démo en 0.9.9), examine aussi les commandes de stock
   // AJOUTE (14/12/2026) : transport (bracelet, temps de trajet) et tickets d'intervention du Contrôle hygiène qualité
   ['major', 'Mme Pélagie MOUNDOUNGA', {svc:'Urgences'}], ['brancardier', 'M. Patrick MOUGOLA'], ['ambulancier', 'M. Jean-Noël KOMBILA'],
   ['chq_dt', 'M. Rodrigue OBIANG'], ['chq_plomb', 'M. Firmin ONDO'], ['chq_elec', 'M. Steeve BIYOGO'], ['chq_info', 'Mlle Nadia MOUSSAVOU'],
