@@ -4,15 +4,20 @@
      VIGIE ajout du 30/11/2026 : PARCOURS DU PATIENT
      Accueil > Admission > Consultation > Examens > Consultation >
      Hospitalisation / Pharmacie > Sortie (par l'admission)
-     - patients anonymes : nom, catégorie (homme, femme, garçon, fille), numéro du jour ;
-       aucune donnée médicale (seulement le titre des examens demandés)
+     - patients : nom, catégorie (homme, femme, garçon, fille), numéro du jour ;
+       0.10 : téléphone et ayant droit (personne à contacter), renseignements cliniques
+       du médecin vers le laboratoire et l'imagerie (visibles des seuls médecins et services d'examens) ;
+       tout est effacé 24 h après la sortie (sauf compte ouvert pour paiement manquant)
      - chaque service a sa salle d'attente ; on glisse le bonhomme vers la salle suivante
      - chronomètre « Temps de parcours » et temps passé dans chaque salle (seuils réglables)
      - lits d'hospitalisation, historique anonyme (jour et mois), comptes par poste
      Méthode : ajout par-dessus, le code d'origine n'est pas modifié.
      ========================================================= */
   var PP = window.PP = {};
-  var VERSION = '0.9.2';
+  /* 0.10 : points d'extension pour les modules Caisse et Stock (ajoutés par-dessus) */
+  PP.ext = {corps:[], acts:[], chips:[], avantDeplacer:[], apresDeplacer:[], apresCreer:[], garder:[], recu:[], roles:{}};
+  function extRun(k, args){ var r = []; (PP.ext[k] || []).forEach(function(fn){ try{ r.push(fn.apply(null, args)); }catch(e){ if(window.console) console.error(e); } }); return r; }
+  var VERSION = '0.10.0';
   var FB_VER = '10.14.1';
   var FB_CONFIG = {
     apiKey: "AIzaSyC7cJ7uzGEJJot-NNNjNmoX-0mLtkO4Kbk",
@@ -54,6 +59,7 @@
   function estDemo(){ return !(S && S.etab && S.etab.nom); }
   var descCompte0 = window.descCompte;
   window.descCompte = function(c){
+    if(c && PP.ext.roles[c.role]) return PP.ext.roles[c.role].nom;
     if(c && RPP[c.role]){
       var x = RPP[c.role].nom;
       if((c.role === 'medecin' || c.role === 'secretaire') && c.spec) x += ' : ' + c.spec;
@@ -83,6 +89,14 @@
   function maintenant(){ return Date.now(); }
   function lsGet(k){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }catch(e){ return null; } }
   function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  function telOk(t){ return /^\+?[0-9][0-9 .-]{5,18}$/.test(String(t || '').trim()); }
+  function telPropre(t){ return String(t || '').trim().replace(/\s+/g, ' ').slice(0, 20); }
+  function txtCourt(t, n){ return String(t || '').trim().replace(/\s+/g, ' ').slice(0, n); }
+  /* Qui voit les coordonnées (téléphone, ayant droit) : accueil, admission, caisse, hospitalisation, DAF, administrateur */
+  function voitContact(){ return !!USER && ['accueil', 'admission', 'hospit', 'caisse', 'daf', 'admin', 'medecin', 'secretaire'].indexOf(USER.role) > -1; }
+  /* Qui voit les renseignements cliniques : les médecins, les services d'examens, l'administrateur (organisation) */
+  function voitClin(){ return !!USER && ['medecin', 'examen', 'admin'].indexOf(USER.role) > -1; }
+  function peutEcrireClin(){ return !!USER && (USER.role === 'medecin' || USER.role === 'admin'); }
   function compteDe(login){ return (comptes() || []).find(function(c){ return c.login === login; }); }
   function moi(){ return (USER && compteDe(USER.login)) || USER || {}; }
 
@@ -221,7 +235,7 @@
   function refDoc(id){ return ST.fb.fs.doc(ST.fb.db, 'hopitaux', id); }
 
   /* Prépare les données de l'hôpital ouvert (appelé à chaque affichage et toutes les 20 s) */
-  function aLaPage(){ return !!(USER && ROLES[USER.role] && ROLES[USER.role].menu.indexOf('parc') > -1); }
+  function aLaPage(){ var m = USER && ROLES[USER.role] && ROLES[USER.role].menu; return !!(m && (m.indexOf('parc') > -1 || m.indexOf('caisse') > -1)); }
   function preparer(){
     if(!S || !USER || !aLaPage()) return;
     var cle = ctxCle();
@@ -254,7 +268,7 @@
     ST.pts = pts; ST.cpt = (d && d.cpt) || ST.cpt || {}; ST.mode = 'cloud';
     sauverLocal(); nettoyer();
     if(!ST.recu){ ST.recu = true; noterSalles(false); } else arrivees();
-    redessiner();
+    redessiner(); extRun('recu', []);
   }
   /* Écrit un patient (création, déplacement, correction) */
   function ecrire(p){
@@ -306,7 +320,7 @@
     if(e.key === 'vigie.parcours.signal' || e.key === lsCle()){
       if(!estDemo()) return;
       var l = lsGet(lsCle()) || {}; ST.pts = l.pts || {}; ST.cpt = l.cpt || {};
-      arrivees(); redessiner();
+      arrivees(); redessiner(); extRun('recu', []);
     }
   });
 
@@ -334,7 +348,11 @@
     var t = maintenant();
     Object.keys(ST.pts).forEach(function(id){
       var p = ST.pts[id]; if(!p) return;
-      if(p.fin && t - p.fin > JOUR_MS){ if(!p.archive) archiver(p); effacer(id); }
+      if(p.fin && t - Math.max(p.fin, p.solde || 0) > JOUR_MS){
+        if(!p.archive){ p.archive = 1; archiver(p); }
+        if(extRun('garder', [p]).some(function(x){ return x === true; })) return;
+        effacer(id);
+      }
     });
   }
 
@@ -344,15 +362,41 @@
      ACTIONS
      ========================================================= */
   function etapeCourante(p){ return (p.etapes || [])[(p.etapes || []).length - 1] || null; }
-  PP.creer = async function(cat){
+  function lireContact(pre){
+    var g = function(k){ var e = document.getElementById(pre + k); return e ? e.value : ''; };
+    return {tel:g('tel'), adn:g('adn'), adl:g('adl'), adt:g('adt')};
+  }
+  /* Vérifie les coordonnées saisies ; renvoie un message d'erreur ou '' */
+  function erreurContact(k){
+    if(k.tel.trim() && !telOk(k.tel)) return 'Téléphone du patient incorrect (chiffres, espaces, + au début).';
+    if(k.adt.trim() && !telOk(k.adt)) return "Téléphone de l'ayant droit incorrect (chiffres, espaces, + au début).";
+    if(k.adt.trim() && k.tel.trim() && telPropre(k.adt).replace(/\D/g, '') === telPropre(k.tel).replace(/\D/g, '')) return "Le numéro de l'ayant droit doit être différent de celui du patient.";
+    return '';
+  }
+  function appliquerContact(p, k){
+    p.tel = telPropre(k.tel);
+    p.ad = (k.adn.trim() || k.adt.trim()) ? {nom:txtCourt(k.adn, 60), lien:txtCourt(k.adl, 30), tel:telPropre(k.adt)} : null;
+  }
+  ST.contact = {tel:'', adn:'', adl:'', adt:''};
+  PP.creer = async function(cat, force){
     var inp = document.getElementById('pp_nom'), nom = (inp ? inp.value : ST.saisie || '').trim().replace(/\s+/g, ' ');
     if(!nom){ toast('Écrivez le nom du patient, puis choisissez la catégorie.'); if(inp) inp.focus(); return; }
     if(nom.length > 60) nom = nom.slice(0, 60);
     if(mesSalles().indexOf('accueil') < 0) return toast("Seul l'accueil crée les patients.");
+    var k = document.getElementById('pp_tel') ? lireContact('pp_') : ST.contact, err = erreurContact(k);
+    if(err) return toast(err);
+    if(!k.adt.trim() && !force){
+      ST.contact = k;
+      return modal('Ayant droit non renseigné', '<p>Aucun <b>ayant droit</b> (personne à contacter) pour <b>' + esc(nom) + '</b>.</p><p class="mute" style="font-size:13px">Son numéro sert à prévenir la famille en cas d\'hospitalisation, ou si le patient part sans payer. Vous pourrez le compléter plus tard (accueil ou admission).</p>',
+        '<button class="btn" onclick="closeM();var e=document.getElementById(\'pp_adt\');if(e)e.focus()">Le renseigner</button><button class="btn pri" onclick="closeM();PP.creer(\'' + cat + '\',1)">Créer sans ayant droit</button>');
+    }
     var t = maintenant(), p = {id:uidPP(), nom:nom, cat:cat, jour:jourDe(t), cree:t, sal:'accueil', motif:'consult', paye:'', spec:'', ex:[], exTous:[], lit:null, fin:0, issue:'', formalites:false, aSortir:false,
       etapes:[{s:'accueil', t0:t, t1:0, pc:t, par:USER.nom, env:''}], creePar:USER.nom};
-    if(inp) inp.value = ''; ST.saisie = '';
+    appliquerContact(p, k);
+    if(inp) inp.value = ''; ST.saisie = ''; ST.contact = {tel:'', adn:'', adl:'', adt:''};
+    ['pp_tel', 'pp_adn', 'pp_adl', 'pp_adt'].forEach(function(x){ var e = document.getElementById(x); if(e) e.value = ''; });
     await numeroter(p);
+    extRun('apresCreer', [p]);
     journalPP('Patient créé : n° ' + p.num + ' (' + CAT[cat].nom + ')');
     toast('Patient n° ' + p.num + ' créé : glissez-le vers ' + (cfg().combine ? 'la consultation' : "l'admission") + '.');
     ST.lastSal[p.id] = p.sal; redessiner(p.id);
@@ -365,6 +409,7 @@
     var p = ST.pts[id]; if(!p) return;
     if(!peutAgir(p)) return toast("Ce patient est dans une autre salle : seul le service qui l'accueille peut le déplacer.");
     if(dest === p.sal) return;
+    if(extRun('avantDeplacer', [p, dest]).some(function(x){ return x === true; })) return;
     var t = typeDe(dest);
     if(t === 'examen') return choisirExamens(id, dest);
     if(dest === 'hospit' && !(p.lit && litLibrePour(p, p.lit))) return choisirLit(id, null);
@@ -381,6 +426,7 @@
     if(dest === 'sortie' || dest === 'externe'){
       p.fin = t; p.sal = 'fin'; p.issue = dest === 'externe' ? 'externe' : ((p.etapes || []).some(function(e){ return e.s === 'hospit'; }) ? 'hospit' : 'sortie');
       p.lit = null; p.aSortir = false;
+      extRun('apresDeplacer', [p, de, dest, extra]);
       p.archive = 1; archiver(p); ecrire(p);
       journalPP('Sortie du n° ' + p.num + ' après ' + duree(t - p.cree));
       toast('Sortie enregistrée : temps de parcours ' + duree(t - p.cree) + '.');
@@ -389,6 +435,7 @@
     var tp = typeDe(dest);
     if(tp === 'consult') p.spec = salleSpec(dest) || p.spec;
     if(tp === 'examen'){ p.ex = extra.ex || []; p.exP = extra.prec || ''; (p.ex || []).forEach(function(x){ if(p.exTous.indexOf(x) < 0) p.exTous.push(x); }); }
+    if(tp === 'examen' && extra.clin){ p.clin = p.clin || {}; p.clin[uidPP()] = {t:t, par:USER.nom, dest:dest, ex:(p.ex || []).slice(), txt:extra.clin}; }
     if(dest === 'hospit' && extra.lit) p.lit = extra.lit;
     if(dest === 'hospit' && extra.sansLit) p.lit = null;
     if(typeDe(dest) === 'admission' || (dest === 'accueil' && cfg().combine)){
@@ -397,6 +444,7 @@
     if(dest === 'accueil' && !cfg().combine) p.lit = null;
     p.etapes.push({s:dest, t0:t, t1:0, pc:0, par:'', env:USER.nom, ex:tp === 'examen' ? (p.ex || []).slice() : undefined});
     p.sal = dest;
+    extRun('apresDeplacer', [p, de, dest, extra]);
     ecrire(p);
     ST.lastSal[p.id] = dest;
     journalPP('n° ' + p.num + ' envoyé vers ' + nomSalle(dest));
@@ -417,6 +465,7 @@
     var n = document.getElementById('pp_cnom'), c = document.querySelector('input[name="pp_ccat"]:checked');
     if(n && n.value.trim()) p.nom = n.value.trim().slice(0, 60);
     if(c) p.cat = c.value;
+    if(document.getElementById('pp_ktel')){ var k = lireContact('pp_k'), err = erreurContact(k); if(err) return toast(err); appliquerContact(p, k); }
     ecrire(p); closeM(); redessiner(); toast('Patient corrigé.');
   };
   PP.annuler = function(id){
@@ -431,17 +480,19 @@
   function choisirExamens(id, dest){
     var p = ST.pts[id], s = salle(dest); if(!p || !s) return;
     modal('Examens demandés : ' + esc(s.nom),
-      '<p style="margin-top:0"><b>' + esc(p.nom) + '</b> · n° ' + esc(p.num) + '</p><p class="mute" style="font-size:13px">Cochez le ou les examens. Seul le titre est affiché au service, jamais de détail médical.</p>' +
+      '<p style="margin-top:0"><b>' + esc(p.nom) + '</b> · n° ' + esc(p.num) + '</p><p class="mute" style="font-size:13px">Cochez le ou les examens.' + (peutEcrireClin() ? ' Vous pouvez joindre des renseignements cliniques : seuls le service d\'examens et les médecins les verront.' : ' Seul le titre est affiché au service.') + '</p>' +
       '<div class="pp-chk">' + s.ex.map(function(x, i){ return '<label><input type="checkbox" name="pp_ex" value="' + esc(x) + '"' + (i === 0 && s.ex.length === 1 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>' +
-      '<label class="pp-cfg" style="display:block">Précision (facultatif, par exemple « de la tête »)<input type="text" id="pp_exp" maxlength="30"></label>',
+      '<label class="pp-cfg" style="display:block">Précision (facultatif, par exemple « de la tête »)<input type="text" id="pp_exp" maxlength="30"></label>' +
+      (peutEcrireClin() ? '<label class="pp-cfg" style="display:block">Renseignements cliniques pour le ' + (dest === 'x:img' ? 'service d\'imagerie' : 'laboratoire') + ' (facultatif)<textarea id="pp_clin" maxlength="1000" rows="4" placeholder="Motif de la demande, signes cliniques, hypothèse diagnostique, traitement en cours, antécédents utiles, consignes…"></textarea></label>' : ''),
       '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="PP.examensOk(\'' + id + '\',\'' + dest + '\')">Envoyer au ' + (dest === 'x:img' ? 'service d\'imagerie' : 'laboratoire') + '</button>');
   }
   PP.examensOk = function(id, dest){
     var ex = Array.prototype.map.call(document.querySelectorAll('input[name="pp_ex"]:checked'), function(x){ return x.value; });
     if(!ex.length) return toast('Cochez au moins un examen.');
-    var pr = (document.getElementById('pp_exp') || {}).value || '';
+    var pr = (document.getElementById('pp_exp') || {}).value || '', base = ex.slice();
     if(pr.trim()) ex = ex.map(function(x, i){ return i === ex.length - 1 ? x + ' ' + pr.trim() : x; });
-    closeM(); PP.deplacer(id, dest, {ex:ex, prec:pr.trim()});
+    var cl = peutEcrireClin() ? String((document.getElementById('pp_clin') || {}).value || '').trim().slice(0, 1000) : '';
+    closeM(); PP.deplacer(id, dest, {ex:ex, exBase:base, prec:pr.trim(), clin:cl});
   };
 
   /* ---------- lits : chaque service déclare ses lits, le major confirme ----------
@@ -547,6 +598,8 @@
     else if(p.motif === 'resultats') chip = '<span class="chip r">Dépôt de résultats' + (p.paye ? ' · ' + esc(p.paye) : '') + '</span>';
     else if((t === 'admission' || (t === 'accueil' && cfg().combine)) && p.spec) chip = '<span class="chip">' + esc(p.spec) + '</span>';
     if((t === 'hospit' || t === 'pharma') && p.lit) chip += '<span class="chip v">' + esc(nomLit(p.lit)) + '</span>';
+    if(t === 'examen' && voitClin() && p.clin && Object.keys(p.clin).length) chip += '<span class="chip c">Renseignements cliniques</span>';
+    chip += extRun('chips', [p]).join('');
     var titre = p.nom + ' · n° ' + p.num + ' · ' + catDe(p.cat).nom + (p.spec ? ' · ' + p.spec : '') + (p.ex && p.ex.length && t === 'examen' ? ' · ' + p.ex.join(', ') : '') + ' · Temps de parcours ' + duree(maintenant() - p.cree);
     return '<div class="pp-tok l' + lv + (e && e.pc && !p.fin ? ' pc' : '') + (opts.nouv ? ' nouv' : '') + '" data-pid="' + p.id + '" data-drag="' + drag + '" title="' + esc(titre) + '">' +
       bonhomme(p.cat) + '<span class="nm">' + esc(p.nom) + '</span><span class="no">N° ' + esc(String(p.n)) + '</span>' +
@@ -569,10 +622,12 @@
     else if(L.length) sub = '<div class="sub">Temps moyen dans la salle : ' + att + '</div>';
     var form = '';
     if(mine && s.id === 'accueil'){
+      var kc = ST.contact || {}, ci = function(id, ph, v, ml, t){ return '<input id="' + id + '" placeholder="' + ph + '" maxlength="' + ml + '" autocomplete="off"' + (t ? ' type="tel" inputmode="tel"' : '') + ' value="' + esc(v || '') + '" oninput="PP.ST.contact.' + id.slice(3) + '=this.value">'; };
       form = '<div class="pp-new"><input id="pp_nom" placeholder="Nom du patient" maxlength="60" autocomplete="off" value="' + esc(ST.saisie) + '" oninput="PP.ST.saisie=this.value" onkeydown="if(event.key===\'Enter\'){event.preventDefault();}">' +
+        '<div class="pp-contact">' + ci('pp_tel', 'Tél. du patient', kc.tel, 20, 1) + '<span class="t" style="grid-column:span 3;margin:0">Ayant droit (personne à contacter) :</span>' + ci('pp_adn', 'Nom de l\'ayant droit', kc.adn, 60) + ci('pp_adl', 'Lien (épouse, fils…)', kc.adl, 30) + ci('pp_adt', 'Tél. de l\'ayant droit', kc.adt, 20, 1).replace('<input', '<input style="grid-column:span 2"') + '</div>' +
         '<div class="cats">' + Object.keys(CAT).map(function(k){ return '<button class="pp-cat" style="--c:' + CAT[k].c + '" onclick="PP.creer(\'' + k + '\')"><i></i>' + CAT[k].nom + '</button>'; }).join('') + '</div></div>';
     }
-    return '<div class="pp-salle pp-drop' + (mine && !sansCadre ? ' mine' : '') + '" data-s="' + s.id + '"><div class="hd">' + icoSalle(s.type) + '<b>' + esc(s.nom) + '</b><span class="n">' + L.length + '</span></div>' + sub + form +
+    return '<div class="pp-salle pp-drop' + (mine && !sansCadre ? ' mine' : '') + (form ? ' pp-acc' : '') + '" data-s="' + s.id + '"><div class="hd">' + icoSalle(s.type) + '<b>' + esc(s.nom) + '</b><span class="n">' + L.length + '</span></div>' + sub + form +
       '<div class="bd">' + (L.length ? L.map(function(p){ return jeton(p, {nouv:nouv && nouv[p.id]}); }).join('') : '<span class="vide">' + (mine ? 'Aucun patient en attente.' : 'Personne.') + '</span>') + '</div></div>';
   }
   function destinations(){
@@ -637,7 +692,7 @@
     preparer();
     var v = document.getElementById('view'); if(!v) return;
     var but = {
-      salles:"suivre en direct chaque patient, de l'accueil à la sortie, et le temps qu'il passe dans chaque salle. Les patients restent anonymes : seulement le nom, la catégorie et le numéro du jour.",
+      salles:"suivre en direct chaque patient, de l'accueil à la sortie, et le temps qu'il passe dans chaque salle. Seuls le nom, la catégorie, le numéro du jour et les coordonnées (téléphone, ayant droit) sont enregistrés ; tout est effacé 24 h après la sortie.",
       lits:"voir les lits d'hospitalisation libres et occupés, service par service. Chaque service déclare ses lits réels (chef de service ou compte Hospitalisation) et son major confirme le nombre.",
       hist:"mesurer les temps d'attente et de parcours, jour par jour et mois par mois, pour améliorer l'accueil des patients. Aucun nom n'est conservé : seulement le numéro et les temps.",
       org:"décrire le parcours de votre établissement : services présents, consultations, examens sur place, lits, seuils d'attente, et créer les comptes des postes."
@@ -743,6 +798,9 @@
       '<div style="margin-top:4px"><span class="pill" style="--c:' + (niveau(p) === 2 ? '#d63b3b' : niveau(p) === 1 ? '#f08c1a' : '#1f9d55') + '"><i></i>' + lieu + '</span> <span class="pill" style="--c:#0f766e"><i></i>Temps de parcours : ' + duree((p.fin || t) - p.cree) + '</span>' + (p.lit ? ' <span class="pill" style="--c:#5b7a99"><i></i>' + esc(nomLit(p.lit)) + '</span>' : '') + '</div></div></div>' +
       (p.exTous && p.exTous.length ? '<p style="margin:6px 0"><b>Examens demandés :</b> ' + esc(p.exTous.join(', ')) + '</p>' : '') +
       '<div style="overflow-x:auto"><table class="pp-tl"><tr><th>Étape</th><th>Arrivée</th><th>Pris en charge</th><th>Durée (attente comprise)</th><th>Par</th></tr>' + lignes + '</table></div>';
+    if(voitContact()) corps += blocContact(p);
+    if(voitClin()) corps += blocClin(p);
+    corps += extRun('corps', [p]).join('');
     var acts = '';
     if(agir){
       var mes = mesSalles(), dests = salles().filter(function(s){ return s.id !== p.sal; });
@@ -755,12 +813,64 @@
       }
       if(p.sal === 'accueil'){
         corps += '<div class="pp-cfg" style="margin-top:12px"><label>Corriger le nom<input type="text" id="pp_cnom" value="' + esc(p.nom) + '" maxlength="60"></label><div class="pp-chk">' + Object.keys(CAT).map(function(k){ return '<label><input type="radio" name="pp_ccat" value="' + k + '"' + (p.cat === k ? ' checked' : '') + '> ' + CAT[k].nom + '</label>'; }).join('') + '</div></div>';
+        corps += '<div class="pp-cfg pp-kgrid">' + champsContact('pp_k', p) + '</div>';
         acts += '<button class="btn" onclick="PP.corriger(\'' + id + '\')">Enregistrer la correction</button><button class="btn dan" onclick="PP.annuler(\'' + id + '\')">Erreur de saisie</button>';
       }
       if(p.sal === 'hospit' && unites().length) acts += '<button class="btn" onclick="PP.changerLit(\'' + id + '\')">' + (p.lit ? 'Changer de lit' : 'Attribuer un lit') + '</button>';
+      if(typeDe(p.sal) === 'consult' && peutEcrireClin()) acts += '<button class="btn" onclick="PP.clinique(\'' + id + '\')">Renseignements cliniques</button>';
     } else if(!p.fin) corps += '<p class="mute" style="font-size:12px;margin-top:10px">Ce patient est pris en charge par le service « ' + esc(nomSalle(p.sal)) + ' » : lui seul peut l\'envoyer à l\'étape suivante.</p>';
     if(peutLiberer(p)) acts += '<button class="btn dan" onclick="PP.liberer(\'' + id + '\')">Libérer le lit (transfert, décès…)</button>';
+    if(p.sal !== 'accueil' && peutCompleterContact(p)) acts += '<button class="btn" onclick="PP.contact(\'' + id + '\')">' + (p.ad && p.ad.tel ? 'Modifier l\'ayant droit' : 'Compléter l\'ayant droit') + '</button>';
+    acts += extRun('acts', [p]).join('');
     modal('Parcours du patient', corps + (acts ? '<div class="pp-acts">' + acts + '</div>' : ''), '<button class="btn pri" onclick="closeM()">Fermer</button>');
+  };
+
+  /* ---------- 0.10 : coordonnées du patient et ayant droit ---------- */
+  function champsContact(pre, p){
+    var ad = p.ad || {}, ci = function(k, lab, v, ml, t){ return '<label>' + lab + '<input id="' + pre + k + '" maxlength="' + ml + '"' + (t ? ' type="tel" inputmode="tel"' : '') + ' value="' + esc(v || '') + '"></label>'; };
+    return ci('tel', 'Téléphone du patient', p.tel, 20, 1) + ci('adn', 'Ayant droit : nom', ad.nom, 60) + ci('adl', 'Lien avec le patient', ad.lien, 30) + ci('adt', 'Téléphone de l\'ayant droit', ad.tel, 20, 1);
+  }
+  function lienTel(t){ var n = String(t || '').replace(/[^0-9+]/g, ''); return n ? '<a href="tel:' + esc(n) + '">' + esc(t) + '</a>' : ''; }
+  function blocContact(p){
+    var ad = p.ad || {};
+    return '<div class="pp-kbox"><b>Coordonnées</b><span>Patient : ' + (p.tel ? lienTel(p.tel) : '<i class="mute">non renseigné</i>') + '</span>' +
+      '<span>Ayant droit : ' + (ad.tel || ad.nom ? esc(ad.nom || '') + (ad.lien ? ' (' + esc(ad.lien) + ')' : '') + (ad.tel ? ' · ' + lienTel(ad.tel) : '') : '<i class="pp-manque">à compléter</i>') + '</span></div>';
+  }
+  function peutCompleterContact(p){ return !!USER && ['accueil', 'admission', 'caisse', 'daf', 'hospit', 'admin'].indexOf(USER.role) > -1 && (!p.fin || (PP.ext.garder || []).some(function(fn){ try{ return fn(p); }catch(e){ return false; } })); }
+  PP.contact = function(id){
+    var p = ST.pts[id]; if(!p || !peutCompleterContact(p)) return;
+    modal('Coordonnées et ayant droit', '<p style="margin-top:0"><b>' + esc(p.nom) + '</b> · n° ' + esc(p.num) + '</p><div class="pp-cfg pp-kgrid">' + champsContact('pp_m', p) + '</div><p class="mute" style="font-size:12px">L\'ayant droit est appelé en cas d\'hospitalisation, ou si le patient part sans régler sa facture.</p>',
+      '<button class="btn" onclick="PP.ouvrir(\'' + id + '\')">Retour</button><button class="btn pri" onclick="PP.contactOk(\'' + id + '\')">Enregistrer</button>');
+  };
+  PP.contactOk = function(id){
+    var p = ST.pts[id]; if(!p || !peutCompleterContact(p)) return;
+    var k = lireContact('pp_m'), err = erreurContact(k); if(err) return toast(err);
+    appliquerContact(p, k); ecrire(p); journalPP('Coordonnées du n° ' + p.num + ' mises à jour'); toast('Coordonnées enregistrées.'); PP.ouvrir(id);
+  };
+
+  /* ---------- 0.10 : renseignements cliniques du médecin pour le laboratoire et l'imagerie ---------- */
+  function blocClin(p){
+    var L = Object.keys(p.clin || {}).map(function(k){ return p.clin[k]; }).sort(function(a, b){ return a.t - b.t; });
+    if(USER.role === 'examen'){ var mien = moi().ex === 'img' ? 'x:img' : 'x:labo'; L = L.filter(function(c){ return !c.dest || c.dest === mien; }); }
+    if(!L.length) return '';
+    return '<div class="pp-clin"><b>Renseignements cliniques du médecin</b>' + L.map(function(c){
+      return '<div class="it"><div class="mute" style="font-size:12px">' + heure(c.t) + ' · ' + esc(c.par || '') + ' → ' + esc(nomSalle(c.dest)) + (c.ex && c.ex.length ? ' · ' + esc(c.ex.join(', ')) : '') + '</div><div class="tx">' + esc(c.txt) + '</div></div>';
+    }).join('') + '<div class="mute" style="font-size:11px">Confidentiel : visible des médecins et du service d\'examens seulement ; effacé avec le patient.</div></div>';
+  }
+  PP.clinique = function(id){
+    var p = ST.pts[id]; if(!p || !peutEcrireClin() || (!peutAgir(p) && !gestion())) return;
+    var dests = salles().filter(function(s){ return s.type === 'examen'; });
+    if(!dests.length) return toast("Aucun laboratoire ni service d'imagerie dans le parcours.");
+    modal('Renseignements cliniques', '<p style="margin-top:0"><b>' + esc(p.nom) + '</b> · n° ' + esc(p.num) + '</p><div class="pp-cfg"><label>Destinataire<select id="pp_cld">' + dests.map(function(s){ return '<option value="' + s.id + '">' + esc(s.nom) + '</option>'; }).join('') + '</select></label>' +
+      '<label>Renseignements (signes cliniques, hypothèse, traitement en cours, remarques…)<textarea id="pp_clt" maxlength="1000" rows="5"></textarea></label></div><p class="mute" style="font-size:12px">Seuls le service choisi et les médecins les verront. Ils sont effacés avec le patient (24 h après la sortie).</p>',
+      '<button class="btn" onclick="PP.ouvrir(\'' + id + '\')">Retour</button><button class="btn pri" onclick="PP.cliniqueOk(\'' + id + '\')">Envoyer</button>');
+  };
+  PP.cliniqueOk = function(id){
+    var p = ST.pts[id]; if(!p || !peutEcrireClin()) return;
+    var txt = String((document.getElementById('pp_clt') || {}).value || '').trim().slice(0, 1000), d = (document.getElementById('pp_cld') || {}).value;
+    if(!txt) return toast('Écrivez les renseignements.');
+    p.clin = p.clin || {}; p.clin[uidPP()] = {t:maintenant(), par:USER.nom, dest:d, ex:[], txt:txt};
+    ecrire(p); journalPP('Renseignements cliniques envoyés pour le n° ' + p.num + ' (' + nomSalle(d) + ')'); toast('Renseignements envoyés au service.'); PP.ouvrir(id);
   };
 
   /* ---------- glisser-déposer (souris, tablette, téléphone) ---------- */
@@ -1082,7 +1192,7 @@
     return salles().map(function(s){ return '<label><input type="checkbox" name="pp_postes" value="' + s.id + '"' + (sel && sel.indexOf(s.id) > -1 ? ' checked' : '') + '> ' + esc(s.court || s.nom) + '</label>'; }).join('');
   }
   function carteComptes(){
-    var L = (comptes() || []).filter(function(c){ return RPP[c.role]; });
+    var L = (comptes() || []).filter(function(c){ return RPP[c.role] || PP.ext.roles[c.role]; });
     var lignesC = L.map(function(c){
       var off = c.actif === false, postes = (c.postes || []).map(nomSalle).join(', ');
       return '<tr><td><b>' + esc(c.nom) + '</b></td><td>' + esc(window.descCompte(c)) + (postes ? '<br><span class="mute" style="font-size:12px">Aussi : ' + esc(postes) + '</span>' : '') + '</td><td><code>' + esc(c.login) + '</code></td><td>' + (off ? '<span class="pill" style="--c:#9aa5b1"><i></i>Désactivé</span>' : '<span class="pill" style="--c:#1f9d55"><i></i>Actif</span>') + '</td>' +
@@ -1093,7 +1203,7 @@
       (L.length ? '<div style="overflow-x:auto"><table><tr><th>Nom</th><th>Poste</th><th>Identifiant</th><th>Statut</th><th></th></tr>' + lignesC + '</table></div>' : '<p class="mute">Aucun compte pour l\'instant. Créez au moins un compte Accueil, un compte Admission et un compte par médecin.</p>') +
       '<div class="pp-note">Un médecin a son propre compte : ses patients sont comptés à son nom. Plusieurs médecins de la même spécialité partagent la même salle d\'attente et prennent les patients à tour de rôle.</div></div>' +
       '<div class="card pp-cfg"><h2 style="margin-top:0;font-size:16px">Créer un compte</h2><label>Nom complet<input type="text" id="pp_cn" placeholder="Ex. : Dr Marie ONDO"></label>' +
-      '<label>Poste<select id="pp_cr" onchange="PP.roleChange()">' + Object.keys(RPP).map(function(r){ return '<option value="' + r + '">' + RPP[r].nom + '</option>'; }).join('') + '</select></label>' +
+      '<label>Poste<select id="pp_cr" onchange="PP.roleChange()">' + Object.keys(RPP).map(function(r){ return '<option value="' + r + '">' + RPP[r].nom + '</option>'; }).join('') + Object.keys(PP.ext.roles).map(function(r){ return '<option value="' + r + '">' + PP.ext.roles[r].nom + '</option>'; }).join('') + '</select></label>' +
       '<div id="pp_cspec" style="display:none"><label>Consultation (salle d\'attente)<select id="pp_cs">' + c.specs.map(function(s){ return '<option>' + esc(s) + '</option>'; }).join('') + '<option value="">Toutes les consultations</option></select></label></div>' +
       '<div id="pp_chos" style="display:none"><label>Service dont il gère les lits<select id="pp_ch"><option value="">Tous les services (petite structure)</option>' + (S.services || []).map(function(s){ return '<option value="' + s.id + '">' + esc(s.nom) + '</option>'; }).join('') + '</select></label></div>' +
       '<div id="pp_cex" style="display:none"><label>Service d\'examens<select id="pp_ce"><option value="labo">Laboratoire</option><option value="img">Imagerie (radiologie)</option></select></label></div>' +
@@ -1106,10 +1216,11 @@
     if(a) a.style.display = r === 'medecin' || r === 'secretaire' ? '' : 'none';
     if(b) b.style.display = r === 'examen' ? '' : 'none';
     var h2 = document.getElementById('pp_chos'); if(h2) h2.style.display = r === 'hospit' ? '' : 'none';
-    if(t && RPP[r]) t.textContent = RPP[r].nom + ' : ' + RPP[r].txt + '.';
+    var d = RPP[r] || PP.ext.roles[r];
+    if(t && d) t.textContent = d.nom + ' : ' + d.txt + '.';
   };
   function identPP(c){
-    var b = {accueil:'accueil', admission:'admission', medecin:'dr', secretaire:'secretariat', examen:c.ex === 'img' ? 'imagerie' : 'labo', hospit:'hospit', pharma:'pharmacie'}[c.role] || 'poste';
+    var b = {accueil:'accueil', admission:'admission', medecin:'dr', secretaire:'secretariat', examen:c.ex === 'img' ? 'imagerie' : 'labo', hospit:'hospit', pharma:'pharmacie'}[c.role] || (PP.ext.roles[c.role] && PP.ext.roles[c.role].ident) || 'poste';
     if(c.role === 'medecin'){ var mots = String(c.nom).replace(/^(dr|pr|docteur|professeur)\.?\s+/i, '').split(/\s+/); b += '.' + norm(mots[mots.length - 1] || 'medecin'); }
     if(c.role === 'secretaire' && c.spec) b += '.' + norm(c.spec).split('-')[0];
     return b.slice(0, 30);
@@ -1128,7 +1239,7 @@
     while(liste.some(function(x){ return x.login === id; })) id = base + n++;
     var mp = mdpProvisoire(); Object.assign(c, hacherMdp(mp)); c.login = id;
     liste.push(c); cfg();
-    S.journal.unshift({t:new Date().toISOString(), txt:'Compte créé : ' + nom + ' (' + RPP[role].nom + '), par ' + USER.nom});
+    S.journal.unshift({t:new Date().toISOString(), txt:'Compte créé : ' + nom + ' (' + (RPP[role] || PP.ext.roles[role]).nom + '), par ' + USER.nom});
     save();
     var box = document.getElementById('pp_comptes'); if(box) box.innerHTML = carteComptes();
     try{ if(VIEW === 'equipe') render(); }catch(e){}
@@ -1146,7 +1257,7 @@
     var r = vEquipe0.apply(this, arguments);
     try{
       if(VIEW === 'equipe' && gestion()){
-        document.querySelectorAll('#view table tr').forEach(function(tr){ var code = tr.querySelector('code'); var c = code && compteDe(code.textContent); if(c && RPP[c.role]) tr.remove(); });
+        document.querySelectorAll('#view table tr').forEach(function(tr){ var code = tr.querySelector('code'); var c = code && compteDe(code.textContent); if(c && (RPP[c.role] || PP.ext.roles[c.role])) tr.remove(); });
         var v = document.getElementById('view'); v.insertAdjacentHTML('beforeend', '<div id="pp_comptes" style="margin-top:14px">' + carteComptes() + '</div>');
         PP.roleChange();
         if(innerWidth < 900){ var g = document.getElementById('pp_cgrid'); if(g) g.style.gridTemplateColumns = '1fr'; }
@@ -1209,7 +1320,7 @@
   /* Administration : noms lisibles des nouveaux postes et lien vers leur création */
   function admRoles(){
     try{
-      document.querySelectorAll('#view table tr').forEach(function(tr){ var code = tr.querySelector('code'), c = code && compteDe(code.textContent); if(c && RPP[c.role] && tr.children[1]) tr.children[1].textContent = window.descCompte(c); });
+      document.querySelectorAll('#view table tr').forEach(function(tr){ var code = tr.querySelector('code'), c = code && compteDe(code.textContent); if(c && (RPP[c.role] || PP.ext.roles[c.role]) && tr.children[1]) tr.children[1].textContent = window.descCompte(c); });
       var b = document.querySelector('#view button[onclick="VG.ajouter()"]');
       if(b && gestion() && !document.getElementById('pp_admlien')) b.insertAdjacentHTML('afterend', '<div id="pp_admlien" class="mute" style="font-size:12px;margin-top:10px">Accueil, admission, médecins, examens, hospitalisation, pharmacie : <a href="#" onclick="PP.ST.vue=\'org\';go(\'parc\');return false">créer ces comptes dans Parcours patient &gt; Organisation</a>.</div>');
     }catch(e){}
@@ -1221,11 +1332,11 @@
     {t:'Voir tout le parcours d\'un patient', e:['Cliquez sur le bonhomme (sans glisser).', 'La fenêtre montre chaque étape, l\'heure d\'arrivée, la prise en charge et la durée.', '« Prendre en charge » indique que vous vous occupez du patient (point vert).']}
   ];
   var GUIDE_ROLE = {
-    accueil:{t:'Créer un patient (accueil)', e:['Écrivez son nom dans votre salle.', 'Cliquez sur Homme, Femme, Petit garçon ou Petite fille.', 'VIGIE lui donne un numéro du jour et lance le chronomètre.', 'Glissez-le ensuite vers l\'admission. Erreur de saisie : cliquez sur le patient, « Erreur de saisie ».']},
+    accueil:{t:'Créer un patient (accueil)', e:['Écrivez son nom dans votre salle, son téléphone et son ayant droit (personne à contacter, avec un deuxième numéro).', 'Cliquez sur Homme, Femme, Petit garçon ou Petite fille.', 'VIGIE lui donne un numéro du jour et lance le chronomètre.', 'Glissez-le ensuite vers l\'admission. Erreur de saisie : cliquez sur le patient, « Erreur de saisie ».']},
     admission:{t:'Admission et sortie', e:['Faites les formalités et la caisse comme d\'habitude.', 'Glissez le patient sur la consultation prévue (gynécologie, pédiatrie…).', 'Retour avec des résultats : cliquez sur le patient, motif « Dépôt de résultats », payant ou gratuit.', 'En fin de parcours (« Sortie : formalités »), glissez le patient sur « Sortie ».']},
-    medecin:{t:'Consultation', e:['Cliquez sur le patient puis « Prendre en charge » quand vous l\'appelez : votre temps de consultation est mesuré.', 'Examen : glissez-le sur le laboratoire ou l\'imagerie et cochez le ou les examens (seul le titre est affiché).', 'Hospitalisation : glissez-le sur « Hospitalisation » et choisissez un lit libre.', 'Sinon, renvoyez-le à l\'admission pour la sortie. Examen dans un autre établissement : « Examen à l\'extérieur ».']},
+    medecin:{t:'Consultation', e:['Cliquez sur le patient puis « Prendre en charge » quand vous l\'appelez : votre temps de consultation est mesuré.', 'Examen : glissez-le sur le laboratoire ou l\'imagerie, cochez le ou les examens et, si besoin, écrivez les renseignements cliniques pour le service.', 'Hospitalisation : glissez-le sur « Hospitalisation » et choisissez un lit libre.', 'Sinon, renvoyez-le à l\'admission pour la sortie. Examen dans un autre établissement : « Examen à l\'extérieur ».']},
     secretaire:{t:'Secrétariat médical', e:['Vous voyez la même salle d\'attente que le médecin.', 'Cliquez sur un patient pour voir depuis quand il attend et d\'où il vient.']},
-    examen:{t:'Examens', e:['Passez la souris sur le patient : le titre de l\'examen demandé s\'affiche (aussi sous le bonhomme).', 'Examen terminé : glissez le patient sur la consultation du médecin.']},
+    examen:{t:'Examens', e:['Passez la souris sur le patient : le titre de l\'examen demandé s\'affiche (aussi sous le bonhomme).', 'Pastille « Renseignements cliniques » : cliquez sur le patient pour lire ce que le médecin a écrit.', 'Examen terminé : glissez le patient sur la consultation du médecin.']},
     hospit:{t:'Hospitalisation et lits', e:['Onglet « Lits » : lits libres et occupés de chaque unité.', 'Cliquez sur un patient puis « Changer de lit » si besoin.', 'Pharmacie : glissez-le vers la pharmacie, il garde son lit.', 'Sortie : glissez-le vers l\'admission (formalités), son lit est libéré.']},
     pharma:{t:'Pharmacie', e:['Le patient arrive avec son lit d\'hospitalisation indiqué sous le bonhomme.', 'Médicaments délivrés : glissez-le vers l\'hospitalisation ou l\'admission.']}
   };
@@ -1244,7 +1355,7 @@
     VG.visite = function(i){
       if(!USER || !estPP()) return visite0.apply(this, arguments);
       var g = [GUIDE_ROLE[USER.role]].concat(GUIDE_PP).filter(Boolean).map(function(x){ return {t:x.t, x:x.e.join(' ')}; });
-      g.unshift({t:'Bienvenue dans VIGIE', x:'Vous êtes au poste « ' + esc(window.descCompte(moi())) + ' ». VIGIE suit le parcours de chaque patient et le temps passé à chaque étape, sans aucune donnée médicale.'});
+      g.unshift({t:'Bienvenue dans VIGIE', x:'Vous êtes au poste « ' + esc(window.descCompte(moi())) + ' ». VIGIE suit le parcours de chaque patient et le temps passé à chaque étape. Les renseignements cliniques ne sont visibles que des médecins et des services d\'examens.'});
       g.push({t:'Vous êtes prêt', x:'Le bouton « Aide » en bas à gauche redonne ces explications.'});
       i = Math.max(0, Math.min(g.length - 1, i || 0));
       if(VIEW !== 'parc'){ try{ go('parc'); }catch(e){} }
@@ -1276,6 +1387,9 @@
   };
   /* Outils partagés avec le module Paie et congés */
   PP.fb = firebasePP; PP.hop = hopId; PP.cle = function(){ return cfg().cle; }; PP.local = estDemo;
+  PP.I = {ST:ST, ecrire:ecrire, cfg:cfg, salles:salles, salle:salle, nomSalle:nomSalle, typeDe:typeDe, salleAdm:salleAdm, mesSalles:mesSalles, peutAgir:peutAgir,
+    journal:journalPP, uid:uidPP, preparer:preparer, redessiner:redessiner, heure:heure, jourDe:jourDe, jourFr:jourFr, duree:duree, norm:norm, moi:moi, gestion:gestion, estDG:estDG,
+    lienTel:lienTel, blocContact:blocContact, catDe:catDe, etapeCourante:etapeCourante, aLaPage:aLaPage, nettoyer:nettoyer};
   /* Version affichée */
   try{ var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION; }catch(e){}
   /* Session rouverte après actualisation sur la page Parcours patient (ou pour un poste du parcours) */

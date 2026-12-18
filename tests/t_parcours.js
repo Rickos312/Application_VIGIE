@@ -70,7 +70,7 @@ async function calme(page){
   ok('Menu de l\'accueil : ' + (await B.$$eval('#nav button', b => b.map(x => x.textContent.trim()))).join(' | '), true);
   // --- accueil : création de 3 patients
   for(const [nom, cat] of [['Mme Edwige ESSONO', 'Femme'], ['M. Davy MOUKETOU', 'Homme'], ['Grâce BEKALE', 'Petite fille']]){
-    await B.fill('#pp_nom', nom); await B.click('.pp-cat:has-text("' + cat + '")'); await B.waitForTimeout(500);
+    await B.fill('#pp_nom', nom); await B.fill('#pp_adn', 'Famille ' + nom); await B.fill('#pp_adt', '+241 77 00 00 0' + nom.length % 10); await B.click('.pp-cat:has-text("' + cat + '")'); await B.waitForTimeout(500);
   }
   const nums = await B.evaluate(() => Object.values(PP.ST.pts).map(p => p.n).sort());
   ok('3 patients créés à l\'accueil, numéros ' + nums.join(', '), JSON.stringify(nums) === '[1,2,3]');
@@ -176,7 +176,7 @@ async function calme(page){
   await A.waitForTimeout(2500);
   const G = await H.ordinateur(browser, 'accueil2', url);
   await connecter(G, HOP, acces.accueil.login, acces.accueil.mdp);
-  async function creer(P, nom){ await P.fill('#pp_nom', nom); await P.click('.pp-cat:has-text("Homme")'); }
+  async function creer(P, nom){ await P.fill('#pp_nom', nom); await P.fill('#pp_adt', '066 12 34 56'); await P.click('.pp-cat:has-text("Homme")'); }
   await Promise.all([creer(B, 'Patient B1'), creer(G, 'Patient G1')]);
   await Promise.all([creer(B, 'Patient B2'), creer(G, 'Patient G2')]);
   await Promise.all([creer(B, 'Patient B3'), creer(G, 'Patient G3')]);
