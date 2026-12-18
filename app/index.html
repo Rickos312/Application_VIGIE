@@ -10897,7 +10897,7 @@ function exportRetards(){
   var MODES = ['Espèces', 'Mobile money', 'Carte bancaire', 'Chèque', 'Prise en charge CNAMGS'];
   var F = EN.F, idL = EN.idLisible;
 
-  function C(){ if(!S.caisse) S.caisse = {session:1, debut:Date.now(), recus:[], annul:[], clotures:[]}; var c = S.caisse; c.recus = c.recus || []; c.annul = c.annul || []; c.clotures = c.clotures || []; return c; }
+  function C(){ if(!S.caisse) S.caisse = {session:1, debut:Date.now(), recus:[], annul:[], clotures:[]}; var c = S.caisse; c.recus = c.recus || []; c.annul = c.annul || []; c.clotures = c.clotures || []; c.ajust = c.ajust || []; c.relNuits = c.relNuits || []; return c; }   // MODIFIE 1.0 : + ajust (réductions et annulations DAF → DG), relNuits (relances des nuits non facturées)
   var HOSP_DEFAUT = {nuitStd:[15000, 10000], nuitVip:[25000, 18000], soin:[5000, 3000]};   // AJOUTE (14/12/2026) : [sans, avec prise en charge] en F CFA
   function tarifH(t, k, i){ var v = t[k + (i ? 'C' : '')]; return i ? (v !== undefined && v !== '' ? Math.max(0, +v || 0) : HOSP_DEFAUT[k][1]) : ((+v || 0) > 0 ? +v : HOSP_DEFAUT[k][0]); }   // AJOUTE : tarif enregistré, sinon tarif proposé (un tarif « sans » vide ou à 0 reprend le tarif proposé)
   // SUPPRIME : function T(){ … nuitStd:+t.nuitStd || 0, nuitVip:+t.nuitVip || 0, soin:+t.soin || 0 … } (nuits et soin à 0 F si l'administrateur ne les saisissait pas)
@@ -10980,8 +10980,11 @@ function exportRetards(){
       if(x) parts.push({org:a.nom, mt:x, c:estCnamgs(a) ? 1 : 0});   // AJOUTE 0.9.9
     });
     l.mt0 = b; l.partC = pc; l.partA = pa; l.org = orgs.length ? orgs.join(' + ') : null; l.parts = parts; l.mt = reste;   // AJOUTE 0.9.9 ; null et 0 plutôt que delete (fusion des documents)
+    appliquerReduc(l);   // AJOUTE 1.0 : réduction validée par le DG, réappliquée après chaque calcul (part du patient)
   }
   function assurVenue(v){ (v ? v.lignes : []).forEach(function(l){ assurLigne(v, l); }); }   // AJOUTE
+  function montantReduc(mt, r){ return r ? (r.pct ? Math.round(mt * Math.min(100, Math.max(0, +r.pct)) / 100) : Math.min(mt, Math.max(0, Math.round(+r.mt || 0)))) : 0; }   // AJOUTE 1.0 : réduction (montant ou pourcentage) sur la part du patient
+  function appliquerReduc(l){ if(!l.reducDG) return; var r = montantReduc(l.mt, l.reducDG); l.remise = r; l.mt = Math.max(0, l.mt - r); }   // AJOUTE 1.0
   CA.assurVenue = assurVenue;   // AJOUTE
   function nomHosp(l){ return l.k === 'soin' ? 'Soin infirmier' : (l.lit === 'vip' ? 'Nuit en lit VIP' : 'Nuit en lit standard'); }   // AJOUTE (14/12/2026) : ligne du bilan de l'hospitalisation
   function numRecu(){ var d = new Date(); return String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()) + '-' + Math.random().toString(36).slice(2, 4).toUpperCase(); }
@@ -10992,6 +10995,7 @@ function exportRetards(){
     '.ca-f td,.ca-f th{font-size:13px;padding:6px}.ca-f td.n{text-align:right;white-space:nowrap}.ca-tot{display:flex;gap:14px;justify-content:flex-end;flex-wrap:wrap;margin:6px 0;font-size:14px}.ca-tot b{font-size:16px}' +
     '.ca-ok{color:#1f7a3f;font-weight:600}.ca-du{color:#b42318;font-weight:600}.ca-at{color:#9a5b00;font-weight:600}' +
     '.chip.pay{background:#e3f5e9;color:#1f7a3f}.chip.npay{background:#fde8e6;color:#b42318}' +
+    '.ca-dg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.ca-dg label{display:block;font-size:13px;font-weight:600}.ca-dg select,.ca-dg input,.ca-dg textarea{width:100%;box-sizing:border-box;margin-top:3px}.ca-dg .full{grid-column:1/-1}.ca-dgap{margin:10px 0;padding:8px;background:#f4f7fb;border-radius:8px;font-size:14px}.ca-ann td{color:#6b7280}' +   // AJOUTE 1.0 : demande au DG, lignes annulées
     '.ca-pan{margin-bottom:12px}.ca-pan .row{flex-wrap:wrap;gap:8px}.ca-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}.ca-k div{background:#f2f6fa;border-radius:8px;padding:8px 10px}.ca-k b{display:block;font-size:18px}' +
     '.precu{font-family:system-ui,sans-serif;width:80mm;font-size:12px}.precu h2{font-size:15px;margin:0}.precu table{width:100%;border-collapse:collapse}.precu td{padding:2px 0;border-bottom:1px dotted #999}.precu td.n{text-align:right}';
   document.head.appendChild(css);
@@ -11052,8 +11056,12 @@ function exportRetards(){
     var pa = v.lignes.reduce(function(a, l){ return a + (l.etat === 'du' || (l.etat === 'paye' && l.partA) ? +l.partA || 0 : 0); }, 0);   // AJOUTE (§3.3) : part de l'assurance sur la facture
     var lig = v.lignes.map(function(l){
       if(deuxTarifs(l)) tarifLigne(l);   // MODIFIE (14/12/2026) : examens, nuits et soins (SUPPRIME : if(l.k === 'exam'))
+      if(l.etat === 'annule') return '<tr class="ca-ann"><td></td><td>' + esc(l.svc) + '</td><td><s>' + esc(l.lib) + '</s><br><span class="mute" style="font-size:11px">Annulée par le DG' + (l.annDG ? ' le ' + new Date(l.annDG.t).toLocaleDateString('fr-FR') + ' (' + esc(l.annDG.par) + ')' : '') + '</span></td><td class="n">' + F(0) + (l.annDG ? '<br><span class="mute" style="font-size:11px"><s>' + F(l.annDG.avant) + '</s></span>' : '') + '</td><td><span class="ca-at">Annulée</span></td></tr>';   // AJOUTE 1.0 : ligne annulée par le DG
       var et = l.etat === 'paye' ? '<span class="ca-ok">Payé à ' + I.heure(l.pay.t) + ' (' + esc(l.pay.mode) + ')</span><br><span class="mute" style="font-size:11px">reçu ' + esc(l.pay.recu) + '</span>' : '<span class="ca-du">À payer</span>';
       if(l.annulDem) et += '<br><span class="ca-at">Annulation demandée</span>';
+      if(l.reducDG && l.etat === 'du' && l.remise) et += '<br><span class="mute" style="font-size:11px">Réduction DG : − ' + F(l.remise) + (l.reducDG.pct ? ' (' + l.reducDG.pct + ' %)' : '') + '</span>';   // AJOUTE 1.0
+      if(l.reducPaye) et += '<br><span class="mute" style="font-size:11px">Réduite par le DG : ' + F(l.reducPaye.avant) + ' → ' + F(l.reducPaye.apres) + '</span>';   // AJOUTE 1.0
+      if(demDGde(l)) et += '<br><span class="ca-at">Demande DAF → DG en attente</span>';   // AJOUTE 1.0
       var act = '';
       if(edit && l.etat === 'paye' && !l.annulDem) act = ' <button class="btn sm" onclick="CA.annuler(\'' + p.id + '\',\'' + l.id + '\')">Annuler</button>';
       return '<tr><td>' + (edit && l.etat === 'du' ? '<input type="checkbox" name="ca_l" value="' + l.id + '" checked onchange="CA.majTotal(\'' + p.id + '\')">' : '') + '</td><td>' + esc(l.svc) + '</td><td>' + esc(l.lib) + (l.mt || l.partA ? '' : ' <span class="ca-at">tarif à fixer</span>') + (deuxTarifs(l) ? choixTarifHTML(p, l, edit) : '') + (nouveauCalcul(l) ? (l.parts.length ? '<br><span class="mute" style="font-size:11px">' + l.parts.map(function(x){ return 'Part ' + esc(x.org) + ' : ' + F(x.mt); }).join(' · ') + ' (sur ' + F(l.mt0) + ')</span>' : '') : (l.partA ? '<br><span class="mute" style="font-size:11px">Part ' + esc(l.org || 'assurance') + ' : ' + F(l.partA) + ' (sur ' + F(l.mt0) + ')</span>' : '')) + '</td><td class="n">' + F(l.mt) + '</td><td>' + et + act + '</td></tr>';   // MODIFIE (14/12/2026) : choix du tarif aussi sur les nuits et les soins (SUPPRIME : l.k === 'exam' ?)
@@ -11226,6 +11234,181 @@ function exportRetards(){
   CA.soldeAvance = function(v){ return soldeAv(v); };   // AJOUTE 1.0 : tests et autres modules
   CA.AV = AV;   // AJOUTE 1.0
 
+  /* =========================================================
+     AJOUTE 1.0 (18/12/2026, demande d'Eric) : RÉDUCTIONS ET ANNULATIONS DE FACTURE, DAF → DG
+     - Les erreurs de caisse gardent leur circuit : la caisse demande, le DAF valide (CA.annuler / CA.valider).
+     - Le DAF demande au DG, avec un motif obligatoire : réduire une ligne (montant ou pourcentage de la part
+       du patient), annuler une ligne, ou annuler toute la facture de la venue.
+     - Le DG valide ou refuse (onglet « Demandes de la DAF » de « Caisse et recettes ») ; le DAF et la caisse
+       sont prévenus. Ligne pas encore payée : le montant dû baisse. Ligne déjà payée : la caisse rembourse la
+       différence (enregistrée comme une annulation validée : clôture, page DAF, rapports).
+     - Tout est tracé : avant / après par ligne, demandeur, motif, décideur, avis, date (S.caisse.ajust, journal).
+     - Nuits non facturées : liste en lecture seule pour le DG et le DAF (patient anonymisé), relance de la caisse.
+     ========================================================= */
+  var TYPES_AJ = {reduire:'Réduire', annuler:'Annuler'};
+  function estDG(){ return !!USER && USER.role === 'dg'; }
+  function demDGde(l){ return C().ajust.some(function(a){ return a.etat === 'attente' && (a.lid === l.id || (a.cible === 'facture' && a.lids.indexOf(l.id) > -1)); }); }
+  function venueDe(did, vid){ var d = EN.D()[did]; return d ? (d.venues || []).find(function(v){ return v.id === vid; }) || null : null; }
+  function lignesCibles(v, a){ return v.lignes.filter(function(l){ return (l.etat === 'du' || l.etat === 'paye') && (a.cible === 'facture' ? a.lids.indexOf(l.id) > -1 : l.id === a.lid); }); }
+  function apresLigne(l, a){ if(a.type === 'annuler') return 0; if(a.parLigne && a.parLigne[l.id] !== undefined) return Math.max(0, l.mt - a.parLigne[l.id]); return Math.max(0, l.mt - montantReduc(l.mt, a.mode === 'pct' ? {pct:a.val} : {mt:a.val})); }
+  function repartir(L, val){   // réduction en montant sur toute la facture : répartie au prorata des lignes (le reste de l'arrondi sur la dernière)
+    var tot = L.reduce(function(s, l){ return s + l.mt; }, 0), o = {}, fait = 0; val = Math.min(val, tot);
+    L.forEach(function(l, i){ var x = i === L.length - 1 ? val - fait : (tot ? Math.round(val * l.mt / tot) : 0); x = Math.min(l.mt, Math.max(0, x)); o[l.id] = x; fait += x; });
+    return o;
+  }
+  CA.demandeDG = function(did, vid){
+    if(!estDAF()) return toast('Seul le DAF fait une demande au DG.');   // SÉCURITÉ
+    var d = EN.D()[did], v = venueDe(did, vid); if(!d || !v) return;
+    assurVenue(v);
+    var L = v.lignes.filter(function(l){ return l.etat === 'du' || l.etat === 'paye'; });
+    modal('Demande au DG : réduction ou annulation', '<p class="mute" style="margin-top:0;font-size:13px">Patient ' + esc(idL(did)) + ' · ' + esc(EN.nomComplet(d)) + ' · venue du ' + new Date(v.debut).toLocaleDateString('fr-FR') + '. Les erreurs de caisse restent annulées par la caisse et le DAF ; cette demande est décidée par le DG.</p>' +
+      '<div class="ca-dg"><label>Portée<select id="ca_dgc" onchange="CA.majDemDG(\'' + did + '\',\'' + vid + '\')"><option value="facture">Toute la facture (' + L.length + ' ligne' + (L.length > 1 ? 's' : '') + ', ' + F(L.reduce(function(s, l){ return s + l.mt; }, 0)) + ')</option>' +
+      L.map(function(l){ var bloq = l.annulDem || demDGde(l); return '<option value="' + l.id + '"' + (bloq ? ' disabled' : '') + '>' + esc(l.svc + ' · ' + l.lib) + ' : ' + F(l.mt) + (l.etat === 'paye' ? ' (payé)' : ' (à payer)') + (bloq ? ' – demande en cours' : '') + '</option>'; }).join('') + '</select></label>' +
+      '<label>Action<select id="ca_dgt" onchange="CA.majDemDG(\'' + did + '\',\'' + vid + '\')"><option value="reduire">Réduire</option><option value="annuler">Annuler</option></select></label>' +
+      '<label id="ca_dgm_l">Réduction en<select id="ca_dgm" onchange="CA.majDemDG(\'' + did + '\',\'' + vid + '\')"><option value="montant">Montant (F CFA)</option><option value="pct">Pourcentage (%)</option></select></label>' +
+      '<label id="ca_dgv_l">Valeur<input id="ca_dgv" type="number" min="1" step="1" oninput="CA.majDemDG(\'' + did + '\',\'' + vid + '\')"></label>' +
+      '<label class="full">Motif (obligatoire)<textarea id="ca_dgmo" rows="2" maxlength="300"></textarea></label></div><div id="ca_dgap" class="ca-dgap"></div><div id="ca_dgerr" class="ca-du" style="font-size:13px"></div>',
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="CA.demandeDGOk(\'' + did + '\',\'' + vid + '\')">Envoyer la demande au DG</button>');
+    CA.majDemDG(did, vid);
+  };
+  function lireDem(v){
+    var g = function(id){ return ((document.getElementById(id) || {}).value || '').trim(); };
+    var c = g('ca_dgc') || 'facture';
+    return {cible:c === 'facture' ? 'facture' : 'ligne', lid:c === 'facture' ? null : c, type:g('ca_dgt') === 'annuler' ? 'annuler' : 'reduire', mode:g('ca_dgm') === 'pct' ? 'pct' : 'montant', val:+g('ca_dgv') || 0, motif:g('ca_dgmo')};
+  }
+  CA.majDemDG = function(did, vid){   // aperçu avant / après
+    var v = venueDe(did, vid), z = document.getElementById('ca_dgap'); if(!v || !z) return;
+    var o = lireDem(v), red = o.type === 'reduire';
+    ['ca_dgm_l', 'ca_dgv_l'].forEach(function(id){ var e = document.getElementById(id); if(e) e.style.display = red ? '' : 'none'; });
+    o.lids = v.lignes.filter(function(l){ return (l.etat === 'du' || l.etat === 'paye') && !l.annulDem && !demDGde(l); }).map(function(l){ return l.id; });
+    var L = lignesCibles(v, o); if(o.cible === 'facture' && red && o.mode === 'montant') o.parLigne = repartir(L, o.val);
+    var av = L.reduce(function(s, l){ return s + l.mt; }, 0), ap = L.reduce(function(s, l){ return s + apresLigne(l, o); }, 0), remb = L.filter(function(l){ return l.etat === 'paye'; }).reduce(function(s, l){ return s + l.mt - apresLigne(l, o); }, 0);
+    z.innerHTML = 'Avant : <b>' + F(av) + '</b> → après : <b>' + F(ap) + '</b>' + (remb ? ' · <span class="ca-du">à rembourser au patient : ' + F(remb) + '</span>' : '');
+  };
+  CA.demandeDGOk = function(did, vid, o){   // o : utilisé par les tests
+    if(!estDAF()) return toast('Seul le DAF fait une demande au DG.');   // SÉCURITÉ
+    var d = EN.D()[did], v = venueDe(did, vid); if(!d || !v) return null;
+    o = o || lireDem(v);
+    var er = document.getElementById('ca_dgerr'), dire = function(t){ if(er) er.textContent = t; else toast(t); return null; };
+    if(String(o.motif || '').trim().length < 4) return dire('Le motif est obligatoire.');
+    o.type = o.type === 'annuler' ? 'annuler' : 'reduire'; o.mode = o.mode === 'pct' ? 'pct' : 'montant'; o.val = Math.round(+o.val || 0);
+    if(o.type === 'reduire' && (!(o.val > 0) || (o.mode === 'pct' && o.val > 100))) return dire(o.mode === 'pct' ? 'Indiquez un pourcentage entre 1 et 100.' : 'Indiquez le montant de la réduction.');
+    var libres = v.lignes.filter(function(l){ return (l.etat === 'du' || l.etat === 'paye') && !l.annulDem && !demDGde(l); });
+    if(o.cible === 'facture') o.lids = libres.map(function(l){ return l.id; });
+    else { var l0 = libres.find(function(l){ return l.id === o.lid; }); if(!l0) return dire('Ligne introuvable ou déjà en cours de traitement.'); o.lids = [l0.id]; }
+    if(!o.lids.length) return dire('Aucune ligne à traiter.');
+    var L = lignesCibles(v, o);
+    if(o.type === 'reduire' && o.mode === 'montant' && o.val > L.reduce(function(s, l){ return s + l.mt; }, 0)) return dire('La réduction dépasse le montant ' + (o.cible === 'ligne' ? 'de la ligne' : 'de la facture') + '.');
+    o.parLigne = o.type === 'reduire' && o.mode === 'montant' && o.cible === 'facture' ? repartir(L, o.val) : null;
+    var a = {id:'g' + uid(), t:maint(), pid:did, vid:vid, num:v.num, cible:o.cible, lid:o.cible === 'ligne' ? o.lids[0] : null, lids:o.lids, type:o.type, mode:o.mode, val:o.type === 'reduire' ? o.val : 0, parLigne:o.parLigne, motif:String(o.motif).trim().slice(0, 300), dem:USER.nom, demLogin:USER.login, etat:'attente',
+      avant:L.map(function(l){ return {lid:l.id, lib:l.lib, svc:l.svc, etat:l.etat, mt:l.mt, apres:apresLigne(l, o)}; })};
+    a.totAvant = a.avant.reduce(function(s, x){ return s + x.mt; }, 0); a.totApres = a.avant.reduce(function(s, x){ return s + x.apres; }, 0);
+    C().ajust.push(a);
+    journal('Demande au DG : ' + libAj(a) + ' pour ' + idL(did) + ' (' + F(a.totAvant) + ' → ' + F(a.totApres) + '), motif : ' + a.motif);
+    save(); msg(comptesRole(function(c){ return c.role === 'dg'; }), 'Demande de la DAF à valider : ' + libAj(a) + ', patient ' + idL(did) + ', ' + F(a.totAvant) + ' → ' + F(a.totApres) + '. Motif : ' + a.motif + '. Page « Caisse et recettes », onglet « Demandes de la DAF ».');
+    if(typeof closeM === 'function') closeM(); toast('Demande envoyée au DG.'); FT.tab = 'dem'; if(VIEW === 'fin') render();
+    return a;
+  };
+  function libAj(a){
+    var q = a.cible === 'facture' ? 'toute la facture' : (a.avant[0] ? a.avant[0].lib : 'ligne');
+    return a.type === 'annuler' ? 'Annuler ' + q : 'Réduire ' + q + ' de ' + (a.mode === 'pct' ? a.val + ' %' : F(a.val));
+  }
+  CA.decisionDG = function(aid, ok, avis){
+    if(!estDG()) return toast('Seul le DG valide ces demandes.');   // SÉCURITÉ
+    var c = C(), a = c.ajust.find(function(x){ return x.id === aid; }); if(!a || a.etat !== 'attente') return null;
+    avis = String(avis !== undefined ? avis : ((document.getElementById('ca_dgav_' + aid) || {}).value || '')).trim().slice(0, 300);
+    if(!ok && avis.length < 3) return toast('Indiquez le motif du refus.');
+    var v = venueDe(a.pid, a.vid), t = maint();
+    a.par = USER.nom; a.parLogin = USER.login; a.tv = t; a.avis = avis; a.sessionV = c.session;
+    if(!ok || !v){ a.etat = 'refusee'; }
+    else {
+      a.etat = 'validee'; a.res = [];
+      lignesCibles(v, a).forEach(function(l){
+        var av = l.mt, ap = apresLigne(l, a), paye = l.etat === 'paye', rb = paye ? av - ap : 0;
+        if(a.type === 'annuler'){
+          var sv = {k:l.k, ex:l.ex, tarif:l.tarif, nb:l.nb, lit:l.lit, partC:partLigne(l), partA:+l.partA || 0, org:l.org || null, parts:nouveauCalcul(l) ? l.parts : null};
+          if(paye && av > 0) c.annul.push(Object.assign({id:'a' + uid(), t:a.t, pid:a.pid, vid:a.vid, lid:l.id, lib:l.lib, mt:rb, mode:l.pay.mode, recu:l.pay.recu, motif:'Annulation validée par le DG : ' + a.motif, dem:a.dem, demLogin:a.demLogin, etat:'validee', par:USER.nom, tv:t, sessionV:c.session, dg:a.id}, sv));   // remboursement (comptes, bilans)
+          l.annDG = {t:t, par:USER.nom, avant:av, aj:a.id, etatAvant:l.etat}; l.etat = 'annule'; l.mt = 0; l.partC = 0; l.partA = 0; l.org = null; l.parts = []; l.reducDG = null;
+        } else if(paye){
+          if(rb > 0) c.annul.push({id:'a' + uid(), t:a.t, pid:a.pid, vid:a.vid, lid:l.id, lib:l.lib + ' (réduction)', mt:rb, mode:l.pay.mode, recu:l.pay.recu, motif:'Réduction validée par le DG : ' + a.motif, dem:a.dem, demLogin:a.demLogin, etat:'validee', par:USER.nom, tv:t, sessionV:c.session, dg:a.id, partC:0, partA:0, parts:null});
+          l.mt = ap; l.reducPaye = {avant:av, apres:ap, t:t, par:USER.nom, aj:a.id};
+        } else {
+          l.reducDG = a.mode === 'pct' ? {pct:a.val} : {mt:a.parLigne ? a.parLigne[l.id] || 0 : a.val}; l.reducDG.aj = a.id; l.reducDG.par = USER.nom; l.reducDG.t = t;
+          assurLigne(v, l); ap = l.mt;
+        }
+        a.res.push({lid:l.id, lib:l.lib, svc:l.svc, etat:paye ? 'paye' : 'du', avant:av, apres:ap, rembourse:rb, mode:paye ? l.pay.mode : ''});
+      });
+      a.totRemb = a.res.reduce(function(s, x){ return s + x.rembourse; }, 0); a.totApresV = a.res.reduce(function(s, x){ return s + x.apres; }, 0);
+    }
+    journal((ok ? 'DG : demande validée : ' : 'DG : demande refusée : ') + libAj(a) + ' pour ' + idL(a.pid) + (ok && a.res ? ' (' + F(a.totAvant) + ' → ' + F(a.totApresV) + (a.totRemb ? ', remboursement ' + F(a.totRemb) : '') + ')' : '') + (avis ? ', avis : ' + avis : ''));
+    save();
+    var txt = 'Décision du DG (' + USER.nom + ') : ' + libAj(a) + ', patient ' + idL(a.pid) + ' : ' + (ok ? 'VALIDÉE' + (a.res ? ' (' + F(a.totAvant) + ' → ' + F(a.totApresV) + ')' : '') : 'REFUSÉE') + (avis ? '. Avis : ' + avis : '') + '.';
+    msg([a.demLogin], txt);
+    msg(comptesRole(function(x){ return x.role === 'caisse'; }), txt + (ok && a.totRemb ? ' Remboursez ' + F(a.totRemb) + ' au patient (' + a.res.filter(function(x){ return x.rembourse; }).map(function(x){ return x.mode; }).filter(function(m, i, T){ return T.indexOf(m) === i; }).join(', ') + ').' : ''));
+    var p = EN.ppDuDossier(a.pid); if(p){ try{ I.ecrire(p); }catch(e){} }
+    if(VIEW === 'fin') render();
+    return a;
+  };
+  /* ---------- nuits d'hospitalisation non facturées (lecture seule, patient anonymisé) ---------- */
+  function nuitsNonFacturees(){
+    var L = [], t = T();
+    Object.keys(I.ST.pts).forEach(function(k){
+      var p = I.ST.pts[k]; if(!p || !p.dossier) return;
+      var v = venue(p); if(!v) return;
+      var nh = nuitsAFacturer(p); if(!(nh.n > 0)) return;
+      var svc = p.lit ? (((S.services || []).find(function(s){ return s.id === p.lit.u; }) || {}).nom || I.nomSalle(p.sal)) : I.nomSalle(p.sal);
+      var prix = v.lit === 'vip' ? t.nuitVip : t.nuitStd, rel = C().relNuits.filter(function(r){ return r.pid === p.dossier && r.vid === v.id; }).slice(-1)[0];
+      L.push({p:p, v:v, did:p.dossier, svc:svc, n:nh.n, deja:nh.deja, total:nh.total, debut:nh.debut, mt:nh.n * prix, lit:v.lit === 'vip' ? 'VIP' : 'standard', rel:rel, sorti:!!p.fin});
+    });
+    return L.sort(function(a, b){ return b.n - a.n; });
+  }
+  CA.nuitsNonFacturees = nuitsNonFacturees;
+  CA.relancerNuits = function(did, vid){   // le DG ou le DAF demande à la caisse de facturer
+    if(!(estDG() || estDAF())) return toast('Réservé au DG et au DAF.');   // SÉCURITÉ
+    var L = nuitsNonFacturees().filter(function(x){ return !did || (x.did === did && x.v.id === vid); }); if(!L.length) return toast('Aucune nuit à facturer.');
+    L.forEach(function(x){ C().relNuits.push({id:'r' + uid(), t:maint(), pid:x.did, vid:x.v.id, n:x.n, mt:x.mt, par:USER.nom, parLogin:USER.login}); });
+    journal('Relance de la caisse : nuits non facturées (' + L.map(function(x){ return idL(x.did) + ' : ' + x.n; }).join(', ') + ')');
+    save();
+    msg(comptesRole(function(c){ return c.role === 'caisse'; }), USER.nom + ' demande de facturer les nuits d\'hospitalisation : ' + L.map(function(x){ return 'patient ' + idL(x.did) + ' (n° ' + x.p.num + ', ' + x.svc + ') : ' + x.n + ' nuit(s), environ ' + F(x.mt); }).join(' ; ') + '. Ouvrez la facture du patient, bouton « Facturer les nuits ».');
+    toast('Demande envoyée à la caisse.'); if(VIEW === 'fin') render();
+    return L.length;
+  };
+  function vNuits(){
+    var L = nuitsNonFacturees(), tot = L.reduce(function(s, x){ return s + x.mt; }, 0);
+    return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Nuits d\'hospitalisation non facturées</h2>' + (L.length ? '<button class="btn sm pri" onclick="CA.relancerNuits()">Demander à la caisse de tout facturer</button>' : '') + '</div>' +
+      '<p class="mute" style="font-size:12px">Lecture seule. Patients identifiés par leur identifiant (sans nom). Montant estimé au tarif sans prise en charge ; la caisse applique les assurances en facturant.</p>' +
+      (L.length ? '<table class="ca-f" style="width:100%"><tr><th>Patient</th><th>Service</th><th>Entrée</th><th class="n">Nuits à facturer</th><th class="n">Déjà facturées</th><th class="n">Montant estimé</th><th>Dernière relance</th><th></th></tr>' + L.map(function(x){ return '<tr><td style="font-family:monospace">' + esc(idL(x.did)) + (x.sorti ? '<br><span class="ca-du" style="font-size:11px">sorti</span>' : '') + '</td><td>' + esc(x.svc) + '<br><span class="mute" style="font-size:11px">lit ' + x.lit + '</span></td><td>' + new Date(x.debut).toLocaleString('fr-FR') + '</td><td class="n"><b>' + x.n + '</b></td><td class="n">' + x.deja + '</td><td class="n">' + F(x.mt) + '</td><td>' + (x.rel ? new Date(x.rel.t).toLocaleString('fr-FR') + '<br><span class="mute" style="font-size:11px">' + esc(x.rel.par) + '</span>' : '—') + '</td><td><button class="btn sm" onclick="CA.relancerNuits(\'' + x.did + '\',\'' + x.v.id + '\')">Demander à la caisse</button></td></tr>'; }).join('') + '<tr><td colspan="5"><b>Total estimé</b></td><td class="n"><b>' + F(tot) + '</b></td><td colspan="2"></td></tr></table>' : '<p class="mute">Aucune nuit en attente de facturation.</p>') + '</div>';
+  }
+  /* ---------- onglet « Demandes de la DAF » ---------- */
+  function ligneAjHTML(a){
+    var et = a.etat === 'attente' ? '<span class="ca-at">En attente du DG</span>' : a.etat === 'validee' ? '<span class="ca-ok">Validée</span>' : '<span class="ca-du">Refusée</span>';
+    var det = (a.res || a.avant).map(function(x){ return esc(x.svc + ' · ' + x.lib) + ' : ' + F(x.mt !== undefined && !a.res ? x.mt : x.avant) + ' → <b>' + F(x.apres) + '</b>' + (x.rembourse ? ' <span class="ca-du">(remboursé ' + F(x.rembourse) + ', ' + esc(x.mode) + ')</span>' : '') + (x.etat === 'paye' && !a.res ? ' <span class="mute">(payé)</span>' : ''); }).join('<br>');
+    var act = a.etat === 'attente' && estDG() ? '<textarea id="ca_dgav_' + a.id + '" rows="1" maxlength="300" placeholder="Avis (obligatoire pour refuser)" style="width:100%;margin-top:6px"></textarea><div class="row" style="gap:6px;margin-top:4px"><button class="btn sm" onclick="CA.decisionDG(\'' + a.id + '\',false)">Refuser</button><button class="btn sm pri" onclick="CA.decisionDG(\'' + a.id + '\',true)">Valider</button></div>' : '';
+    return '<tr><td>' + new Date(a.t).toLocaleString('fr-FR') + '<br><span class="mute" style="font-size:11px">' + esc(a.dem) + '</span></td><td style="font-family:monospace">' + esc(idL(a.pid)) + '</td><td><b>' + esc(libAj(a)) + '</b><br><span style="font-size:12px">' + det + '</span><br><span class="mute" style="font-size:12px">Motif : ' + esc(a.motif) + '</span></td><td class="n">' + F(a.totAvant) + ' → <b>' + F(a.res ? a.totApresV : a.totApres) + '</b></td><td>' + et + (a.par ? '<br><span class="mute" style="font-size:11px">' + esc(a.par) + ', ' + new Date(a.tv).toLocaleString('fr-FR') + (a.avis ? ' : « ' + esc(a.avis) + ' »' : '') + '</span>' : '') + act + '</td></tr>';
+  }
+  function vDem(){
+    var A = C().ajust.slice().reverse(), att = A.filter(function(a){ return a.etat === 'attente'; });
+    return (estDAF() ? '<div class="card"><h2 style="margin-top:0">Nouvelle demande au DG</h2><p class="mute" style="font-size:13px;margin-top:0">Réduire une ligne (montant ou pourcentage), annuler une ligne ou toute la facture. Les erreurs de caisse restent traitées par la caisse et le DAF (onglet « Recettes »).</p><div class="row" style="gap:8px"><input id="ca_dgq" style="flex:1;min-width:240px" placeholder="Rechercher le patient : identifiant, nom, n° du jour" oninput="CA.chercherFacture(this.value)"></div><div id="ca_dgres" style="margin-top:8px"></div></div>' : '') +
+      '<div class="card"><h2 style="margin-top:0">Demandes de la DAF' + (att.length ? ' · ' + att.length + ' en attente' : '') + '</h2>' + (estDG() && att.length ? '<div class="pp-warn" style="margin-bottom:8px">' + att.length + ' demande(s) attendent votre décision.</div>' : '') +
+      (A.length ? '<div style="overflow-x:auto"><table class="ca-f" style="width:100%"><tr><th>Demande</th><th>Patient</th><th>Objet (avant → après)</th><th class="n">Total</th><th>Décision</th></tr>' + A.slice(0, 100).map(ligneAjHTML).join('') + '</table></div>' : '<p class="mute">Aucune demande.</p>') + '</div>';
+  }
+  CA.chercherFacture = function(q){
+    var z = document.getElementById('ca_dgres'); if(!z || !estDAF()) return;
+    q = String(q || '').toLowerCase().trim(); if(q.length < 2){ z.innerHTML = ''; return; }
+    var L = [];
+    Object.keys(EN.D()).forEach(function(k){ var d = EN.D()[k], nom = (EN.nomComplet(d) || '').toLowerCase(); (d.venues || []).forEach(function(v){ if(!v.lignes.some(function(l){ return l.etat === 'du' || l.etat === 'paye'; })) return; if(nom.indexOf(q) > -1 || k.toLowerCase().indexOf(q.replace(/\s/g, '')) > -1 || idL(k).toLowerCase().indexOf(q) > -1 || String(v.num || '').toLowerCase().indexOf(q) > -1) L.push({k:k, d:d, v:v}); }); });
+    L.sort(function(a, b){ return (b.v.debut || 0) - (a.v.debut || 0); });
+    z.innerHTML = L.length ? '<table class="ca-f" style="width:100%">' + L.slice(0, 20).map(function(x){ return '<tr><td><b>' + esc(EN.nomComplet(x.d)) + '</b><br><span class="mute" style="font-family:monospace;font-size:11px">' + esc(idL(x.k)) + '</span></td><td>Venue du ' + new Date(x.v.debut).toLocaleDateString('fr-FR') + ' (n° ' + esc(x.v.num) + ')</td><td class="n">' + F(total(x.v)) + '<br><span class="mute" style="font-size:11px">reste ' + F(reste(x.v)) + '</span></td><td><button class="btn sm pri" onclick="CA.demandeDG(\'' + x.k + '\',\'' + x.v.id + '\')">Demander au DG</button></td></tr>'; }).join('') + '</table>' : '<p class="mute">Aucune facture trouvée.</p>';
+  };
+  function tableAj(L){   // clôture de caisse : réductions et annulations validées par le DG
+    if(!L.length) return '<p class="mute">Aucune réduction ni annulation validée par le DG.</p>';
+    var rm = 0, rd = 0;
+    return '<table class="ca-f"><tr><th>Patient</th><th>Objet</th><th class="n">Avant</th><th class="n">Après</th><th class="n">Remboursé</th><th>Validé par</th></tr>' + L.map(function(a){ var r = a.res || []; rm += a.totRemb || 0; rd += a.totAvant - (a.totApresV || 0); return '<tr><td>' + esc(idL(a.pid)) + '</td><td>' + esc(libAj(a)) + '<br><span class="mute" style="font-size:11px">demandé par ' + esc(a.dem) + ' : ' + esc(a.motif) + '</span></td><td class="n">' + F(a.totAvant) + '</td><td class="n">' + F(a.totApresV || 0) + '</td><td class="n">' + (a.totRemb ? F(a.totRemb) : '—') + '</td><td>' + esc(a.par) + '</td></tr>'; }).join('') +
+      '<tr><td colspan="2"><b>Total</b></td><td></td><td class="n"><b>− ' + F(rd) + '</b></td><td class="n"><b>' + F(rm) + '</b></td><td></td></tr></table><div class="mute" style="font-size:11px">Les remboursements sont déjà déduits des totaux par mode de paiement ci-dessus.</div>';
+  }
+  var FT = {tab:'rec'};
+  CA.ongletFin = function(t){ FT.tab = t; render(); };
+
   /* le service concerné est prévenu du paiement */
   function prevenir(p, v, r){
     var groupes = {};
@@ -11292,7 +11475,8 @@ function exportRetards(){
   function stats(session){
     var c = C(), R = c.recus.filter(function(r){ return r.session === session; }), A = c.annul.filter(function(a){ return a.etat === 'validee' && a.sessionV === session; });
     var pm = MODES.map(function(m){ var enc = R.filter(function(r){ return r.mode === m; }).reduce(function(s, r){ return s + r.total; }, 0), ann = A.filter(function(a){ return a.mode === m; }).reduce(function(s, a){ return s + a.mt; }, 0); return {m:m, enc:enc, ann:ann, net:enc - ann}; });
-    return {R:R, A:A, pm:pm, net:pm.reduce(function(s, x){ return s + x.net; }, 0), esp:pm[0].net, ex:bilanExamens(R, A), hosp:bilanHosp(R, A), assur:bilanAssur(R, A)};   // MODIFIE (§3.3) : + bilan des assurances   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + bilan de l'hospitalisation
+    var AJ = c.ajust.filter(function(a){ return a.etat === 'validee' && a.sessionV === session; });   // AJOUTE 1.0 : réductions et annulations validées par le DG
+    return {AJ:AJ, R:R, A:A, pm:pm, net:pm.reduce(function(s, x){ return s + x.net; }, 0), esp:pm[0].net, ex:bilanExamens(R, A), hosp:bilanHosp(R, A), assur:bilanAssur(R, A)};   // MODIFIE (§3.3) : + bilan des assurances   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + bilan de l'hospitalisation
   }
   /* AJOUTE : bilan des examens payés, par examen et par tarif (annulations validées déduites) */
   function bilanExamens(R, A){
@@ -11339,7 +11523,7 @@ function exportRetards(){
   CA.cloture = function(){
     if(!estCaisse()) return toast('Seule la caisse clôture.');   // SÉCURITÉ
     var c = C(), s = stats(c.session);
-    modal('Clôture de caisse', '<p class="mute" style="margin-top:0">Session n° ' + c.session + ', ouverte le ' + new Date(c.debut).toLocaleString('fr-FR') + ' · ' + s.R.length + ' reçu(s) · ' + s.A.length + ' annulation(s) validée(s)</p>' + tableStats(s) + '<h3 style="font-size:14px;margin:10px 0 4px">Examens</h3>' + tableExamens(s.ex) + '<h3 style="font-size:14px;margin:10px 0 4px">Hospitalisation : nuits et soins</h3>' + tableExamens(s.hosp, true) + '<h3 style="font-size:14px;margin:10px 0 4px">Assurances et mutuelles</h3>' + tableAssur(s.assur) +   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + hospitalisation ; MODIFIE (§3.3) : + assurances
+    modal('Clôture de caisse', '<p class="mute" style="margin-top:0">Session n° ' + c.session + ', ouverte le ' + new Date(c.debut).toLocaleString('fr-FR') + ' · ' + s.R.length + ' reçu(s) · ' + s.A.length + ' annulation(s) validée(s)</p>' + tableStats(s) + '<h3 style="font-size:14px;margin:10px 0 4px">Examens</h3>' + tableExamens(s.ex) + '<h3 style="font-size:14px;margin:10px 0 4px">Hospitalisation : nuits et soins</h3>' + tableExamens(s.hosp, true) + '<h3 style="font-size:14px;margin:10px 0 4px">Assurances et mutuelles</h3>' + tableAssur(s.assur) + '<h3 style="font-size:14px;margin:10px 0 4px">Réductions et annulations validées par le DG</h3>' + tableAj(s.AJ) +   /* AJOUTE 1.0 */   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + hospitalisation ; MODIFIE (§3.3) : + assurances
       '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">Espèces comptées dans le tiroir (F CFA)<input id="ca_esp" type="number" min="0" step="1" style="width:100%;margin-top:4px" oninput="CA.majEcart(' + s.esp + ')"></label><div id="ca_ec" class="mute" style="margin-top:4px">Espèces attendues : ' + F(s.esp) + '</div>',
       '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="CA.clotureOk()">Clôturer la caisse</button>');
   };
@@ -11347,7 +11531,7 @@ function exportRetards(){
   CA.clotureOk = function(){
     var e = document.getElementById('ca_esp'); if(!e || e.value === '') return toast('Indiquez les espèces comptées.');
     var c = C(), s = stats(c.session), compte = Math.max(0, +e.value || 0), fin = maint();
-    var k = {session:c.session, debut:c.debut, fin:fin, par:USER.nom, pm:s.pm, net:s.net, nbRecus:s.R.length, nbAnnul:s.A.length, esp:s.esp, compte:compte, ecart:compte - s.esp, ex:s.ex, hosp:s.hosp, assur:s.assur};   // MODIFIE (§3.3) : + assur   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + hospitalisation
+    var k = {session:c.session, debut:c.debut, fin:fin, par:USER.nom, pm:s.pm, net:s.net, nbRecus:s.R.length, nbAnnul:s.A.length, esp:s.esp, compte:compte, ecart:compte - s.esp, ex:s.ex, hosp:s.hosp, assur:s.assur, aj:s.AJ.map(function(a){ return {id:a.id, pid:a.pid, objet:libAj(a), avant:a.totAvant, apres:a.totApresV || 0, rembourse:a.totRemb || 0, dem:a.dem, par:a.par}; })};   /* MODIFIE 1.0 : + aj (réductions et annulations validées par le DG) */   // MODIFIE (§3.3) : + assur   // MODIFIE : + bilan des examens ; MODIFIE (14/12/2026) : + hospitalisation
     c.clotures.unshift(k); c.session++; c.debut = fin;
     journal('Clôture de caisse, session ' + k.session + ' : ' + F(k.net) + ' net, espèces attendues ' + F(k.esp) + ', comptées ' + F(compte) + ', écart ' + F(k.ecart));
     var kx = (k.ex || []).reduce(function(a, x){ return {nb:a.nb + x.nb, mt:a.mt + x.mt, pc:a.pc + x.partC}; }, {nb:0, mt:0, pc:0});   // AJOUTE
@@ -11509,8 +11693,12 @@ function exportRetards(){
     var parSvc = {}; Rj.forEach(function(r){ r.lignes.forEach(function(l){ parSvc[l.svc] = (parSvc[l.svc] || 0) + l.mt; }); });
     var Aj = c.annul.filter(function(a){ return a.etat === 'validee' && a.tv && new Date(a.tv).toDateString() === j; }), exJ = bilanExamens(Rj, Aj), hoJ = bilanHosp(Rj, Aj);   // AJOUTE : examens du jour ; MODIFIE (14/12/2026) : + hospitalisation du jour
     var dus = []; Object.keys(EN.D()).forEach(function(k){ (EN.D()[k].venues || []).forEach(function(v){ var rr = reste(v); if(rr && v.fin) dus.push({id:k, v:v, r:rr}); }); });
-    $('#view').innerHTML =
-      (daf ? '' : '<div class="note" style="margin-bottom:12px">Consultation seule : les annulations sont validées par le DAF.</div>') +
+    var nAtt = c.ajust.filter(function(a){ return a.etat === 'attente'; }).length, nN = nuitsNonFacturees().length;   // AJOUTE 1.0 : onglets
+    var barre = '<div class="row ca-tabs" style="gap:6px;margin-bottom:12px;flex-wrap:wrap">' + [['rec', 'Recettes'], ['dem', 'Demandes de la DAF' + (nAtt ? ' (' + nAtt + ')' : '')], ['nuits', 'Nuits non facturées' + (nN ? ' (' + nN + ')' : '')]].map(function(x){ return '<button class="btn sm' + (FT.tab === x[0] ? ' pri' : '') + '" onclick="CA.ongletFin(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';   // AJOUTE 1.0
+    if(FT.tab === 'dem'){ $('#view').innerHTML = barre + vDem(); return; }   // AJOUTE 1.0
+    if(FT.tab === 'nuits'){ $('#view').innerHTML = barre + vNuits(); return; }   // AJOUTE 1.0
+    $('#view').innerHTML = barre +   // MODIFIE 1.0 : + onglets
+      (daf ? '' : '<div class="note" style="margin-bottom:12px">Consultation seule : les annulations de caisse sont validées par le DAF ; les réductions et annulations demandées par le DAF sont décidées par le DG (onglet « Demandes de la DAF »).</div>') +   // MODIFIE 1.0 : texte
       '<div class="ca-k"><div><span class="mute">Encaissé aujourd\'hui</span><b>' + F(Rj.reduce(function(a, r){ return a + encaisse(r); }, 0)) + '</b></div><div><span class="mute">Session en cours (n° ' + c.session + ')</span><b>' + F(s.net) + '</b></div><div><span class="mute">Annulations à valider</span><b>' + att.length + '</b></div><div><span class="mute">Restes dus après sortie</span><b>' + F(dus.reduce(function(a, x){ return a + x.r; }, 0)) + '</b></div></div>' +
       '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:start">' +
       '<div class="card"><h2>Annulations de paiement</h2>' + (A.length ? '<div style="overflow-x:auto"><table class="ca-f"><tr><th>Demande</th><th>Prestation</th><th>Motif</th><th>État</th></tr>' + A.slice(0, 60).map(function(a){ return '<tr><td>' + new Date(a.t).toLocaleString('fr-FR') + '<br><span class="mute">' + esc(a.dem) + '</span></td><td>' + esc(a.lib) + '<br>' + F(a.mt) + ' · reçu ' + esc(a.recu) + '<br><span class="mute">' + esc(idL(a.pid)) + '</span></td><td>' + esc(a.motif) + '</td><td>' + (a.etat === 'attente' ? (daf ? '<button class="btn sm pri" onclick="CA.valider(\'' + a.id + '\',true)">Valider</button> <button class="btn sm dan" onclick="CA.valider(\'' + a.id + '\',false)">Refuser</button>' : '<span class="ca-at">En attente</span>') : (a.etat === 'validee' ? '<span class="ca-ok">Validée</span>' : '<span class="ca-du">Refusée</span>') + '<br><span class="mute">' + esc(a.par || '') + '</span>') + '</td></tr>'; }).join('') + '</table></div>' : '<p class="mute">Aucune demande.</p>') + '</div>' +
@@ -13213,8 +13401,12 @@ function exportRetards(){
       r.rec.recus = R.length; r.rec.annul = A.length;
       // SUPPRIME 0.9.9 (2 lignes) : … if(+l.partA > 0) plus(r.rec.assur, l.org || 'Assurance', +l.partA) … ; … if(+a.partA > 0) plus(r.rec.assur, a.org || 'Assurance', -a.partA) …
       function assurs(l, s){ if(Array.isArray(l.parts)) l.parts.forEach(function(q){ if(!q.c && +q.mt > 0) plus(r.rec.assur, q.org, s * q.mt); }); else if(+l.partA > 0) plus(r.rec.assur, l.org || 'Assurance', s * l.partA); }   // AJOUTE 0.9.9 : parts des complémentaires (la CNAMGS est comptée à part)
-      R.forEach(function(x){ r.rec.net += x.total; plus(r.rec.parMode, x.mode, x.total); x.lignes.forEach(function(l){ plus(r.rec.parSvc, l.svc || 'Autre', l.mt); r.rec.cnamgs += +l.partC || 0; assurs(l, 1); }); });   // MODIFIE 0.9.9 : chaque assurance complémentaire de la ligne (2 possibles)
-      A.forEach(function(a){ r.rec.net -= a.mt; plus(r.rec.parMode, a.mode, -a.mt); r.rec.cnamgs -= +a.partC || 0; assurs(a, -1); });   // MODIFIE 0.9.9
+      // SUPPRIME 1.0 : R.forEach(function(x){ r.rec.net += x.total; plus(r.rec.parMode, x.mode, x.total); … (un paiement « Déduire de l'avance » était compté une 2e fois)
+      R.forEach(function(x){ var av = x.mode === (CA.AV || 'Avance du patient'); if(!av){ r.rec.net += x.total; plus(r.rec.parMode, x.mode, x.total); } x.lignes.forEach(function(l){ plus(r.rec.parSvc, l.svc || 'Autre', l.mt); r.rec.cnamgs += +l.partC || 0; assurs(l, 1); }); });   // MODIFIE 0.9.9 : chaque assurance complémentaire de la ligne (2 possibles)
+      // SUPPRIME 1.0 : A.forEach(function(a){ r.rec.net -= a.mt; plus(r.rec.parMode, a.mode, -a.mt); …
+      A.forEach(function(a){ if(a.mode !== (CA.AV || 'Avance du patient')){ r.rec.net -= a.mt; plus(r.rec.parMode, a.mode, -a.mt); } r.rec.cnamgs -= +a.partC || 0; assurs(a, -1); });   // MODIFIE 0.9.9
+      var AJ = (c.ajust || []).filter(function(a){ return a.etat === 'validee' && dans(a.tv, P); });   // AJOUTE 1.0 : réductions et annulations validées par le DG
+      r.rec.dg = {nb:AJ.length, reduc:AJ.filter(function(a){ return a.type === 'reduire'; }).reduce(function(s, a){ return s + a.totAvant - (a.totApresV || 0); }, 0), annul:AJ.filter(function(a){ return a.type === 'annuler'; }).reduce(function(s, a){ return s + a.totAvant; }, 0), remb:AJ.reduce(function(s, a){ return s + (a.totRemb || 0); }, 0)};   // AJOUTE 1.0
     }
     return r;
   };
@@ -13230,7 +13422,7 @@ function exportRetards(){
       '<div class="card">' + tab('Consultations par médecin', liste(r.parMed)) + tab('Consultations par service', liste(r.parSvc)) + '</div>' +
       '<div class="card">' + tab('Examens demandés (' + r.nbEx + ') · résultats rendus : ' + r.nbRes, liste(r.ex)) + '</div>' +
       '<div class="card">' + tab('Hospitalisation', [['Entrées', r.hospE], ['Journées d\'hospitalisation', String(r.journees).replace('.', ',')], ['Durée moyenne de séjour (jours)', String(dm).replace('.', ',')], ['Lits déclarés (hors service)', r.lits], ['Taux d\'occupation de la période', r.lits ? r.occ + ' %' : '—'], ['Lits occupés en ce moment', r.occNow]]) + '</div>' +
-      (svc ? '' : '<div class="card">' + tab('Recettes par service', liste(r.rec.parSvc), F) + tab('Recettes par mode de paiement', liste(r.rec.parMode), F) + tab('À réclamer', [['Part CNAMGS', r.rec.cnamgs]].concat(liste(r.rec.assur).map(function(x){ return ['Assurance ' + x[0], x[1]]; })), F) + '<p class="mute" style="font-size:12px">' + r.rec.recus + ' reçu(s), ' + r.rec.annul + ' annulation(s) validée(s) déduite(s).</p></div>') +
+      (svc ? '' : '<div class="card">' + tab('Recettes par service', liste(r.rec.parSvc), F) + tab('Recettes par mode de paiement', liste(r.rec.parMode), F) + tab('À réclamer', [['Part CNAMGS', r.rec.cnamgs]].concat(liste(r.rec.assur).map(function(x){ return ['Assurance ' + x[0], x[1]]; })), F) + '<p class="mute" style="font-size:12px">' + r.rec.recus + ' reçu(s), ' + r.rec.annul + ' annulation(s) validée(s) déduite(s).</p>' + dgHTML(r.rec.dg) + '</div>') +   // MODIFIE 1.0 : réductions et annulations validées par le DG
       '</div></div>';
   }
   function vRap(){
@@ -13247,13 +13439,15 @@ function exportRetards(){
   RP.imprimer = function(){ var z = document.getElementById('rp_zone'); if(z && autorise()) EN.imprimer('<style>' + CSS + '</style>' + z.outerHTML); };
 
   /* ---------------------------------------------------------------- export Excel (CSV) */
+  // AJOUTE 1.0 : ligne des réductions et annulations validées par le DG (demandées par le DAF)
+  function dgHTML(d){ if(!d) return ''; return '<p class="mute rp-dg" style="font-size:12px">' + d.nb + ' réduction(s) ou annulation(s) validée(s) par le DG : réductions ' + Math.round(d.reduc).toLocaleString('fr-FR') + ' F, annulations ' + Math.round(d.annul).toLocaleString('fr-FR') + ' F, remboursements ' + Math.round(d.remb).toLocaleString('fr-FR') + ' F.</p>'; }   // AJOUTE 1.0
   RP.lignesCSV = function(P, r, svc){
     var L = [['Rapport d\'activité', svc ? 'Service ' + svc.nom : 'Tout l\'hôpital', P.lib]], add = function(rub, m, f){ liste(m).forEach(function(x){ L.push([rub, x[0], f ? Math.round(x[1]) : x[1]]); }); };
     [['Patients', 'Venues', r.venues], ['Patients', 'Patients distincts', r.patients], ['Patients', 'Nouveaux dossiers', r.nouveaux], ['Patients', 'Hommes', r.h], ['Patients', 'Femmes', r.f], ['Patients', 'Sorties', r.sorties], ['Consultations', 'Total', r.cs]].forEach(function(x){ L.push(x); });
     add('Sorties par issue', r.issues); add('Consultations par médecin', r.parMed); add('Consultations par service', r.parSvc);
     L.push(['Examens', 'Demandés', r.nbEx]); L.push(['Examens', 'Résultats rendus', r.nbRes]); add('Examens par type', r.ex);
     [['Hospitalisation', 'Entrées', r.hospE], ['Hospitalisation', 'Journées', r.journees], ['Hospitalisation', 'Lits déclarés', r.lits], ['Hospitalisation', 'Taux d\'occupation (%)', r.occ], ['Hospitalisation', 'Lits occupés maintenant', r.occNow]].forEach(function(x){ L.push(x); });
-    if(!svc){ L.push(['Recettes', 'Net (F CFA)', r.rec.net]); add('Recettes par service (F CFA)', r.rec.parSvc, 1); add('Recettes par mode (F CFA)', r.rec.parMode, 1); L.push(['À réclamer', 'Part CNAMGS (F CFA)', r.rec.cnamgs]); add('À réclamer : assurances (F CFA)', r.rec.assur, 1); }
+    if(!svc){ L.push(['Recettes', 'Net (F CFA)', r.rec.net]); add('Recettes par service (F CFA)', r.rec.parSvc, 1); add('Recettes par mode (F CFA)', r.rec.parMode, 1); L.push(['À réclamer', 'Part CNAMGS (F CFA)', r.rec.cnamgs]); add('À réclamer : assurances (F CFA)', r.rec.assur, 1); if(r.rec.dg){ L.push(['Décisions du DG', 'Réductions et annulations validées', r.rec.dg.nb]); L.push(['Décisions du DG', 'Montant des réductions (F CFA)', r.rec.dg.reduc]); L.push(['Décisions du DG', 'Montant des annulations (F CFA)', r.rec.dg.annul]); L.push(['Décisions du DG', 'Remboursements (F CFA)', r.rec.dg.remb]); } }   // MODIFIE 1.0 : décisions du DG dans l'export
     return L;
   };
   function cell(x){ var s = String(x === undefined || x === null ? '' : x); if(typeof x === 'number') s = s.replace('.', ','); if(/^[=+\-@]/.test(s) && typeof x !== 'number') s = '\'' + s; return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }   // SÉCURITÉ : pas de formule Excel injectée

@@ -5,6 +5,8 @@
 
 Demande d'Eric du 18/12/2026 : « Patch nouvelles fonctionnalités dans le parcours du patient » sur 5 interfaces, passage en VIGIE 1.
 
+**Ajout du 18/12/2026 (2e demande)** : réductions et annulations de facture demandées par le DAF, décidées par le DG (`src/caisse.js` : `CA.demandeDG`, `CA.demandeDGOk`, `CA.decisionDG`, `S.caisse.ajust` ; ligne réduite `l.reducDG` réappliquée après `assurLigne`, ligne payée réduite `l.reducPaye`, ligne annulée `etat:'annule'` + `l.annDG` ; remboursement enregistré comme annulation validée avec `dg:<id>`). Onglets « Recettes / Demandes de la DAF / Nuits non facturées » de « Caisse et recettes » (`CA.ongletFin`) ; nuits non facturées `CA.nuitsNonFacturees`, relance `CA.relancerNuits` (`S.caisse.relNuits`). Clôture : champ `aj`. Rapports (`src/rapports.js`) : `r.rec.dg` à l'écran et dans l'export ; correction du double comptage des paiements « Déduire de l'avance ». Décision d'Eric : erreurs de caisse = caisse → DAF ; réductions / annulations du DAF = DG. Test : `tests/t_dg.js` (42 contrôles).
+
 | Fichier | Contenu |
 |---|---|
 | `src/enrolement.js` | Partie « Personne en charge » (`d.charge = {nom, prenom, tel, mail, fn}`), facultative ; contrôles (`erreurCharge`) ; affichage et modification dans le dossier (`EN.charge`, `EN.chargeOk`). |

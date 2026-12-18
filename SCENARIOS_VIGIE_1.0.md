@@ -14,8 +14,8 @@ Astuce : ouvrez chaque compte dans une fenêtre de navigation privée différent
 | `dr.mintsa` | Examen clinique, demande d'examen avec renseignements cliniques |
 | `labo.sang` | Renseignements cliniques, réactifs décomptés, menu « Réactifs et consommables » |
 | `pharmacie` | Menu « Gestion de stock », commande de réapprovisionnement |
-| `daf` | Examen et transmission des commandes, avances, alertes de stock |
-| `dg` | Validation des commandes, vue d'ensemble des stocks |
+| `daf` | Examen et transmission des commandes, avances, alertes de stock, demandes de réduction ou d'annulation au DG |
+| `dg` | Validation des commandes, vue d'ensemble des stocks, décision sur les réductions et annulations demandées par le DAF, nuits non facturées |
 | `facturation` | Peut aussi examiner et transmettre les commandes au DG |
 
 > Les identifiants exacts de l'infirmière et des autres comptes sont listés sur la page `/__demo`.
@@ -57,4 +57,22 @@ Contrôles de sécurité à essayer : la pharmacie ne peut pas valider sa propre
 
 ---
 
-**Tests automatiques** : `tests/t_v1.js` rejoue ces 3 scénarios (54 contrôles).
+<!-- AJOUTE 1.0 (18/12/2026, 2e demande d'Eric) : réductions et annulations demandées par le DAF, décidées par le DG -->
+## Scénario 4 : le DAF demande une réduction ou une annulation, le DG décide
+
+Les **erreurs de caisse** gardent leur circuit : la caisse demande l'annulation d'un paiement, le DAF valide. Les **réductions et annulations de facture** demandées par le DAF sont réservées au **DG**.
+
+1. **Caisse** : ouvrez la facture d'un patient, encaissez une partie des lignes (par exemple la consultation).
+2. **DAF**, menu **« Caisse et recettes »**, onglet **« Demandes de la DAF »** : cherchez le patient (nom, identifiant ou n° du jour), bouton **« Demander au DG »**.
+   - Portée : **toute la facture** ou **une ligne** ; action : **Réduire** (en **montant** ou en **pourcentage**) ou **Annuler** ; **motif obligatoire**. L'aperçu montre le total avant → après et ce qu'il faudra rembourser si la ligne est déjà payée.
+3. **DG** : il reçoit un message. Menu « Caisse et recettes », onglet **« Demandes de la DAF (n) »** : patient identifié sans nom, objet, avant → après, motif. **« Valider »** ou **« Refuser »** (avis obligatoire pour refuser).
+4. **DAF et caisse** reçoivent la décision. Ligne pas encore payée : le montant dû baisse (« Réduction DG ») ou la ligne est barrée (« Annulée par le DG »). Ligne déjà payée : message « Remboursez X F au patient » ; le remboursement est déduit de la caisse.
+5. **Caisse**, « Clôture de caisse » : rubrique **« Réductions et annulations validées par le DG »** (avant, après, remboursé, demandé par, validé par).
+6. **DG / DAF**, menu **« Rapports d'activité »** : ligne des réductions, annulations et remboursements validés par le DG ; rubrique « Décisions du DG » dans l'export Excel.
+7. **Nuits non facturées** : onglet **« Nuits non facturées »** de « Caisse et recettes » (DG et DAF). Liste en lecture seule de tous les patients hospitalisés dont des nuits ne sont pas encore facturées : identifiant (sans nom), service, entrée, nombre de nuits, montant estimé. Bouton **« Demander à la caisse »** (un patient) ou **« Demander à la caisse de tout facturer »** : la caisse reçoit un message, puis facture avec « Facturer les nuits ».
+
+Contrôles de sécurité : la caisse et le DG ne peuvent pas faire la demande ; le DAF ne peut pas valider ; une ligne déjà en demande ne peut pas recevoir une 2e demande.
+
+---
+
+**Tests automatiques** : `tests/t_v1.js` rejoue les scénarios 1 à 3 (54 contrôles) et `tests/t_dg.js` le scénario 4 (42 contrôles).   <!-- MODIFIE 1.0 : + t_dg.js -->

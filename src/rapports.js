@@ -89,8 +89,12 @@
       r.rec.recus = R.length; r.rec.annul = A.length;
       // SUPPRIME 0.9.9 (2 lignes) : … if(+l.partA > 0) plus(r.rec.assur, l.org || 'Assurance', +l.partA) … ; … if(+a.partA > 0) plus(r.rec.assur, a.org || 'Assurance', -a.partA) …
       function assurs(l, s){ if(Array.isArray(l.parts)) l.parts.forEach(function(q){ if(!q.c && +q.mt > 0) plus(r.rec.assur, q.org, s * q.mt); }); else if(+l.partA > 0) plus(r.rec.assur, l.org || 'Assurance', s * l.partA); }   // AJOUTE 0.9.9 : parts des complémentaires (la CNAMGS est comptée à part)
-      R.forEach(function(x){ r.rec.net += x.total; plus(r.rec.parMode, x.mode, x.total); x.lignes.forEach(function(l){ plus(r.rec.parSvc, l.svc || 'Autre', l.mt); r.rec.cnamgs += +l.partC || 0; assurs(l, 1); }); });   // MODIFIE 0.9.9 : chaque assurance complémentaire de la ligne (2 possibles)
-      A.forEach(function(a){ r.rec.net -= a.mt; plus(r.rec.parMode, a.mode, -a.mt); r.rec.cnamgs -= +a.partC || 0; assurs(a, -1); });   // MODIFIE 0.9.9
+      // SUPPRIME 1.0 : R.forEach(function(x){ r.rec.net += x.total; plus(r.rec.parMode, x.mode, x.total); … (un paiement « Déduire de l'avance » était compté une 2e fois)
+      R.forEach(function(x){ var av = x.mode === (CA.AV || 'Avance du patient'); if(!av){ r.rec.net += x.total; plus(r.rec.parMode, x.mode, x.total); } x.lignes.forEach(function(l){ plus(r.rec.parSvc, l.svc || 'Autre', l.mt); r.rec.cnamgs += +l.partC || 0; assurs(l, 1); }); });   // MODIFIE 0.9.9 : chaque assurance complémentaire de la ligne (2 possibles)
+      // SUPPRIME 1.0 : A.forEach(function(a){ r.rec.net -= a.mt; plus(r.rec.parMode, a.mode, -a.mt); …
+      A.forEach(function(a){ if(a.mode !== (CA.AV || 'Avance du patient')){ r.rec.net -= a.mt; plus(r.rec.parMode, a.mode, -a.mt); } r.rec.cnamgs -= +a.partC || 0; assurs(a, -1); });   // MODIFIE 0.9.9
+      var AJ = (c.ajust || []).filter(function(a){ return a.etat === 'validee' && dans(a.tv, P); });   // AJOUTE 1.0 : réductions et annulations validées par le DG
+      r.rec.dg = {nb:AJ.length, reduc:AJ.filter(function(a){ return a.type === 'reduire'; }).reduce(function(s, a){ return s + a.totAvant - (a.totApresV || 0); }, 0), annul:AJ.filter(function(a){ return a.type === 'annuler'; }).reduce(function(s, a){ return s + a.totAvant; }, 0), remb:AJ.reduce(function(s, a){ return s + (a.totRemb || 0); }, 0)};   // AJOUTE 1.0
     }
     return r;
   };
@@ -106,7 +110,7 @@
       '<div class="card">' + tab('Consultations par médecin', liste(r.parMed)) + tab('Consultations par service', liste(r.parSvc)) + '</div>' +
       '<div class="card">' + tab('Examens demandés (' + r.nbEx + ') · résultats rendus : ' + r.nbRes, liste(r.ex)) + '</div>' +
       '<div class="card">' + tab('Hospitalisation', [['Entrées', r.hospE], ['Journées d\'hospitalisation', String(r.journees).replace('.', ',')], ['Durée moyenne de séjour (jours)', String(dm).replace('.', ',')], ['Lits déclarés (hors service)', r.lits], ['Taux d\'occupation de la période', r.lits ? r.occ + ' %' : '—'], ['Lits occupés en ce moment', r.occNow]]) + '</div>' +
-      (svc ? '' : '<div class="card">' + tab('Recettes par service', liste(r.rec.parSvc), F) + tab('Recettes par mode de paiement', liste(r.rec.parMode), F) + tab('À réclamer', [['Part CNAMGS', r.rec.cnamgs]].concat(liste(r.rec.assur).map(function(x){ return ['Assurance ' + x[0], x[1]]; })), F) + '<p class="mute" style="font-size:12px">' + r.rec.recus + ' reçu(s), ' + r.rec.annul + ' annulation(s) validée(s) déduite(s).</p></div>') +
+      (svc ? '' : '<div class="card">' + tab('Recettes par service', liste(r.rec.parSvc), F) + tab('Recettes par mode de paiement', liste(r.rec.parMode), F) + tab('À réclamer', [['Part CNAMGS', r.rec.cnamgs]].concat(liste(r.rec.assur).map(function(x){ return ['Assurance ' + x[0], x[1]]; })), F) + '<p class="mute" style="font-size:12px">' + r.rec.recus + ' reçu(s), ' + r.rec.annul + ' annulation(s) validée(s) déduite(s).</p>' + dgHTML(r.rec.dg) + '</div>') +   // MODIFIE 1.0 : réductions et annulations validées par le DG
       '</div></div>';
   }
   function vRap(){
@@ -123,13 +127,15 @@
   RP.imprimer = function(){ var z = document.getElementById('rp_zone'); if(z && autorise()) EN.imprimer('<style>' + CSS + '</style>' + z.outerHTML); };
 
   /* ---------------------------------------------------------------- export Excel (CSV) */
+  // AJOUTE 1.0 : ligne des réductions et annulations validées par le DG (demandées par le DAF)
+  function dgHTML(d){ if(!d) return ''; return '<p class="mute rp-dg" style="font-size:12px">' + d.nb + ' réduction(s) ou annulation(s) validée(s) par le DG : réductions ' + Math.round(d.reduc).toLocaleString('fr-FR') + ' F, annulations ' + Math.round(d.annul).toLocaleString('fr-FR') + ' F, remboursements ' + Math.round(d.remb).toLocaleString('fr-FR') + ' F.</p>'; }   // AJOUTE 1.0
   RP.lignesCSV = function(P, r, svc){
     var L = [['Rapport d\'activité', svc ? 'Service ' + svc.nom : 'Tout l\'hôpital', P.lib]], add = function(rub, m, f){ liste(m).forEach(function(x){ L.push([rub, x[0], f ? Math.round(x[1]) : x[1]]); }); };
     [['Patients', 'Venues', r.venues], ['Patients', 'Patients distincts', r.patients], ['Patients', 'Nouveaux dossiers', r.nouveaux], ['Patients', 'Hommes', r.h], ['Patients', 'Femmes', r.f], ['Patients', 'Sorties', r.sorties], ['Consultations', 'Total', r.cs]].forEach(function(x){ L.push(x); });
     add('Sorties par issue', r.issues); add('Consultations par médecin', r.parMed); add('Consultations par service', r.parSvc);
     L.push(['Examens', 'Demandés', r.nbEx]); L.push(['Examens', 'Résultats rendus', r.nbRes]); add('Examens par type', r.ex);
     [['Hospitalisation', 'Entrées', r.hospE], ['Hospitalisation', 'Journées', r.journees], ['Hospitalisation', 'Lits déclarés', r.lits], ['Hospitalisation', 'Taux d\'occupation (%)', r.occ], ['Hospitalisation', 'Lits occupés maintenant', r.occNow]].forEach(function(x){ L.push(x); });
-    if(!svc){ L.push(['Recettes', 'Net (F CFA)', r.rec.net]); add('Recettes par service (F CFA)', r.rec.parSvc, 1); add('Recettes par mode (F CFA)', r.rec.parMode, 1); L.push(['À réclamer', 'Part CNAMGS (F CFA)', r.rec.cnamgs]); add('À réclamer : assurances (F CFA)', r.rec.assur, 1); }
+    if(!svc){ L.push(['Recettes', 'Net (F CFA)', r.rec.net]); add('Recettes par service (F CFA)', r.rec.parSvc, 1); add('Recettes par mode (F CFA)', r.rec.parMode, 1); L.push(['À réclamer', 'Part CNAMGS (F CFA)', r.rec.cnamgs]); add('À réclamer : assurances (F CFA)', r.rec.assur, 1); if(r.rec.dg){ L.push(['Décisions du DG', 'Réductions et annulations validées', r.rec.dg.nb]); L.push(['Décisions du DG', 'Montant des réductions (F CFA)', r.rec.dg.reduc]); L.push(['Décisions du DG', 'Montant des annulations (F CFA)', r.rec.dg.annul]); L.push(['Décisions du DG', 'Remboursements (F CFA)', r.rec.dg.remb]); } }   // MODIFIE 1.0 : décisions du DG dans l'export
     return L;
   };
   function cell(x){ var s = String(x === undefined || x === null ? '' : x); if(typeof x === 'number') s = s.replace('.', ','); if(/^[=+\-@]/.test(s) && typeof x !== 'number') s = '\'' + s; return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }   // SÉCURITÉ : pas de formule Excel injectée
