@@ -1,0 +1,22 @@
+{
+ "_note": "AJOUTE 1.0 : catalogue de démonstration (stocks pharmacie et laboratoire). per = jours avant la péremption (négatif : déjà périmé).",
+ "pharmacie": [
+  {"nom":"Paracétamol 500 mg comprimé", "cat":"med", "unite":"boîte de 16", "pa":450, "pv":1000, "seuil":30, "q0":120, "lot0":"PCM-2611", "per":420},
+  {"nom":"Amoxicilline 1 g comprimé", "cat":"med", "unite":"boîte de 12", "pa":1800, "pv":3500, "seuil":20, "q0":14, "lot0":"AMX-2604", "per":150},
+  {"nom":"Artéméther-luméfantrine 80/480", "cat":"med", "unite":"boîte de 6", "pa":2500, "pv":4500, "seuil":25, "q0":60, "lot0":"ALU-2702", "per":60},
+  {"nom":"Métronidazole 500 mg", "cat":"med", "unite":"boîte de 20", "pa":900, "pv":2000, "seuil":15, "q0":8, "lot0":"MTZ-2512", "per":-3},
+  {"nom":"Sérum salé 0,9 % 500 ml", "cat":"med", "unite":"poche", "pa":700, "pv":1500, "seuil":40, "q0":90, "lot0":"NACL-2708", "per":300},
+  {"nom":"Alcool à 70°", "cat":"reactif", "unite":"flacon 1 l", "pa":2000, "pv":3500, "seuil":10, "q0":24, "lot0":"ALC-2801", "per":500},
+  {"nom":"Seringues 5 ml", "cat":"conso", "unite":"pièce", "pa":60, "pv":150, "seuil":200, "q0":600},
+  {"nom":"Gants d'examen (taille M)", "cat":"conso", "unite":"boîte de 100", "pa":3500, "pv":6000, "seuil":10, "q0":7}
+ ],
+ "labo": [
+  {"nom":"Bandelettes glycémie", "cat":"reactif", "unite":"test", "pa":150, "pv":500, "seuil":50, "q0":200, "lot0":"GLY-2705", "per":200},
+  {"nom":"Test rapide paludisme (TDR)", "cat":"reactif", "unite":"test", "pa":600, "pv":2000, "seuil":40, "q0":35, "lot0":"TDR-2603", "per":75},
+  {"nom":"Réactif hémogramme (NFS)", "cat":"reactif", "unite":"flacon", "pa":15000, "pv":0, "seuil":3, "q0":6, "lot0":"HEM-2601", "per":25},
+  {"nom":"Colorant de Giemsa", "cat":"reactif", "unite":"flacon 500 ml", "pa":9000, "pv":0, "seuil":2, "q0":4, "lot0":"GIE-2709", "per":260},
+  {"nom":"Tubes EDTA (violet)", "cat":"conso", "unite":"tube", "pa":120, "pv":0, "seuil":100, "q0":400},
+  {"nom":"Lames porte-objet", "cat":"conso", "unite":"boîte de 50", "pa":2500, "pv":0, "seuil":5, "q0":12},
+  {"nom":"Aiguilles de prélèvement", "cat":"conso", "unite":"pièce", "pa":80, "pv":0, "seuil":200, "q0":150}
+ ]
+}

@@ -30,7 +30,7 @@ async function essai(page, hop, login, mdp){
   ok('Mot de passe solide accepté', await A.evaluate(() => W.step === 2));
   await A.evaluate(() => { wEtape(1); }); await A.waitForTimeout(300);
   const t0 = Date.now();
-  await A.evaluate(() => { wTerminer(); choisirFormule('an1'); payer(); }); await A.waitForTimeout(2600);
+  await A.evaluate(() => { wTerminer();   /* MODIFIE 0.9.8 : plus de formule ni de paiement (SUPPRIME : choisirFormule('an1'); payer();) */ }); await A.waitForTimeout(2600);
   const mdp = await A.evaluate(() => MDP_PROVISOIRES.slice());
   ok('Création de l\'hôpital et de ' + mdp.length + ' comptes en ' + Math.round((Date.now() - t0) / 100) / 10 + ' s', mdp.length >= 1);
   ok('Mots de passe provisoires de 12 caractères', mdp.every(x => x.mdp.length === 12));

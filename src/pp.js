@@ -2,8 +2,8 @@
   'use strict';
   /* =========================================================
      VIGIE ajout du 30/11/2026 : PARCOURS DU PATIENT
-     Accueil > Admission > Consultation > Examens > Consultation >
-     Hospitalisation / Pharmacie > Sortie (par l'admission)
+     Enrôlement (accueil + bureau d'admission, 0.9.8) > Caisse > Paramètres > Consultation > Examens > Consultation >
+     Hospitalisation / Pharmacie > Sortie (par l'enrôlement)
      - patients anonymes : nom, catégorie (homme, femme, garçon, fille), numéro du jour ;
        aucune donnée médicale (seulement le titre des examens demandés)
      - chaque service a sa salle d'attente ; on glisse le bonhomme vers la salle suivante
@@ -12,27 +12,32 @@
      Méthode : ajout par-dessus, le code d'origine n'est pas modifié.
      ========================================================= */
   var PP = window.PP = {};
-  var VERSION = '0.9.2';
+  var H = PP.H = {};   // AJOUTE 0.9.8 : points d'accroche (enrolement.js, caisse.js)
+  var VERSION = '1.0';   // MODIFIE 1.0 : VIGIE 1 (avant : 0.9.9)
   var FB_VER = '10.14.1';
-  var FB_CONFIG = {
-    apiKey: "AIzaSyC7cJ7uzGEJJot-NNNjNmoX-0mLtkO4Kbk",
-    authDomain: "vigie-7309b.firebaseapp.com",
-    projectId: "vigie-7309b",
-    storageBucket: "vigie-7309b.firebasestorage.app",
-    messagingSenderId: "1032239199748",
-    appId: "1:1032239199748:web:46f00c0e9153127315a751"
-  };
+  // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
+  var FB_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;
   var JOUR_MS = 864e5;
 
   /* ---------- rôles et comptes du parcours ---------- */
   var RPP = {
-    accueil:   {nom:'Accueil',                     txt:"crée le patient (nom et catégorie) puis l'envoie à l'admission"},
-    admission: {nom:'Admission',                   txt:"formalités et caisse, choix de la consultation, sortie du patient"},
+    // MODIFIE 0.9.4 : la description dit ce que fait le poste (le nom affiché reste « Accueil » / « Admission ») :
+    // l'accueil fait le triage ; l'admission fait la caisse, la facturation et la sortie (pas de compte propre pour ces tâches)
+    accueil:   {nom:'Accueil',                     txt:"ancien poste, regroupé dans l'enrôlement : travaille dans la case Enrôlement"},   // MODIFIE 0.9.8 (refonte)
+    admission: {nom:'Admission',                   txt:"ancien poste, regroupé dans l'enrôlement : travaille dans la case Enrôlement"},   // MODIFIE 0.9.8 (refonte)
     medecin:   {nom:'Médecin (consultation)',      txt:"reçoit le patient, demande les examens, décide de la sortie ou de l'hospitalisation"},
     secretaire:{nom:'Secrétariat médical',         txt:"suit la salle d'attente du médecin et appelle les patients"},
     examen:    {nom:'Examens (laboratoire, imagerie)', txt:"réalise les examens demandés puis renvoie le patient au médecin"},
     hospit:    {nom:'Hospitalisation',             txt:"installe le patient dans un lit et suit les lits disponibles"},
-    pharma:    {nom:'Pharmacie',                   txt:"délivre les premiers médicaments"}
+    pharma:    {nom:'Pharmacie',                   txt:"délivre les premiers médicaments"},
+    // AJOUTE 0.9.8 : sous-comptes du grand compte « Parcours du patient » (comptes.js)
+    enrolement:{nom:"Enrôlement",                  txt:"accueil et bureau d'admission : crée le dossier du patient, l'envoie à la caisse, enregistre sa sortie"},   // AJOUTE 0.9.8 (MODIFIE refonte)
+    caisse:    {nom:'Caisse',                      txt:"encaisse les prestations du patient, imprime les reçus et prévient le service suivant"},   // AJOUTE 0.9.8
+    infirmier: {nom:'Infirmier',                   txt:"prend les paramètres du patient avant le médecin, soigne les patients hospitalisés et suit les lits"},   // AJOUTE 0.9.8 (MODIFIE 0.9.8 étape 2 : + paramètres) ; MODIFIE (14/12/2026) : virgule (entrées ci-dessous)
+    ambulancier:{nom:'Ambulancier',                txt:"scanne le bracelet, prend le patient en charge et l'emmène à l'étape choisie (temps de trajet mesuré)"},   // AJOUTE (14/12/2026) : transport.js
+    brancardier:{nom:'Brancardier',                txt:"scanne le bracelet, prend le patient en charge et l'emmène à l'étape choisie (temps de trajet mesuré)"},   // AJOUTE (14/12/2026) : transport.js ; MODIFIE 1.0 : virgule (entrées ci-dessous)
+    kine:      {nom:'Kinésithérapeute',            txt:"reçoit le patient sur prescription du médecin : bilan initial, séances de rééducation, compte rendu au médecin"},   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : reeduc.js
+    psy:       {nom:'Psychologue',                 txt:"reçoit le patient orienté par le médecin ou venu directement : entretien, séances, synthèse au médecin"}   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : reeduc.js
   };
   Object.keys(RPP).forEach(function(r){ if(!ROLES[r]) ROLES[r] = {nom:RPP[r].nom, menu:['parc', 'msg']}; });
   ['dg', 'admin', 'major', 'chef'].forEach(function(r){
@@ -51,13 +56,15 @@
   function superviseur(){ return USER && ['dg', 'admin', 'major', 'chef'].indexOf(USER.role) > -1; }
 
   /* Tant qu'aucun établissement n'est créé dans ce navigateur, le parcours reste sur cet ordinateur (pas d'envoi en ligne) */
-  function estDemo(){ return !(S && S.etab && S.etab.nom); }
+  function estLocal(){ return !(S && S.etab && S.etab.nom); }   // MODIFIE 0.9.5 : estLocal -> estLocal (établissement pas encore créé)
   var descCompte0 = window.descCompte;
   window.descCompte = function(c){
     if(c && RPP[c.role]){
       var x = RPP[c.role].nom;
       if((c.role === 'medecin' || c.role === 'secretaire') && c.spec) x += ' : ' + c.spec;
-      if(c.role === 'examen') x += ' : ' + (c.ex === 'img' ? 'imagerie' : 'laboratoire');
+      if(c.role === 'medecin' && c.grade) x += ' (' + c.grade + ')';   // AJOUTE 0.9.8 : grade du médecin (Professeur ou Généraliste)
+      if(c.role === 'examen') x += ' : ' + (c.labo ? c.labo.toLowerCase() : (c.ex === 'img' ? 'imagerie' : 'laboratoire'));   // MODIFIE 0.9.8 : type d'examen du Labo (prise de sang, radiologie, scanner, IRM)
+      if(c.role === 'infirmier' && c.svc) x += ' : ' + c.svc;   // AJOUTE 0.9.8 : service de l'infirmier
       if(c.role === 'hospit' && c.svcLits){ var sv = (S.services || []).find(function(s){ return s.id === c.svcLits; }); if(sv) x += ' : ' + sv.nom; }
       return x;
     }
@@ -87,15 +94,18 @@
   function moi(){ return (USER && compteDe(USER.login)) || USER || {}; }
 
   /* ---------- organisation du parcours (enregistrée avec l'hôpital) ---------- */
-  var SEUILS_DEF = {accueil:[15, 30], admission:[20, 45], consult:[60, 120], examen:[60, 120], pharma:[20, 45]};
+  var SEUILS_DEF = {accueil:[15, 30], admission:[20, 45], caisse:[15, 30], param:[15, 30], consult:[60, 120], examen:[60, 120], pharma:[20, 45]};   // MODIFIE 0.9.8 : + caisse
   var EX_LABO = ['Prise de sang', 'Bilan sanguin', "Analyse d'urine", 'Test rapide (paludisme, glycémie)'];
   var EX_IMG = ['Radiographie', 'Échographie', 'Scanner', 'IRM'];
+  var EX_KINE = ['Bilan initial de kinésithérapie', 'Séance de kinésithérapie', 'Séance de kinésithérapie au lit ou à domicile'];   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : actes de kinésithérapie (tarifs : caisse.js)
+  var EX_PSY = ['Première consultation psychologique', 'Séance de suivi psychologique', 'Séance de famille ou de couple', 'Bilan psychologique (tests)'];   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : actes de psychologie
+  PP.EX_KINE = EX_KINE; PP.EX_PSY = EX_PSY;   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
   var DEFAUT = {k:'', c:null};
   function cfg(){
     if(!S) return null;
     var c = S.parcours;
     if(!c){
-      var hk = estDemo() ? 'demo' : norm(S.etab.nom);
+      var hk = estLocal() ? 'local' : norm(S.etab.nom);   // MODIFIE 0.9.5 : 'demo' -> 'local'
       if(DEFAUT.k === hk && DEFAUT.c) c = DEFAUT.c;
       else c = (DEFAUT = {k:hk, c:{configure:false, combine:false,
         specs:['Médecine générale', 'Gynécologie', 'Pédiatrie', 'Cardiologie'],
@@ -103,26 +113,40 @@
         hospit:true, unites:[],
         pharma:true, seuils:JSON.parse(JSON.stringify(SEUILS_DEF))}}).c;
     }
+    c.combine = true;   // MODIFIE 0.9.8 (refonte, 14/12/2026) : un seul poste « Enrôlement » regroupe l'accueil et le bureau d'admission
     if(!c.specs || !c.specs.length) c.specs = ['Médecine générale'];
     if(!c.exLabo) c.exLabo = EX_LABO.slice();
     if(!c.exImg) c.exImg = EX_IMG.slice();
+    if(!c.exKine || !c.exKine.length) c.exKine = EX_KINE.slice();   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : kinésithérapie présente sauf si l'administrateur la retire (c.kine === false)
+    if(!c.exPsy || !c.exPsy.length) c.exPsy = EX_PSY.slice();   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : psychologie présente sauf si l'administrateur la retire (c.psy === false)
     if(!c.unites) c.unites = [];
     if(!c.seuils) c.seuils = JSON.parse(JSON.stringify(SEUILS_DEF));
     Object.keys(SEUILS_DEF).forEach(function(k){ if(!c.seuils[k]) c.seuils[k] = SEUILS_DEF[k].slice(); });
     if(!c.cle){
       var adm = (S.comptes || []).find(function(x){ return x.role === 'admin' && x.sel; });
-      c.cle = adm ? adm.sel.slice(0, 10) : 'demo';
+      c.cle = adm ? adm.sel.slice(0, 10) : 'local';   // MODIFIE 0.9.5 : 'demo' -> 'local'
     }
     return c;
   }
   function salleAdm(){ return cfg().combine ? 'accueil' : 'admission'; }
+  /* AJOUTE 0.9.8 : un médecin créé avec une spécialité absente du parcours lui ouvre sa salle de consultation */
+  PP.ajouterSpec = function(sp){   // AJOUTE 0.9.8 (appelé par comptes.js)
+    sp = String(sp || '').trim(); if(!sp || !S) return;   // AJOUTE 0.9.8
+    var c = cfg(); if(c.specs.some(function(x){ return norm(x) === norm(sp); })) return;   // AJOUTE 0.9.8 : déjà présente
+    c.specs.push(sp); S.parcours = c;   // AJOUTE 0.9.8 : enregistrée avec l'hôpital
+  };
+  PP.specs = function(){ return S ? cfg().specs.slice() : []; };   // AJOUTE 0.9.8 : consultations du parcours (spécialités proposées pour un compte Médecin)
   function salles(){
     var c = cfg(), L = [];
-    if(c.combine) L.push({id:'accueil', nom:'Accueil et Admission', type:'accueil', court:'Accueil et Admission'});
+    if(c.combine) L.push({id:'accueil', nom:'Enrôlement', type:'accueil', court:'Enrôlement'});   // MODIFIE 0.9.8 : case Enrôlement (accueil + bureau d'admission)
     else { L.push({id:'accueil', nom:'Accueil', type:'accueil'}); L.push({id:'admission', nom:'Admission', type:'admission'}); }
+    if(c.caisse !== false) L.push({id:'caisse', nom:'Caisse', type:'caisse'});   // AJOUTE 0.9.8 : case Caisse, à côté de l'admission
+    if(c.param !== false) L.push({id:'param', nom:'Prise des paramètres', court:'Paramètres', type:'param'});   // AJOUTE 0.9.8 étape 2 : l'infirmier prend les paramètres avant le médecin
     c.specs.forEach(function(s){ L.push({id:'c:' + norm(s), nom:'Consultation ' + s, court:s, type:'consult', spec:s}); });
     if(c.labo) L.push({id:'x:labo', nom:'Laboratoire', type:'examen', ex:c.exLabo});
     if(c.img) L.push({id:'x:img', nom:'Imagerie (radiologie)', court:'Imagerie', type:'examen', ex:c.exImg});
+    if(c.kine !== false) L.push({id:'x:kine', nom:'Kinésithérapie', court:'Kiné', type:'examen', ico:'kine', ex:c.exKine});   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : salle du kinésithérapeute (actes facturés comme les examens)
+    if(c.psy !== false) L.push({id:'x:psy', nom:'Psychologie', court:'Psychologue', type:'examen', ico:'psy', ex:c.exPsy});   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : salle du psychologue
     if(c.hospit) L.push({id:'hospit', nom:'Hospitalisation', type:'hospit'});
     if(c.pharma) L.push({id:'pharma', nom:'Pharmacie', type:'pharma'});
     return L;
@@ -134,7 +158,10 @@
     if(id === 'admission') return 'Admission';
     if(String(id).indexOf('c:') === 0) return 'Consultation';
     if(id === 'x:labo') return 'Laboratoire'; if(id === 'x:img') return 'Imagerie';
+    if(id === 'x:kine') return 'Kinésithérapie'; if(id === 'x:psy') return 'Psychologie';   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
     if(id === 'hospit') return 'Hospitalisation'; if(id === 'pharma') return 'Pharmacie';
+    if(id === 'caisse') return 'Caisse';   // AJOUTE 0.9.8
+    if(id === 'param') return 'Prise des paramètres';   // AJOUTE 0.9.8 étape 2
     return id;
   }
   function typeDe(id){ var s = salle(id); if(s) return s.type; if(String(id).indexOf('c:') === 0) return 'consult'; if(String(id).indexOf('x:') === 0) return 'examen'; return id; }
@@ -153,12 +180,18 @@
     if(r === 'examen') L.push(c.ex === 'img' ? 'x:img' : 'x:labo');
     if(r === 'hospit') L.push('hospit');
     if(r === 'pharma') L.push('pharma');
+    if(r === 'kine') L.push('x:kine');   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : le kinésithérapeute tient la salle Kinésithérapie
+    if(r === 'psy') L.push('x:psy');   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : le psychologue tient la salle Psychologie
+    if(r === 'enrolement'){ L.push('accueil'); L.push(salleAdm()); }   // AJOUTE 0.9.8 : l'enrôlement tient l'accueil (et fait la sortie à l'admission)
+    if(r === 'caisse') L.push(salle('caisse') ? 'caisse' : salleAdm());   // MODIFIE 0.9.8 : la caisse tient la case Caisse
+    if(r === 'infirmier'){ L.push('param'); L.push('hospit'); }   // AJOUTE 0.9.8 : l'infirmier prend les paramètres (étape 2) et suit les patients hospitalisés
     (c.postes || []).forEach(function(p){ L.push(p === 'admission' ? salleAdm() : p); });
     if(cfg().combine && L.indexOf('accueil') > -1 && L.indexOf('admission') < 0){ /* combiné : même salle */ }
     return L.filter(function(id, i){ return ex.indexOf(id) > -1 && L.indexOf(id) === i; });
   }
-  function peutAgir(p){ return !!p && !p.fin && mesSalles().indexOf(p.sal) > -1; }
-  function voitLits(){ return cfg().hospit && !estDG() && (superviseur() || ['medecin', 'secretaire', 'hospit', 'pharma'].indexOf(USER.role) > -1); }
+  // MODIFIE (14/12/2026) : + H.peutAgirExtra (l'ambulancier ou le brancardier déplace le patient qu'il transporte : transport.js)
+  function peutAgir(p){ return !!p && !p.fin && (mesSalles().indexOf(p.sal) > -1 || !!(H.peutAgirExtra && H.peutAgirExtra(p))); }
+  function voitLits(){ return cfg().hospit && !estDG() && (superviseur() || ['medecin', 'secretaire', 'hospit', 'pharma', 'infirmier'].indexOf(USER.role) > -1); }   // MODIFIE 0.9.8 : + infirmier
 
   /* ---------- catégories et bonshommes ---------- */
   var CAT = {
@@ -184,11 +217,15 @@
     var P = {
       accueil:'<path d="M12 2a4 4 0 1 1-4 4 4 4 0 0 1 4-4zm0 10c4.4 0 8 2 8 4.5V20H4v-3.5C4 14 7.6 12 12 12z"/>',
       admission:'<path d="M3 5h18v4H3zm0 6h18v8H3zm3 2v2h6v-2z"/>',
+      caisse:'<path d="M2 6h20v12H2zm2 2v8h16V8zm8 1.5A2.5 2.5 0 1 1 9.5 12 2.5 2.5 0 0 1 12 9.5zM5 10h2v4H5zm12 0h2v4h-2z"/>',   // AJOUTE 0.9.8
       consult:'<path d="M6 3v6a4 4 0 0 0 8 0V3h-2v6a2 2 0 0 1-4 0V3zm4 13v1a5 5 0 0 0 10 0v-3.3a2.5 2.5 0 1 0-2 0V17a3 3 0 0 1-6 0v-1z"/>',
       examen:'<path d="M9 2h6v2h-1v5l5 9a2 2 0 0 1-1.8 3H6.8A2 2 0 0 1 5 18l5-9V4H9zm1.3 12-2.5 5h8.4l-2.5-5z"/>',
       hospit:'<path d="M2 7h2v7h8V9h7a3 3 0 0 1 3 3v8h-2v-3H4v3H2zm5 1a2.5 2.5 0 1 1-2.5 2.5A2.5 2.5 0 0 1 7 8z"/>',
       pharma:'<path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/>',
       sortie:'<path d="M10 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-9v-2h9V5h-9zm-1 5 4 4-4 4v-3H3v-2h6z"/>',
+      param:'<path d="M3 13h4l2-6 4 12 2-6h6v2h-4.6L13 23 9 11l-.6 2H3z"/>',
+      kine:'<path d="M13 2a2.5 2.5 0 1 1-2.5 2.5A2.5 2.5 0 0 1 13 2zM9.8 8.5 13 8l3 3 3 .5v2l-4-.6-1.5-1.4-.8 3.4 2.3 2.3V22h-2v-4l-2.4-2.2L9.6 22H7.5l2.8-11.3-1.8.8V15h-2v-4.7z"/>',   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : personne en rééducation
+      psy:'<path d="M12 2a8 8 0 0 0-8 8c0 2.6 1.3 4.6 3 6v6h7v-3h2a3 3 0 0 0 3-3v-3l2-1-2-3.4A8 8 0 0 0 12 2zm-.5 4a3 3 0 0 1 2.9 2.2 2.5 2.5 0 0 1-.4 4.8h-4a2.5 2.5 0 0 1-1.2-4.7A3 3 0 0 1 11.5 6z"/>',   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : tête et pensée   // AJOUTE 0.9.8 étape 2 : courbe de pouls
       externe:'<path d="M14 3h7v7h-2V6.4l-8.3 8.3-1.4-1.4L17.6 5H14zM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>'
     };
     return '<span class="pp-ico"><svg viewBox="0 0 24 24">' + (P[type] || P.consult) + '</svg></span>';
@@ -199,7 +236,7 @@
      ========================================================= */
   var ST = {ctx:'', pts:{}, cpt:{}, pending:{}, pret:false, prem:true, mode:'local', unsub:null, fb:null, histCache:{}, drag:null, saisie:'', vue:'salles', tout:false, histMode:'jour', histJour:'', histMois:'', hist:null, timer:null, lastSal:{}};
   PP.ST = ST;
-  function hopId(){ return estDemo() ? 'demo' : norm(S.etab.nom); }
+  function hopId(){ return estLocal() ? 'local' : norm(S.etab.nom); }   // MODIFIE 0.9.5 : 'demo' -> 'local'
   function ctxCle(){ return hopId() + '--' + cfg().cle; }
   function lsCle(){ return 'vigie.parcours.' + ctxCle(); }
   function liveId(){ return hopId() + '--parcours--' + cfg().cle; }
@@ -208,13 +245,13 @@
 
   async function firebasePP(){
     if(ST.fb) return ST.fb;
-    if(estDemo()) throw new Error('demo');
+    if(estLocal()) throw new Error('local');   // MODIFIE 0.9.5
     var base = new URL('vendor/firebase/' + FB_VER + '/', location.href).href;
     var m = await Promise.race([Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js')]),
       new Promise(function(ok, ko){ setTimeout(function(){ ko(new Error('delai')); }, 15000); })]);
     // 0.9.2 : une seule application Firebase (celle de VIGIE), pour partager la session d'authentification
     var apps = (m[0].getApps && m[0].getApps()) || [], app = apps.find(function(a){ return a.name === '[DEFAULT]'; });
-    if(!app) app = m[0].initializeApp(FB_CONFIG);
+    if(!app){ if(!FB_CONFIG) throw new Error('VIGIE : config.js absent (configuration Firebase)'); app = m[0].initializeApp(FB_CONFIG); }
     ST.fb = {fs:m[1], db:m[1].getFirestore(app)};
     return ST.fb;
   }
@@ -230,11 +267,11 @@
     ST.ctx = cle; ST.prem = true; ST.recu = false; ST.lastSal = {}; ST.histCache = {}; ST.hist = null;
     var l = lsGet(lsCle()) || {};
     ST.pts = l.pts || {}; ST.cpt = l.cpt || {}; ST.pending = l.pending || {};
-    ST.mode = estDemo() ? 'local' : 'cloud';
+    ST.mode = estLocal() ? 'local' : 'cloud';
     nettoyer();
     ST.pret = true;
     noterSalles(true);
-    if(!estDemo()) abonner(cle);
+    if(!estLocal()) abonner(cle);
   }
   async function abonner(cle){
     try{
@@ -252,6 +289,7 @@
     Object.keys(pts).forEach(function(k){ if(!pts[k]) delete pts[k]; });
     Object.keys(ST.pending).forEach(function(id){ if(ST.pts[id] && !pts[id]) pts[id] = ST.pts[id]; });
     ST.pts = pts; ST.cpt = (d && d.cpt) || ST.cpt || {}; ST.mode = 'cloud';
+    Object.keys(ST.pts).forEach(function(k){ var q = ST.pts[k]; if(q && q.sal === 'admission') q.sal = 'accueil'; });   // AJOUTE 0.9.8 : patients restés dans l'ancienne case Admission -> Enrôlement
     sauverLocal(); nettoyer();
     if(!ST.recu){ ST.recu = true; noterSalles(false); } else arrivees();
     redessiner();
@@ -259,7 +297,7 @@
   /* Écrit un patient (création, déplacement, correction) */
   function ecrire(p){
     p.maj = maintenant(); ST.pts[p.id] = p; ST.pending[p.id] = 1; sauverLocal();
-    if(estDemo()){ delete ST.pending[p.id]; sauverLocal(); diffuserLocal(); return; }
+    if(estLocal()){ delete ST.pending[p.id]; sauverLocal(); diffuserLocal(); return; }
     envoyer(p.id);
   }
   async function envoyer(id){
@@ -273,13 +311,13 @@
   function envoyerAttente(){ Object.keys(ST.pending).forEach(function(id){ envoyer(id); }); }
   function effacer(id){
     delete ST.pts[id]; ST.pending[id] = 1; sauverLocal();
-    if(estDemo()){ delete ST.pending[id]; sauverLocal(); diffuserLocal(); return; }
+    if(estLocal()){ delete ST.pending[id]; sauverLocal(); diffuserLocal(); return; }
     envoyer(id);
   }
   /* Numéro du jour : un compteur partagé par tous les postes (transaction en ligne) */
   async function numeroter(p){
     var j = p.jour;
-    if(!estDemo()){
+    if(!estLocal()){
       try{
         var fb = await firebasePP(), ref = refDoc(liveId());
         var n = await Promise.race([fb.fs.runTransaction(fb.db, async function(tx){
@@ -304,7 +342,7 @@
   window.addEventListener('storage', function(e){
     if(!ST.pret || !e.key) return;
     if(e.key === 'vigie.parcours.signal' || e.key === lsCle()){
-      if(!estDemo()) return;
+      if(!estLocal()) return;
       var l = lsGet(lsCle()) || {}; ST.pts = l.pts || {}; ST.cpt = l.cpt || {};
       arrivees(); redessiner();
     }
@@ -326,7 +364,7 @@
     var jours = Object.keys(loc).sort(); while(jours.length > 62){ delete loc[jours.shift()]; }
     lsSet(histLocalCle(), loc);
     delete ST.histCache[p.jour];
-    if(estDemo()) return;
+    if(estLocal()) return;
     firebasePP().then(function(fb){ var o = {hopital:hopId(), jour:p.jour, recs:{}}; o.recs[p.id] = r; return fb.fs.setDoc(refDoc(histId(p.jour)), o, {merge:true}); }).catch(function(){});
   }
   /* Le nom s'efface 24 h après la sortie ; le numéro et les temps restent dans l'historique */
@@ -354,7 +392,7 @@
     if(inp) inp.value = ''; ST.saisie = '';
     await numeroter(p);
     journalPP('Patient créé : n° ' + p.num + ' (' + CAT[cat].nom + ')');
-    toast('Patient n° ' + p.num + ' créé : glissez-le vers ' + (cfg().combine ? 'la consultation' : "l'admission") + '.');
+    toast('Patient n° ' + p.num + ' créé : glissez-le vers ' + (salle('caisse') ? 'la caisse ou la consultation' : 'la consultation') + '.');   // MODIFIE 0.9.8 : enrôlement, puis caisse
     ST.lastSal[p.id] = p.sal; redessiner(p.id);
     if(inp) inp.focus();
   };
@@ -365,10 +403,11 @@
     var p = ST.pts[id]; if(!p) return;
     if(!peutAgir(p)) return toast("Ce patient est dans une autre salle : seul le service qui l'accueille peut le déplacer.");
     if(dest === p.sal) return;
+    if(H.avantDemander && H.avantDemander(p, dest)) return;   // AJOUTE 0.9.8 : examens déjà choisis et payés à la caisse
     var t = typeDe(dest);
     if(t === 'examen') return choisirExamens(id, dest);
     if(dest === 'hospit' && !(p.lit && litLibrePour(p, p.lit))) return choisirLit(id, null);
-    if(dest === 'externe') return modal('Examen à faire à l\'extérieur', '<p><b>' + esc(p.nom) + '</b> (n° ' + esc(p.num) + ') va faire son examen dans un autre établissement. Son parcours se termine ici (sortie).</p><p class="mute" style="font-size:13px">À son retour avec les résultats, l\'accueil le recrée : nouveau numéro, et l\'admission choisit le motif « Dépôt de résultats ».</p>',
+    if(dest === 'externe') return modal('Examen à faire à l\'extérieur', '<p><b>' + esc(p.nom) + '</b> (n° ' + esc(p.num) + ') va faire son examen dans un autre établissement. Son parcours se termine ici (sortie).</p><p class="mute" style="font-size:13px">À son retour avec les résultats, l\'enrôlement le recrée : nouveau numéro et motif « Dépôt de résultats ».</p>',   // MODIFIE 0.9.8 (refonte) : enrôlement
       '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="closeM();PP.deplacer(\'' + id + '\',\'externe\')">Confirmer la sortie</button>');
     PP.deplacer(id, dest);
   };
@@ -384,6 +423,7 @@
       p.archive = 1; archiver(p); ecrire(p);
       journalPP('Sortie du n° ' + p.num + ' après ' + duree(t - p.cree));
       toast('Sortie enregistrée : temps de parcours ' + duree(t - p.cree) + '.');
+      if(H.apresDeplacer) try{ H.apresDeplacer(p, de, dest, extra); }catch(e){}   // AJOUTE 0.9.8 : archivage du trajet dans le dossier
       redessiner(); return;
     }
     var tp = typeDe(dest);
@@ -400,11 +440,12 @@
     ecrire(p);
     ST.lastSal[p.id] = dest;
     journalPP('n° ' + p.num + ' envoyé vers ' + nomSalle(dest));
+    if(H.apresDeplacer) try{ H.apresDeplacer(p, de, dest, extra); }catch(e){}   // AJOUTE 0.9.8 : dossier transmis, facture, trajet
     redessiner();
   };
   PP.prendre = function(id){
     var p = ST.pts[id], e = p && etapeCourante(p); if(!e || !peutAgir(p)) return;
-    e.pc = maintenant(); e.par = USER.nom; ecrire(p); closeM(); redessiner();
+    e.pc = maintenant(); e.par = USER.nom; if(H.avantPrendre) try{ H.avantPrendre(p, e); }catch(x){} ecrire(p); closeM(); redessiner();   // MODIFIE 0.9.8 : + arrivée non badgée
     toast('Pris en charge par ' + USER.nom + '.');
   };
   PP.motif = function(id){
@@ -430,17 +471,25 @@
   /* Choix des examens (en glissant vers le laboratoire ou l'imagerie) */
   function choisirExamens(id, dest){
     var p = ST.pts[id], s = salle(dest); if(!p || !s) return;
-    modal('Examens demandés : ' + esc(s.nom),
-      '<p style="margin-top:0"><b>' + esc(p.nom) + '</b> · n° ' + esc(p.num) + '</p><p class="mute" style="font-size:13px">Cochez le ou les examens. Seul le titre est affiché au service, jamais de détail médical.</p>' +
+    var kp = dest === 'x:kine' || dest === 'x:psy';   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : actes de kinésithérapie ou de psychologie
+    modal((kp ? (dest === 'x:kine' ? 'Prescription de kinésithérapie' : 'Orientation vers le psychologue') : 'Examens demandés') + ' : ' + esc(s.nom),   // MODIFIE 1.0 (avant : 'Examens demandés : ' + esc(s.nom))
+      '<p style="margin-top:0"><b>' + esc(p.nom) + '</b> · n° ' + esc(p.num) + '</p><p class="mute" style="font-size:13px">' + (kp ? 'Cochez le ou les actes.' : 'Cochez le ou les examens. Seul le titre est affiché au service, jamais de détail médical.') + '</p>' +   // MODIFIE 1.0 : texte des actes kiné / psy
+      (dest === 'x:kine' && USER && USER.role === 'medecin' ? '<div class="pp-cfg" style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><label>Indication, zone à traiter<input type="text" id="pp_kpz" maxlength="120" placeholder="Ex. : genou droit, entorse"></label><label>Séances prescrites<input type="number" id="pp_kpn" min="1" max="60" value="10"></label></div>' : '') +   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : prescription de kinésithérapie (zone, nombre de séances)
       '<div class="pp-chk">' + s.ex.map(function(x, i){ return '<label><input type="checkbox" name="pp_ex" value="' + esc(x) + '"' + (i === 0 && s.ex.length === 1 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>' +
-      '<label class="pp-cfg" style="display:block">Précision (facultatif, par exemple « de la tête »)<input type="text" id="pp_exp" maxlength="30"></label>',
-      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="PP.examensOk(\'' + id + '\',\'' + dest + '\')">Envoyer au ' + (dest === 'x:img' ? 'service d\'imagerie' : 'laboratoire') + '</button>');
+      '<label class="pp-cfg" style="display:block">Précision (facultatif, par exemple « de la tête »)<input type="text" id="pp_exp" maxlength="30"></label>' +
+      (USER && USER.role === 'medecin' && window.DM ? '<label class="pp-cfg" style="display:block">Renseignements cliniques pour le service (facultatif ; vus seulement par le service qui fait l\'examen)<textarea id="pp_exrc" maxlength="500" rows="2" style="width:100%" placeholder="Ex. : diabétique sous insuline, à jeun depuis 8 h"></textarea></label>' : '') +   // AJOUTE 1.0 : renseignements cliniques au laboratoire / à l'imagerie
+      (H.examensCaisse && salle('caisse') && p.dossier && typeDe(p.sal) !== 'caisse' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="pp_excaisse" checked> Le patient passe d\'abord à la caisse pour payer ses examens</label>' : ''),   // AJOUTE 0.9.8
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="PP.examensOk(\'' + id + '\',\'' + dest + '\')">Envoyer ' + (dest === 'x:img' ? 'au service d\'imagerie' : dest === 'x:kine' ? 'au kinésithérapeute' : dest === 'x:psy' ? 'au psychologue' : 'au laboratoire') + '</button>');   // MODIFIE 1.0 : + kinésithérapeute, psychologue (avant : 'Envoyer au ' + imagerie ou laboratoire)
   }
   PP.examensOk = function(id, dest){
     var ex = Array.prototype.map.call(document.querySelectorAll('input[name="pp_ex"]:checked'), function(x){ return x.value; });
-    if(!ex.length) return toast('Cochez au moins un examen.');
+    if(!ex.length) return toast(dest === 'x:kine' || dest === 'x:psy' ? 'Cochez au moins un acte.' : 'Cochez au moins un examen.');   // MODIFIE 1.0 : actes kiné / psy
+    PP.I.kpDemande = dest === 'x:kine' && document.getElementById('pp_kpz') ? {zone:String(document.getElementById('pp_kpz').value || '').trim().slice(0, 120), nb:Math.max(1, Math.min(60, parseInt(document.getElementById('pp_kpn').value, 10) || 10))} : null;   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : prescription de kinésithérapie notée avec la demande (dossier.js)
     var pr = (document.getElementById('pp_exp') || {}).value || '';
+    PP.I.rcDemande = String((document.getElementById('pp_exrc') || {}).value || '').trim().slice(0, 500);   // AJOUTE 1.0 : renseignements cliniques, notés avec la demande (dossier.js)
     if(pr.trim()) ex = ex.map(function(x, i){ return i === ex.length - 1 ? x + ' ' + pr.trim() : x; });
+    var cs = document.getElementById('pp_excaisse');   // AJOUTE 0.9.8 : paiement des examens avant le laboratoire
+    if(cs && cs.checked && H.examensCaisse){ closeM(); return H.examensCaisse(id, dest, ex, pr.trim()); }   // AJOUTE 0.9.8
     closeM(); PP.deplacer(id, dest, {ex:ex, prec:pr.trim()});
   };
 
@@ -551,7 +600,7 @@
     return '<div class="pp-tok l' + lv + (e && e.pc && !p.fin ? ' pc' : '') + (opts.nouv ? ' nouv' : '') + '" data-pid="' + p.id + '" data-drag="' + drag + '" title="' + esc(titre) + '">' +
       bonhomme(p.cat) + '<span class="nm">' + esc(p.nom) + '</span><span class="no">N° ' + esc(String(p.n)) + '</span>' +
       '<span class="tp" data-tot="' + p.cree + '">' + duree((p.fin || maintenant()) - p.cree) + '</span>' +
-      (e && !p.fin ? '<span class="ic" data-ici="' + e.t0 + '">ici ' + duree(maintenant() - e.t0) + '</span>' : '') + chip + '</div>';
+      (e && !p.fin ? '<span class="ic" data-ici="' + e.t0 + '">ici ' + duree(maintenant() - e.t0) + '</span>' : '') + chip + (H.jetonExtra ? H.jetonExtra(p) : '') + '</div>';   // MODIFIE 0.9.8 : + informations du dossier et de la caisse
   }
   function patientsDe(sid){
     return Object.keys(ST.pts).map(function(k){ return ST.pts[k]; }).filter(function(p){ return p && !p.fin && p.sal === sid; })
@@ -568,18 +617,19 @@
     if(s.type === 'hospit'){ var b = nbLits(mine ? svcHospit() || undefined : undefined); sub = '<div class="sub">Lits libres : <b>' + b.libres + '</b> sur ' + b.tot + '</div>'; }
     else if(L.length) sub = '<div class="sub">Temps moyen dans la salle : ' + att + '</div>';
     var form = '';
-    if(mine && s.id === 'accueil'){
+    if(mine && s.id === 'accueil' && H.formAccueil) form = H.formAccueil();   // AJOUTE 0.9.8 : fiche patient du bureau d'enrôlement (enrolement.js)
+    else if(mine && s.id === 'accueil'){
       form = '<div class="pp-new"><input id="pp_nom" placeholder="Nom du patient" maxlength="60" autocomplete="off" value="' + esc(ST.saisie) + '" oninput="PP.ST.saisie=this.value" onkeydown="if(event.key===\'Enter\'){event.preventDefault();}">' +
         '<div class="cats">' + Object.keys(CAT).map(function(k){ return '<button class="pp-cat" style="--c:' + CAT[k].c + '" onclick="PP.creer(\'' + k + '\')"><i></i>' + CAT[k].nom + '</button>'; }).join('') + '</div></div>';
     }
-    return '<div class="pp-salle pp-drop' + (mine && !sansCadre ? ' mine' : '') + '" data-s="' + s.id + '"><div class="hd">' + icoSalle(s.type) + '<b>' + esc(s.nom) + '</b><span class="n">' + L.length + '</span></div>' + sub + form +
+    return '<div class="pp-salle pp-drop' + (mine && !sansCadre ? ' mine' : '') + '" data-s="' + s.id + '"><div class="hd">' + icoSalle(s.ico || s.type) + '<b>' + esc(s.nom) + '</b><span class="n">' + L.length + '</span></div>' + sub + form +   // MODIFIE 1.0 : icône propre de la salle (kiné, psy)
       '<div class="bd">' + (L.length ? L.map(function(p){ return jeton(p, {nouv:nouv && nouv[p.id]}); }).join('') : '<span class="vide">' + (mine ? 'Aucun patient en attente.' : 'Personne.') + '</span>') + '</div></div>';
   }
   function destinations(){
     var mes = mesSalles(), L = salles().filter(function(s){ return mes.indexOf(s.id) < 0 || mes.length > 1; });
     var h = L.map(function(s){
       var n = patientsDe(s.id).length;
-      return '<div class="pp-dest pp-drop" data-s="' + s.id + '">' + icoSalle(s.type) + '<b>' + esc(s.court || s.nom) + '<small>' + n + ' en attente' + (s.type === 'hospit' ? ' · ' + nbLits().libres + ' lits libres' : '') + '</small></b></div>';
+      return '<div class="pp-dest pp-drop" data-s="' + s.id + '">' + icoSalle(s.ico || s.type) + '<b>' + esc(s.court || s.nom) + '<small>' + n + ' en attente' + (s.type === 'hospit' ? ' · ' + nbLits().libres + ' lits libres' : '') + '</small></b></div>';   // MODIFIE 1.0 : icône propre de la salle (kiné, psy)
     }).join('');
     var tp = mes.map(typeDe);
     if(tp.indexOf('consult') > -1 || gestion()) h += '<div class="pp-dest pp-drop ext" data-s="externe">' + icoSalle('externe') + '<b>Examen à l\'extérieur<small>bon d\'examen, sortie directe</small></b></div>';
@@ -591,7 +641,7 @@
       '<span><i class="sq" style="--c:#f0a24a"></i>Attente longue (seuil orange)</span><span><i class="sq" style="--c:#d63b3b"></i>Attente trop longue (seuil rouge)</span><span><i style="--c:#1f9d55"></i>Pris en charge</span></div>';
   }
   function etatLigne(){
-    if(estDemo()) return '<span class="mute" style="font-size:12px">Les patients sont enregistrés sur cet ordinateur.</span>';
+    if(estLocal()) return '<span class="mute" style="font-size:12px">Les patients sont enregistrés sur cet ordinateur.</span>';
     return '<span class="mute" style="font-size:12px" id="pp_etat">' + (ST.mode === 'cloud' ? 'En direct avec tous les postes de l\'hôpital.' : 'Hors ligne : les changements partiront dès que la connexion revient.') + '</span>';
   }
   function majEtat(){ var e = document.getElementById('pp_etat'); if(e) e.outerHTML = etatLigne(); }
@@ -637,14 +687,14 @@
     preparer();
     var v = document.getElementById('view'); if(!v) return;
     var but = {
-      salles:"suivre en direct chaque patient, de l'accueil à la sortie, et le temps qu'il passe dans chaque salle. Les patients restent anonymes : seulement le nom, la catégorie et le numéro du jour.",
+      salles:"l'enrôlement (accueil et bureau d'admission) crée le dossier du patient ; chacun le suit ensuite en direct dans son parcours de soins jusqu'à la sortie, avec le temps qu'il passe dans chaque salle. Le patient n'est pas anonyme : son nom et son identifiant apparaissent. Son dossier médical n'est pas visible par tous : chaque service ne voit que ce qui le concerne : <b>1.</b> l'enrôlement et la caisse, la fiche du patient (identité, médecin, facture) ; <b>2.</b> l'infirmier, les paramètres ; <b>3.</b> le laboratoire et l'imagerie, les examens demandés par le médecin ; <b>4.</b> la pharmacie, l'ordonnance du médecin ; <b>5.</b> l'hospitalisation, les soins, la chambre et le lit attribués. Le médecin a accès à toutes les étapes.",   // MODIFIE 0.9.8 : texte d'Eric du 14/12/2026 (avant : patients anonymes)
       lits:"voir les lits d'hospitalisation libres et occupés, service par service. Chaque service déclare ses lits réels (chef de service ou compte Hospitalisation) et son major confirme le nombre.",
       hist:"mesurer les temps d'attente et de parcours, jour par jour et mois par mois, pour améliorer l'accueil des patients. Aucun nom n'est conservé : seulement le numéro et les temps.",
       org:"décrire le parcours de votre établissement : services présents, consultations, examens sur place, lits, seuils d'attente, et créer les comptes des postes."
     };
     var act = {
       salles: mesSalles().length ? 'glisser un patient (cliquer sans lâcher) et le déposer dans la salle suivante, ou cliquer sur lui pour voir tout son parcours.' : 'cliquer sur un patient pour voir son parcours et le temps passé à chaque étape.',
-      lits:'cliquer sur un lit occupé pour voir le patient ou libérer le lit (transfert, décès…), déclarer les lits de votre service, confirmer leur nombre (major).', hist:'changer de jour ou de mois, comparer avec le mois précédent, exporter la liste.', org:"enregistrer l'organisation, puis créer les comptes de l'accueil, de l'admission, des médecins et des services."
+      lits:'cliquer sur un lit occupé pour voir le patient ou libérer le lit (transfert, décès…), déclarer les lits de votre service, confirmer leur nombre (major).', hist:'changer de jour ou de mois, comparer avec le mois précédent, exporter la liste.', org:"enregistrer l'organisation, puis créer les comptes de l'enrôlement, de la caisse, des médecins et des services (page Comptes)."
     };
     var tete = onglets();
     if(estDG()){ but.hist = "suivre l'activité de l'établissement : nombre de patients, temps d'attente et de parcours, jour par jour et mois par mois. Aucun nom n'est affiché : seulement le numéro du jour et les temps."; }
@@ -676,12 +726,12 @@
     var mes = mesSalles();
     b.innerHTML = etatLigne() + '<span class="sp"></span>' +
       (mes.length && !gestion() ? '<label class="pp-son" style="font-size:13px"><input type="checkbox" ' + (ST.tout ? 'checked' : '') + ' onchange="PP.ST.tout=this.checked;PP.redessiner()"> Voir tout le parcours</label>' : '') +
-      (mes.length ? '<button class="btn sm" onclick="PP.basculerSon()">' + (sonActif() ? 'Son à l\'arrivée : activé' : 'Son à l\'arrivée : coupé') + '</button>' : '');
+      (mes.length ? '<button class="btn sm" onclick="PP.basculerSon()">' + (sonActif() ? 'Son à l\'arrivée : activé' : 'Son à l\'arrivée : coupé') + '</button>' : '') + (H.barreExtra ? H.barreExtra() : '');   // MODIFIE 0.9.8 : + scanner un badge
   }
   function vSalles(c){
     var mes = mesSalles();
-    if(!cfg().configure && gestion() && !estDemo()){
-      c.insertAdjacentHTML('beforeend', '<div class="pp-warn"><b>Mettez en place le parcours de votre établissement.</b> Indiquez les services présents (accueil et admission séparés ou combinés, consultations, laboratoire, imagerie, lits), puis créez les comptes des postes. <button class="btn sm pri" style="margin-left:8px" onclick="PP.vue(\'org\')">Organiser le parcours</button></div>');
+    if(!cfg().configure && gestion() && !estLocal()){
+      c.insertAdjacentHTML('beforeend', '<div class="pp-warn"><b>Mettez en place le parcours de votre établissement.</b> Indiquez les services présents (consultations, laboratoire, imagerie, lits), puis créez les comptes des postes (enrôlement, caisse, médecins…). <button class="btn sm pri" style="margin-left:8px" onclick="PP.vue(\'org\')">Organiser le parcours</button></div>');   // MODIFIE 0.9.8 (refonte)
     }
     c.insertAdjacentHTML('beforeend', '<div class="pp-bar" id="pp_barre"></div><div id="pp_kpi"></div>' + legende() + '<div id="pp_plateau"></div>');
     dessinerBarre();
@@ -690,7 +740,7 @@
   function dessinerPlateau(){
     var c = document.getElementById('pp_plateau'); if(!c) return;
     var k = document.getElementById('pp_kpi'); if(k) k.innerHTML = superviseur() ? kpis() : '';
-    var mes = mesSalles(), h = '', nouv = {};
+    var mes = mesSalles(), h = H.plateauAvant ? H.plateauAvant() : '', nouv = {};   // MODIFIE 0.9.8 : + panneau de la caisse
     Object.keys(NOUV).forEach(function(id){ if(maintenant() - NOUV[id] < 4000) nouv[id] = 1; else delete NOUV[id]; });
     if(mes.length && !gestion()){
       h += '<div class="pp-h3">' + (mes.length > 1 ? 'Mes salles' : 'Ma salle d\'attente') + '</div><div class="pp-board">' + mes.map(function(id){ return carteSalle(salle(id), true, nouv); }).join('') + '</div>';
@@ -719,7 +769,7 @@
   setInterval(function(){
     if(!USER) return;
     if(!aLaPage()) return;
-    try{ preparer(); nettoyer(); if(Object.keys(ST.pending).length && !estDemo()) envoyerAttente(); }catch(e){}
+    try{ preparer(); nettoyer(); if(Object.keys(ST.pending).length && !estLocal()) envoyerAttente(); }catch(e){}
     if(VIEW !== 'parc' || ST.drag) return;
     var t = maintenant();
     document.querySelectorAll('.pp-tok [data-tot]').forEach(function(e){ var tok = e.closest('.pp-tok'), p = ST.pts[tok.dataset.pid]; if(p && !p.fin) e.textContent = duree(t - p.cree); });
@@ -741,7 +791,7 @@
     var lieu = p.fin ? 'Sorti à ' + heure(p.fin) : esc(nomSalle(p.sal)) + ' depuis ' + duree(t - cur.t0);
     var corps = '<div class="pp-head">' + bonhomme(p.cat) + '<div><b>' + esc(p.nom) + '</b><div class="mute">N° ' + esc(p.num) + ' · ' + catDe(p.cat).nom + (p.spec ? ' · Consultation ' + esc(p.spec) : '') + (p.motif === 'resultats' ? ' · Dépôt de résultats' + (p.paye ? ' (' + esc(p.paye) + ')' : '') : '') + '</div>' +
       '<div style="margin-top:4px"><span class="pill" style="--c:' + (niveau(p) === 2 ? '#d63b3b' : niveau(p) === 1 ? '#f08c1a' : '#1f9d55') + '"><i></i>' + lieu + '</span> <span class="pill" style="--c:#0f766e"><i></i>Temps de parcours : ' + duree((p.fin || t) - p.cree) + '</span>' + (p.lit ? ' <span class="pill" style="--c:#5b7a99"><i></i>' + esc(nomLit(p.lit)) + '</span>' : '') + '</div></div></div>' +
-      (p.exTous && p.exTous.length ? '<p style="margin:6px 0"><b>Examens demandés :</b> ' + esc(p.exTous.join(', ')) + '</p>' : '') +
+      (p.exTous && p.exTous.length ? '<p style="margin:6px 0"><b>' + ((p.etapes || []).some(function(e){ return e.s === 'x:kine' || e.s === 'x:psy'; }) ? 'Examens et actes demandés' : 'Examens demandés') + ' :</b> ' + esc(p.exTous.join(', ')) + '</p>' : '') +   // MODIFIE 1.0 : « Examens et actes demandés » quand le patient passe en kinésithérapie ou en psychologie
       '<div style="overflow-x:auto"><table class="pp-tl"><tr><th>Étape</th><th>Arrivée</th><th>Pris en charge</th><th>Durée (attente comprise)</th><th>Par</th></tr>' + lignes + '</table></div>';
     var acts = '';
     if(agir){
@@ -760,6 +810,7 @@
       if(p.sal === 'hospit' && unites().length) acts += '<button class="btn" onclick="PP.changerLit(\'' + id + '\')">' + (p.lit ? 'Changer de lit' : 'Attribuer un lit') + '</button>';
     } else if(!p.fin) corps += '<p class="mute" style="font-size:12px;margin-top:10px">Ce patient est pris en charge par le service « ' + esc(nomSalle(p.sal)) + ' » : lui seul peut l\'envoyer à l\'étape suivante.</p>';
     if(peutLiberer(p)) acts += '<button class="btn dan" onclick="PP.liberer(\'' + id + '\')">Libérer le lit (transfert, décès…)</button>';
+    if(H.ouvrirExtra){ var hx = H.ouvrirExtra(p, agir) || {}; corps += hx.corps || ''; acts = (hx.avant || '') + acts + (hx.acts || ''); }   // AJOUTE 0.9.8 : dossier, trajet, facture (enrolement.js, caisse.js)
     modal('Parcours du patient', corps + (acts ? '<div class="pp-acts">' + acts + '</div>' : ''), '<button class="btn pri" onclick="closeM()">Fermer</button>');
   };
 
@@ -782,9 +833,33 @@
     }
     e.preventDefault();
     DR.ghost.style.left = e.clientX + 'px'; DR.ghost.style.top = e.clientY + 'px';
-    var el = document.elementFromPoint(e.clientX, e.clientY), z = el && el.closest && el.closest('.pp-drop.pp-ok');
-    if(z !== DR.zone){ if(DR.zone) DR.zone.classList.remove('pp-over'); DR.zone = z; if(z) z.classList.add('pp-over'); }
+    DR.cx = e.clientX; DR.cy = e.clientY;   // AJOUTE 0.9.8 : position pour le défilement automatique
+    zoneSous();   // MODIFIE 0.9.8 : recherche de la salle sous le doigt mise en fonction (aussi après défilement)
+    defiler();   // AJOUTE 0.9.8
   }, {passive:false});
+  /* AJOUTE 0.9.8 : salle de destination sous le pointeur */
+  function zoneSous(){
+    if(!DR || !DR.actif) return;
+    var el = document.elementFromPoint(DR.cx, DR.cy), z = el && el.closest && el.closest('.pp-drop.pp-ok');
+    if(z !== DR.zone){ if(DR.zone) DR.zone.classList.remove('pp-over'); DR.zone = z; if(z) z.classList.add('pp-over'); }
+  }
+  /* AJOUTE 0.9.8 : la page défile quand on approche le patient du bord haut ou bas de l'écran
+     (les salles « Envoyer vers » peuvent être sous l'écran d'un ordinateur portable) */
+  function defiler(){
+    if(!DR || !DR.actif || DR.rafD) return;
+    var pas = function(){
+      DR && (DR.rafD = 0);
+      if(!DR || !DR.actif) return;
+      var h = window.innerHeight, bord = 70, v = 0;
+      if(DR.cy > h - bord) v = Math.min(24, Math.ceil((DR.cy - (h - bord)) / 3));
+      else if(DR.cy < bord) v = -Math.min(24, Math.ceil((bord - DR.cy) / 3));
+      if(!v) return;
+      var avant = window.scrollY; window.scrollBy(0, v);
+      if(window.scrollY === avant) return;   // bout de la page
+      zoneSous(); DR.rafD = requestAnimationFrame(pas);
+    };
+    DR.rafD = requestAnimationFrame(pas);
+  }
   function finGlisser(e, annule){
     if(!DR) return;
     var d = DR; DR = null;
@@ -886,7 +961,7 @@
     if(ST.histCache[j]) return ST.histCache[j];
     var out = {}, loc = (lsGet(histLocalCle()) || {})[j] || {};
     Object.assign(out, loc);
-    if(!estDemo()){
+    if(!estLocal()){
       try{ var fb = await firebasePP(), s = await fb.fs.getDoc(refDoc(histId(j))); if(s.exists()) Object.assign(out, (s.data() || {}).recs || {}); }catch(e){}
     }
     /* patients du jour encore dans l'hôpital ou sortis depuis moins de 24 h */
@@ -1015,19 +1090,20 @@
      ORGANISATION (direction et administrateur)
      ========================================================= */
   var ETAPES = [
-    ['accueil', 'Accueil', "On note le nom du patient et sa catégorie. VIGIE lui donne un numéro du jour et lance le chronomètre."],
-    ['admission', 'Admission', "Formalités et caisse. L'admission choisit la consultation (gynécologie, pédiatrie…) et y envoie le patient."],
+    ['accueil', 'Enrôlement', "Accueil et bureau d'admission : l'agent remplit la fiche du patient (identifiant, QR code) ; il part aussitôt à la caisse."],   // MODIFIE 0.9.8 (refonte)
+    ['caisse', 'Caisse', "Le patient paie la consultation ; un reçu est imprimé et le service suivant est prévenu."],   // AJOUTE 0.9.8
+    ['param', 'Paramètres', "L'infirmier prend tension, pouls, température, poids… avant le médecin."],   // AJOUTE 0.9.8 étape 2
     ['consult', 'Consultation', "Le médecin reçoit le patient. Il peut demander des examens, l'hospitaliser ou le renvoyer vers la sortie."],
-    ['examen', 'Examens', "Laboratoire (prise de sang, analyses) ou imagerie (radio, échographie, scanner, IRM). Puis retour chez le médecin."],
+    ['examen', 'Examens et rééducation', "Laboratoire, imagerie, kinésithérapie (sur prescription) ou psychologue (orienté par le médecin ou venu directement). Puis retour chez le médecin ou sortie."],   // MODIFIE 1.0 (avant : 'Examens', laboratoire ou imagerie seulement)
     ['hospit', 'Hospitalisation', "Si le médecin le décide : le patient est installé dans un lit libre."],
     ['pharma', 'Pharmacie', "Les premiers médicaments sont délivrés par la pharmacie de l'hôpital."],
-    ['sortie', 'Sortie', "Toujours par l'admission (solde à régler). Le temps total passé dans l'hôpital est enregistré."]
+    ['sortie', 'Sortie', "Par l'enrôlement, une fois la facture réglée à la caisse. Le temps total passé dans l'hôpital est enregistré."]   // MODIFIE 0.9.8 (refonte)
   ];
   function schema(){
     var c = cfg();
-    var off = {admission:c.combine, examen:!c.labo && !c.img, hospit:!c.hospit, pharma:!c.pharma};
+    var off = {caisse:c.caisse === false, param:c.param === false, examen:!c.labo && !c.img && c.kine === false && c.psy === false, hospit:!c.hospit, pharma:!c.pharma};   // MODIFIE 1.0 : + kiné, psy
     return '<div class="pp-flow">' + ETAPES.map(function(e, i){
-      var nom = e[0] === 'accueil' && c.combine ? 'Accueil et Admission' : e[1], txt = e[0] === 'accueil' && c.combine ? "Un seul service : nom, catégorie, formalités et caisse, puis envoi en consultation." : e[2];
+      var nom = e[1], txt = e[2];   // MODIFIE 0.9.8 (refonte) : plus de variante « Accueil et Admission »
       if(e[0] === 'examen' && off.examen) txt = "Pas d'examen sur place : le médecin remet un bon d'examen et le patient fait sa sortie.";
       return '<div class="pp-step' + (off[e[0]] ? ' off' : '') + '"><b><span class="k">' + (i + 1) + '</span>' + nom + '</b>' + txt + '</div>';
     }).join('') + '</div>';
@@ -1037,19 +1113,23 @@
     var h = '<div class="card" style="margin-bottom:12px"><h2 style="margin-top:0;font-size:16px">Le parcours du patient dans votre établissement</h2><p class="mute" style="margin:0 0 4px;font-size:13px">Chaque étape est un service qui voit arriver le patient, le prend en charge, puis le glisse vers l\'étape suivante. Le temps est mesuré du début à la fin.</p>' + schema() + '</div>';
     h += '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:start">';
     h += '<div class="card pp-cfg"><h2 style="margin-top:0;font-size:16px">Services présents</h2>' +
-      '<label>Accueil et admission</label><div class="opt"><input type="radio" name="pp_comb" value="0"' + (!cf.combine ? ' checked' : '') + '> Deux services séparés (accueil, puis admission)</div><div class="opt"><input type="radio" name="pp_comb" value="1"' + (cf.combine ? ' checked' : '') + '> Un seul service « Accueil et Admission »</div>' +
+      '<label>Enrôlement</label><div class="pp-note">Un seul poste : l\'enrôlement fait l\'accueil et l\'admission (dossier du patient, envoi à la caisse, sortie).</div>' +   // MODIFIE 0.9.8 (refonte) : plus de choix « deux services séparés »
       '<label>Consultations (une par ligne)</label><textarea id="pp_specs">' + esc(cf.specs.join('\n')) + '</textarea>' +
       '<label>Examens sur place</label><div class="opt"><input type="checkbox" id="pp_labo"' + (cf.labo ? ' checked' : '') + '> Laboratoire</div><textarea id="pp_exl" style="min-height:70px">' + esc(cf.exLabo.join('\n')) + '</textarea>' +
       '<div class="opt"><input type="checkbox" id="pp_img"' + (cf.img ? ' checked' : '') + '> Imagerie (radiologie)</div><textarea id="pp_exi" style="min-height:70px">' + esc(cf.exImg.join('\n')) + '</textarea>' +
       '<div class="pp-note">Sans laboratoire ni imagerie, le médecin remet un bon d\'examen : « Examen à l\'extérieur », puis sortie.</div>' +
+      '<label>Rééducation et santé mentale</label><div class="opt"><input type="checkbox" id="pp_kine"' + (cf.kine !== false ? ' checked' : '') + '> Kinésithérapie</div><textarea id="pp_exk" style="min-height:60px">' + esc(cf.exKine.join('\n')) + '</textarea>' +   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+      '<div class="opt"><input type="checkbox" id="pp_psy"' + (cf.psy !== false ? ' checked' : '') + '> Psychologie</div><textarea id="pp_exp2" style="min-height:70px">' + esc(cf.exPsy.join('\n')) + '</textarea>' +   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+      '<div class="pp-note">Le médecin prescrit la kinésithérapie et oriente vers le psychologue ; l\'enrôlement peut aussi envoyer un patient directement chez l\'un ou l\'autre. Les tarifs sont dans « Tarifs ».</div>' +   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
       '<label>Pharmacie</label><div class="opt"><input type="checkbox" id="pp_pha"' + (cf.pharma ? ' checked' : '') + '> Pharmacie de l\'établissement</div></div>';
     h += '<div class="card pp-cfg"><h2 style="margin-top:0;font-size:16px">Hospitalisation et lits</h2><div class="opt"><input type="checkbox" id="pp_hos"' + (cf.hospit ? ' checked' : '') + '> L\'établissement hospitalise des patients</div>' +
       '<label>Lits</label><div class="pp-note" style="margin-top:0">Chaque service déclare ses lits (chef de service ou compte Hospitalisation) dans l\'onglet Lits, puis son major confirme le nombre. Aujourd\'hui : ' + nbLits().tot + ' lits déclarés dans ' + unites().length + ' service' + (unites().length > 1 ? 's' : '') + '.</div>' +
       '<label style="margin-top:14px">Seuils d\'attente (minutes passées dans la salle)</label><table class="pp-seuils"><tr><th>Étape</th><th>Orange</th><th>Rouge</th></tr>' +
-      [['accueil', 'Accueil'], ['admission', 'Admission'], ['consult', 'Consultation'], ['examen', 'Examens'], ['pharma', 'Pharmacie']].map(function(x){ return '<tr><td>' + x[1] + '</td><td><input type="number" min="1" id="pp_so_' + x[0] + '" value="' + se[x[0]][0] + '"></td><td><input type="number" min="1" id="pp_sr_' + x[0] + '" value="' + se[x[0]][1] + '"></td></tr>'; }).join('') + '</table>' +
+      [['accueil', 'Enrôlement'], ['caisse', 'Caisse'], ['param', 'Paramètres'], ['consult', 'Consultation'], ['examen', 'Examens'], ['pharma', 'Pharmacie']].map(function(x){ return '<tr><td>' + x[1] + '</td><td><input type="number" min="1" id="pp_so_' + x[0] + '" value="' + se[x[0]][0] + '"></td><td><input type="number" min="1" id="pp_sr_' + x[0] + '" value="' + se[x[0]][1] + '"></td></tr>'; }).join('') + '</table>' +
       '<div class="pp-note">Au-delà du seuil orange, le patient s\'affiche en orange ; au-delà du rouge, en rouge. Tout le monde le voit.</div>' +
       '<button class="btn pri" style="width:100%;margin-top:14px" onclick="PP.enregOrg()">Enregistrer l\'organisation</button></div>';
     h += '</div>';
+    if(H.orgExtra) h += H.orgExtra();   // AJOUTE 0.9.8 : tarifs, règle des nuits, code de l'hôpital (caisse.js)
     h += '<div id="pp_comptes" style="margin-top:12px">' + carteComptes() + '</div>';
     c.innerHTML = h;
   }
@@ -1061,14 +1141,15 @@
     var cf = cfg(), specs = lignes('pp_specs');
     S.parcours = cf;
     if(!specs.length) return toast('Indiquez au moins une consultation.');
-    var comb = document.querySelector('input[name="pp_comb"]:checked');
-    cf.combine = !!(comb && comb.value === '1');
+    cf.combine = true;   // MODIFIE 0.9.8 (refonte) : toujours un seul poste Enrôlement
     cf.specs = specs.slice(0, 40);
     cf.labo = document.getElementById('pp_labo').checked; cf.exLabo = lignes('pp_exl').slice(0, 30); if(!cf.exLabo.length) cf.exLabo = EX_LABO.slice();
     cf.img = document.getElementById('pp_img').checked; cf.exImg = lignes('pp_exi').slice(0, 30); if(!cf.exImg.length) cf.exImg = EX_IMG.slice();
     cf.pharma = document.getElementById('pp_pha').checked;
+    if(document.getElementById('pp_kine')){ cf.kine = document.getElementById('pp_kine').checked; cf.exKine = lignes('pp_exk').slice(0, 30); if(!cf.exKine.length) cf.exKine = EX_KINE.slice(); }   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+    if(document.getElementById('pp_psy')){ cf.psy = document.getElementById('pp_psy').checked; cf.exPsy = lignes('pp_exp2').slice(0, 30); if(!cf.exPsy.length) cf.exPsy = EX_PSY.slice(); }   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
     cf.hospit = document.getElementById('pp_hos').checked;
-    ['accueil', 'admission', 'consult', 'examen', 'pharma'].forEach(function(k){
+    ['accueil', 'caisse', 'param', 'consult', 'examen', 'pharma'].forEach(function(k){   // MODIFIE 0.9.8 : + caisse, + paramètres (étape 2)
       var o = parseInt(document.getElementById('pp_so_' + k).value, 10), r = parseInt(document.getElementById('pp_sr_' + k).value, 10);
       if(o > 0 && r > 0) cf.seuils[k] = [Math.min(o, r), Math.max(o, r)];
     });
@@ -1090,15 +1171,10 @@
     }).join('');
     var c = cfg();
     return '<div class="grid" style="grid-template-columns:2fr 1fr;align-items:start" id="pp_cgrid"><div class="card"><h2 style="margin-top:0;font-size:16px">Comptes du parcours patient</h2>' +
-      (L.length ? '<div style="overflow-x:auto"><table><tr><th>Nom</th><th>Poste</th><th>Identifiant</th><th>Statut</th><th></th></tr>' + lignesC + '</table></div>' : '<p class="mute">Aucun compte pour l\'instant. Créez au moins un compte Accueil, un compte Admission et un compte par médecin.</p>') +
+      (L.length ? '<div style="overflow-x:auto"><table><tr><th>Nom</th><th>Poste</th><th>Identifiant</th><th>Statut</th><th></th></tr>' + lignesC + '</table></div>' : '<p class="mute">Aucun compte pour l\'instant. Créez au moins un compte Enrôlement, un compte Caisse et un compte par médecin (page Comptes).</p>') +   // MODIFIE 0.9.8 (refonte)
       '<div class="pp-note">Un médecin a son propre compte : ses patients sont comptés à son nom. Plusieurs médecins de la même spécialité partagent la même salle d\'attente et prennent les patients à tour de rôle.</div></div>' +
-      '<div class="card pp-cfg"><h2 style="margin-top:0;font-size:16px">Créer un compte</h2><label>Nom complet<input type="text" id="pp_cn" placeholder="Ex. : Dr Marie ONDO"></label>' +
-      '<label>Poste<select id="pp_cr" onchange="PP.roleChange()">' + Object.keys(RPP).map(function(r){ return '<option value="' + r + '">' + RPP[r].nom + '</option>'; }).join('') + '</select></label>' +
-      '<div id="pp_cspec" style="display:none"><label>Consultation (salle d\'attente)<select id="pp_cs">' + c.specs.map(function(s){ return '<option>' + esc(s) + '</option>'; }).join('') + '<option value="">Toutes les consultations</option></select></label></div>' +
-      '<div id="pp_chos" style="display:none"><label>Service dont il gère les lits<select id="pp_ch"><option value="">Tous les services (petite structure)</option>' + (S.services || []).map(function(s){ return '<option value="' + s.id + '">' + esc(s.nom) + '</option>'; }).join('') + '</select></label></div>' +
-      '<div id="pp_cex" style="display:none"><label>Service d\'examens<select id="pp_ce"><option value="labo">Laboratoire</option><option value="img">Imagerie (radiologie)</option></select></label></div>' +
-      '<label>Postes supplémentaires (petites structures)</label><div class="pp-chk">' + optSalles([]) + '</div>' +
-      '<div class="pp-note" id="pp_crtxt"></div><button class="btn pri" style="width:100%;margin-top:10px" onclick="PP.creerCompte()">Créer le compte</button><div class="pp-note">Un mot de passe provisoire s\'affiche une seule fois.</div></div></div>';
+      '<div class="card pp-cfg"><h2 style="margin-top:0;font-size:16px">Créer un compte</h2><p class="pp-note" style="margin-top:0">Les comptes du parcours se créent sur la page Comptes, grand compte « Parcours du patient » : bureau d\'enrôlement, caisse, médecin, major, infirmier, labo, hospitalisation, pharmacie, ambulancier, brancardier.</p>' +   // MODIFIE 0.9.8
+      '<button class="btn pri" style="width:100%;margin-top:10px" onclick="go(\'equipe\')">Ouvrir la création des comptes</button></div></div>';   // MODIFIE 0.9.8 (SUPPRIME : formulaire nom, poste, consultation, service des lits, examens, postes supplémentaires)
   }
   PP.roleChange = function(){
     var r = (document.getElementById('pp_cr') || {}).value;
@@ -1108,52 +1184,11 @@
     var h2 = document.getElementById('pp_chos'); if(h2) h2.style.display = r === 'hospit' ? '' : 'none';
     if(t && RPP[r]) t.textContent = RPP[r].nom + ' : ' + RPP[r].txt + '.';
   };
-  function identPP(c){
-    var b = {accueil:'accueil', admission:'admission', medecin:'dr', secretaire:'secretariat', examen:c.ex === 'img' ? 'imagerie' : 'labo', hospit:'hospit', pharma:'pharmacie'}[c.role] || 'poste';
-    if(c.role === 'medecin'){ var mots = String(c.nom).replace(/^(dr|pr|docteur|professeur)\.?\s+/i, '').split(/\s+/); b += '.' + norm(mots[mots.length - 1] || 'medecin'); }
-    if(c.role === 'secretaire' && c.spec) b += '.' + norm(c.spec).split('-')[0];
-    return b.slice(0, 30);
-  }
-  PP.creerCompte = function(){
-    if(!gestion()) return;
-    var nom = (document.getElementById('pp_cn').value || '').trim(), role = document.getElementById('pp_cr').value;
-    if(!nom) return toast('Indiquez le nom de la personne.');
-    var c = {login:'', nom:nom, role:role, actif:true};
-    if(role === 'medecin' || role === 'secretaire'){ var sp = document.getElementById('pp_cs').value; if(sp) c.spec = sp; }
-    if(role === 'examen') c.ex = document.getElementById('pp_ce').value;
-    if(role === 'hospit'){ var hs = document.getElementById('pp_ch').value; if(hs) c.svcLits = hs; }
-    var post = Array.prototype.map.call(document.querySelectorAll('input[name="pp_postes"]:checked'), function(x){ return x.value; });
-    if(post.length) c.postes = post;
-    var liste = compteMod(), base = identPP(c), id = base, n = 2;
-    while(liste.some(function(x){ return x.login === id; })) id = base + n++;
-    var mp = mdpProvisoire(); Object.assign(c, hacherMdp(mp)); c.login = id;
-    liste.push(c); cfg();
-    S.journal.unshift({t:new Date().toISOString(), txt:'Compte créé : ' + nom + ' (' + RPP[role].nom + '), par ' + USER.nom});
-    save();
-    var box = document.getElementById('pp_comptes'); if(box) box.innerHTML = carteComptes();
-    try{ if(VIEW === 'equipe') render(); }catch(e){}
-    PP.roleChange();
-    modal('Compte créé', '<p><b>' + esc(nom) + '</b> peut maintenant se connecter (' + esc(window.descCompte(c)) + ').</p><table><tr><th>Nom</th><th>Identifiant</th><th>Mot de passe provisoire</th></tr><tr><td>' + esc(nom) + '</td><td><code>' + esc(id) + '</code></td><td><code>' + esc(mp) + '</code></td></tr></table><p class="mute" style="font-size:13px">Notez ou imprimez cet accès maintenant : le mot de passe ne sera plus affiché. Pour se connecter : nom de l\'hôpital, identifiant et mot de passe.</p>',
-      '<button class="btn" onclick="window.print()">Imprimer</button><button class="btn pri" onclick="closeM()">J\'ai noté l\'accès</button>');
-    var m = document.getElementById('modal'); if(m) m.classList.add('vg-top');
-  };
+  /* SUPPRIME 0.9.8 : identPP et PP.creerCompte (création d'un compte du parcours depuis l'organisation du parcours) : voir la page Comptes (comptes.js) */
   PP.regen = function(login){ if(window.VG && VG.regenConfirmer) VG.regenConfirmer(login); };
   PP.basculer = function(login){ if(window.VG && VG.basculer) VG.basculer(login); setTimeout(function(){ var b = document.getElementById('pp_comptes'); if(b) b.innerHTML = carteComptes(); }, 50); };
 
-  /* Page « Comptes de l'équipe » : on ajoute la carte des comptes du parcours */
-  var vEquipe0 = window.vEquipe;
-  window.vEquipe = function(){
-    var r = vEquipe0.apply(this, arguments);
-    try{
-      if(VIEW === 'equipe' && gestion()){
-        document.querySelectorAll('#view table tr').forEach(function(tr){ var code = tr.querySelector('code'); var c = code && compteDe(code.textContent); if(c && RPP[c.role]) tr.remove(); });
-        var v = document.getElementById('view'); v.insertAdjacentHTML('beforeend', '<div id="pp_comptes" style="margin-top:14px">' + carteComptes() + '</div>');
-        PP.roleChange();
-        if(innerWidth < 900){ var g = document.getElementById('pp_cgrid'); if(g) g.style.gridTemplateColumns = '1fr'; }
-      }
-    }catch(e){}
-    return r;
-  };
+  /* SUPPRIME 0.9.8 : enveloppe de vEquipe (carte des comptes du parcours ajoutée à « Comptes de l'équipe ») : la page Comptes (comptes.js) range tous les comptes par grand compte */
 
   /* ---------- Tableau de bord du directeur : nombre de patients du jour ---------- */
   function compteJour(){
@@ -1210,8 +1245,7 @@
   function admRoles(){
     try{
       document.querySelectorAll('#view table tr').forEach(function(tr){ var code = tr.querySelector('code'), c = code && compteDe(code.textContent); if(c && RPP[c.role] && tr.children[1]) tr.children[1].textContent = window.descCompte(c); });
-      var b = document.querySelector('#view button[onclick="VG.ajouter()"]');
-      if(b && gestion() && !document.getElementById('pp_admlien')) b.insertAdjacentHTML('afterend', '<div id="pp_admlien" class="mute" style="font-size:12px;margin-top:10px">Accueil, admission, médecins, examens, hospitalisation, pharmacie : <a href="#" onclick="PP.ST.vue=\'org\';go(\'parc\');return false">créer ces comptes dans Parcours patient &gt; Organisation</a>.</div>');
+      // SUPPRIME 0.9.8 : lien « créer ces comptes dans Parcours patient > Organisation » (le bouton VG.ajouter n'existe plus : la page Comptes crée tous les comptes)
     }catch(e){}
   }
   /* Aide et visite guidée des nouveaux postes */
@@ -1221,14 +1255,19 @@
     {t:'Voir tout le parcours d\'un patient', e:['Cliquez sur le bonhomme (sans glisser).', 'La fenêtre montre chaque étape, l\'heure d\'arrivée, la prise en charge et la durée.', '« Prendre en charge » indique que vous vous occupez du patient (point vert).']}
   ];
   var GUIDE_ROLE = {
-    accueil:{t:'Créer un patient (accueil)', e:['Écrivez son nom dans votre salle.', 'Cliquez sur Homme, Femme, Petit garçon ou Petite fille.', 'VIGIE lui donne un numéro du jour et lance le chronomètre.', 'Glissez-le ensuite vers l\'admission. Erreur de saisie : cliquez sur le patient, « Erreur de saisie ».']},
-    admission:{t:'Admission et sortie', e:['Faites les formalités et la caisse comme d\'habitude.', 'Glissez le patient sur la consultation prévue (gynécologie, pédiatrie…).', 'Retour avec des résultats : cliquez sur le patient, motif « Dépôt de résultats », payant ou gratuit.', 'En fin de parcours (« Sortie : formalités »), glissez le patient sur « Sortie ».']},
-    medecin:{t:'Consultation', e:['Cliquez sur le patient puis « Prendre en charge » quand vous l\'appelez : votre temps de consultation est mesuré.', 'Examen : glissez-le sur le laboratoire ou l\'imagerie et cochez le ou les examens (seul le titre est affiché).', 'Hospitalisation : glissez-le sur « Hospitalisation » et choisissez un lit libre.', 'Sinon, renvoyez-le à l\'admission pour la sortie. Examen dans un autre établissement : « Examen à l\'extérieur ».']},
+    enrolement:{t:"Créer un patient (enrôlement)", e:['Dans votre case Enrôlement, cliquez sur « Nouveau patient (fiche) » et remplissez la fiche du patient.', '« Enregistrer et générer le QR code » : le patient part aussitôt à la caisse ; imprimez son badge.', 'Urgence sans identité : écrivez un nom provisoire dans « Sans fiche » et cliquez sur sa catégorie ; complétez la fiche plus tard.', 'En fin de parcours, vous enregistrez aussi la sortie.']},   // AJOUTE 0.9.8 (MODIFIE refonte)
+    caisse:{t:'Caisse', e:['Votre salle est la Caisse : cliquez sur le patient, cochez les lignes de sa facture, choisissez le mode de paiement et encaissez. Un reçu est imprimé à chaque paiement.', 'Le service concerné est prévenu du paiement ; envoyez ensuite le patient vers lui.', 'Annulation d\'un paiement : demande avec motif, validée par le DAF. En fin de journée : « Clôture de caisse ».']},   // AJOUTE 0.9.8
+    infirmier:{t:'Infirmier', e:['Salle « Prise des paramètres » : cliquez sur le patient, « Prendre les paramètres » (tension, pouls, température, poids…), puis envoyez-le au médecin.', 'Onglet « Lits » : lits libres et occupés de votre service.', 'Patients hospitalisés : paramètres et ordonnance du médecin dans la fiche du patient.']},   // AJOUTE 0.9.8 (MODIFIE 0.9.8 étape 2)
+    accueil:null, admission:null,   // MODIFIE 0.9.8 (refonte) : anciens postes, même aide que l'enrôlement (voir plus bas)
+    medecin:{t:'Consultation', e:['Cliquez sur le patient puis « Prendre en charge » quand vous l\'appelez : votre temps de consultation est mesuré.', '« Dossier médical » : paramètres pris par l\'infirmier, antécédents, consultation, dictaphone, ordonnance imprimable et résultats d\'examens.', 'Examen : glissez-le sur le laboratoire ou l\'imagerie et cochez le ou les examens (seul le titre est affiché).', 'Hospitalisation : glissez-le sur « Hospitalisation » et choisissez un lit libre.', 'Sinon, renvoyez-le à l\'admission pour la sortie. Examen dans un autre établissement : « Examen à l\'extérieur ».']},   // MODIFIE 0.9.8 étape 2 : dossier médical
     secretaire:{t:'Secrétariat médical', e:['Vous voyez la même salle d\'attente que le médecin.', 'Cliquez sur un patient pour voir depuis quand il attend et d\'où il vient.']},
-    examen:{t:'Examens', e:['Passez la souris sur le patient : le titre de l\'examen demandé s\'affiche (aussi sous le bonhomme).', 'Examen terminé : glissez le patient sur la consultation du médecin.']},
-    hospit:{t:'Hospitalisation et lits', e:['Onglet « Lits » : lits libres et occupés de chaque unité.', 'Cliquez sur un patient puis « Changer de lit » si besoin.', 'Pharmacie : glissez-le vers la pharmacie, il garde son lit.', 'Sortie : glissez-le vers l\'admission (formalités), son lit est libéré.']},
-    pharma:{t:'Pharmacie', e:['Le patient arrive avec son lit d\'hospitalisation indiqué sous le bonhomme.', 'Médicaments délivrés : glissez-le vers l\'hospitalisation ou l\'admission.']}
+    examen:{t:'Examens', e:['Passez la souris sur le patient : le titre de l\'examen demandé s\'affiche (aussi sous le bonhomme).', 'Examen terminé : cliquez sur le patient, « Saisir les résultats » (résultat, compte rendu, fichier PDF ou image de 2 Mo au plus) : le médecin prescripteur les reçoit.', 'Puis glissez le patient sur la consultation du médecin.']},   // MODIFIE 0.9.8 étape 2 : résultats
+    hospit:{t:'Hospitalisation et lits', e:['Onglet « Lits » : lits libres et occupés de chaque unité.', 'Cliquez sur un patient puis « Changer de lit » si besoin.', 'Pharmacie : glissez-le vers la pharmacie, il garde son lit.', 'Sortie : glissez-le vers l\'enrôlement (formalités), son lit est libéré.']},   // MODIFIE 0.9.8 (refonte)
+    pharma:{t:'Pharmacie', e:['Le patient arrive avec son lit d\'hospitalisation indiqué sous le bonhomme.', 'Médicaments délivrés : glissez-le vers l\'hospitalisation ou l\'enrôlement.']},   // MODIFIE 0.9.8 (refonte) ; MODIFIE 1.0 : virgule
+    kine:{t:'Kinésithérapie', e:['Votre salle est « Kinésithérapie » : le patient arrive avec la prescription du médecin (zone, nombre de séances).', 'Cliquez sur le patient, « Prendre en charge », puis « Dossier de kinésithérapie » : renseignements du médecin (lecture seule), bilan initial, séances, bilan de fin.', 'Le bilan initial et le bilan de fin partent au médecin prescripteur.', 'Menu « Kinésithérapie » : vos patients suivis, séance au lit pour un patient hospitalisé.', 'Menu « Rendez-vous » : planning de vos séances.']},   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+    psy:{t:'Psychologie', e:['Votre salle est « Psychologie » : le patient vient orienté par le médecin ou directement de l\'enrôlement.', 'Cliquez sur le patient, « Prendre en charge », puis « Dossier psychologique » : entretien initial, risque suicidaire (obligatoire), séances, synthèse au médecin.', 'Vos notes de séance ne sont lues que par vous ; le médecin reçoit seulement la synthèse.', 'Risque suicidaire élevé : le médecin est alerté tout de suite.', 'Menu « Psychologie » : vos patients suivis ; menu « Rendez-vous » : votre planning.']}   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
   };
+  GUIDE_ROLE.accueil = GUIDE_ROLE.admission = GUIDE_ROLE.enrolement;   // AJOUTE 0.9.8 (refonte) : anciens comptes Accueil et Admission = enrôlement
   var aide0 = window.aide;
   window.aide = function(){
     if(!USER || !estPP()) return aide0.apply(this, arguments);
@@ -1275,7 +1314,10 @@
     return r;
   };
   /* Outils partagés avec le module Paie et congés */
-  PP.fb = firebasePP; PP.hop = hopId; PP.cle = function(){ return cfg().cle; }; PP.local = estDemo;
+  /* AJOUTE 0.9.8 : fonctions internes pour enrolement.js et caisse.js */
+  PP.I = {ST:ST, cfg:cfg, salles:salles, salle:salle, nomSalle:nomSalle, typeDe:typeDe, mesSalles:mesSalles, peutAgir:peutAgir, etapeCourante:etapeCourante, ecrire:ecrire, numeroter:numeroter,
+    journalPP:journalPP, redessiner:redessiner, bonhomme:bonhomme, catDe:catDe, duree:duree, heure:heure, jourDe:jourDe, maintenant:maintenant, uidPP:uidPP, salleAdm:salleAdm, gestion:gestion, estLocal:estLocal, noterSalles:noterSalles};
+  PP.fb = firebasePP; PP.hop = hopId; PP.cle = function(){ return cfg().cle; }; PP.local = estLocal;
   /* Version affichée */
   try{ var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION; }catch(e){}
   /* Session rouverte après actualisation sur la page Parcours patient (ou pour un poste du parcours) */

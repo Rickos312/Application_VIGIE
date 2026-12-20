@@ -1,4 +1,6 @@
-# La clé « apiKey » de la configuration web Firebase est publique par conception
+# La clé « apiKey » de la configuration web Firebase est publique par conception.
+# 0.9.3 : elle n'est plus dans le code (fichier .env du serveur) ; l'ancienne clé reste
+# autorisée car elle figure dans l'historique Git.
 # (elle identifie le projet ; la protection vient des règles Firestore et d'App Check).
 [extend]
 useDefault = true

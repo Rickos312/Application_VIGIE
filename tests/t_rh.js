@@ -5,8 +5,8 @@ const log = [], ok = (t, v) => log.push((v ? 'OK   ' : 'ÉCHEC ') + t);
 async function calme(page){ await page.evaluate(() => { try{ S.tutos = S.tutos || {}; if(USER) S.tutos[USER.login] = {vu:true, masquer:true}; }catch(e){} closeM(); }); await page.waitForTimeout(1700); await page.evaluate(() => closeM()); }
 async function connecter(page, hop, login, mdp){
   await page.evaluate(() => vLogin()); await page.waitForTimeout(200);
-  await page.evaluate(a => { document.getElementById('lg_h').value = a[0]; document.getElementById('lg_u').value = a[1]; document.getElementById('lg_p').value = a[2]; connexion(); }, [hop, login, mdp]);
-  await page.waitForTimeout(2500); await calme(page);
+  await page.evaluate(a => { document.getElementById('lg_h').value = a[0]; document.getElementById('lg_u').value = a[1]; document.getElementById('lg_p').value = a[2]; connexion(); }, [hop, login, H.mdpActuel(mdp)]);   // MODIFIE 0.9.5 : mot de passe choisi si déjà changé
+  await page.waitForTimeout(2500); const n = await H.mdpPerso(page); if(n) H.CHANGES[mdp] = n; await calme(page);   // AJOUTE 0.9.5 : changement obligatoire du mot de passe provisoire
 }
 (async () => {
   const srv = await H.serveur(DIR, PORT), url = 'http://localhost:' + PORT + '/';
@@ -15,14 +15,14 @@ async function connecter(page, hop, login, mdp){
   const A = await H.ordinateur(browser, 'admin', url);
   await A.evaluate(h => { W = null; vCreer(); const v = (id, x) => { document.getElementById(id).value = x; }; v('w_nom', h); v('w_dg', 'Dr Paul MBA'); v('w_mdp', 'Secret-VIGIE-2026'); v('w_mdp2', 'Secret-VIGIE-2026'); v('w_adm', 'Mme Claire OBAME'); wEtape(1); }, HOP);
   await A.waitForTimeout(300);
-  await A.evaluate(() => { W.comptes.forEach(c => { if(c.role === 'drh') c.nom = 'Mme Rose ELLA'; if(c.role === 'chef' && /SAU/.test(c.svc)) c.nom = 'Dr Jean NDONG'; }); wEtape(1); });
+  await A.evaluate(() => { CPT.wAjouter('rh', 'Mme Rose ELLA'); CPT.wAjouter('major', 'M. Jean NDONG', {svc:'Urgences'}); wEtape(1);   /* MODIFIE 0.9.8 : comptes en arborescence ; le major remplace le chef de service (on n'en crée plus) */ });
   await A.waitForTimeout(300);
-  await A.evaluate(() => { wTerminer(); choisirFormule('an1'); payer(); }); await A.waitForTimeout(2600);
+  await A.evaluate(() => { wTerminer();   /* MODIFIE 0.9.8 : plus de formule ni de paiement (SUPPRIME : choisirFormule('an1'); payer();) */ }); await A.waitForTimeout(2600);
   const mdp = await A.evaluate(() => MDP_PROVISOIRES.slice());
   await A.evaluate(() => entrerDG()); await A.waitForTimeout(1200); await A.evaluate(() => { MDP_PROVISOIRES = []; closeM(); }); await calme(A);
   // le personnel (comme un import par la RH)
   const pids = await A.evaluate(() => {
-    const sv = S.services.find(s => /SAU/.test(s.nom)) || S.services[0];
+    const sv = S.services.find(s => /Urgences/.test(s.nom)) || S.services[0];
     const L = [['MOUSSAVOU', 'Prisca', 'F', 'Infirmier·ère interne'], ['NZÉ', 'Landry', 'H', 'Médecin interne'], ['ONDO', 'Ulrich', 'H', 'Brancardier·ère']];
     const ids = L.map((x, i) => { const p = {id:'t' + i, nom:x[0], prenom:x[1], sexe:x[2], fonction:x[3], categorie:'paramedical', serviceId:sv.id, matricule:'PMB-50' + i, equipe:'eqA', debutValidite:'2025-01-06', finValidite:'2027-12-31'}; S.personnel.push(p); return p.id; });
     save(); return ids;
@@ -96,19 +96,19 @@ async function connecter(page, hop, login, mdp){
   ok('Bulletin imprimable ouvert (net à payer affiché)', (await win.content()).includes('407 163') && (await win.content()).includes('SALAIRE BRUT'));
   await win.screenshot({path: OUT + '/r_bulletin.png', fullPage:true});
   await win.close();
-  // congés : le chef de service fait une demande, la RH valide
-  const C = await H.ordinateur(browser, 'chef', url);
-  const chef = mdp.find(x => /^chef/.test(x.login));
+  // congés : le major fait une demande, la RH valide (MODIFIE 0.9.8 : on ne crée plus de chef de service)
+  const C = await H.ordinateur(browser, 'major', url);
+  const chef = mdp.find(x => /^major/.test(x.login));
   await connecter(C, HOP, chef.login, chef.mdp);
   const menuC = await C.$$eval('#nav button', b => b.map(x => x.textContent.trim()));
-  ok('Menu du chef de service : Congés oui, Paie non', menuC.includes('Congés') && !menuC.includes('Paie'));
+  ok('Menu du major : Congés oui, Paie non', menuC.includes('Congés') && !menuC.includes('Paie'));
   await C.evaluate(() => { go('conges'); RH.cvue('nouvelle'); }); await C.waitForTimeout(400);
   const persChef = await C.$$eval('#rc_p option', o => o.length - 1);
   await C.selectOption('#rc_p', pids[0]);
   await C.evaluate(() => { const d = new Date(); const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); const a = new Date(d.getTime() + 864e5 * 7); let b = new Date(a); b.setDate(b.getDate() + 3); document.getElementById('rc_du').value = f(a); document.getElementById('rc_au').value = f(b); RH.majJours(); });
   const info = await C.locator('#rc_info').textContent();
   await C.click('button:has-text("Envoyer la demande aux RH")'); await C.waitForTimeout(2500);
-  ok('Le chef voit ' + persChef + ' personnes de son service et envoie la demande (' + info.split('.')[0] + ')', persChef >= 3 && await C.evaluate(() => S.conges.length === 1));
+  ok('Le major voit ' + persChef + ' personnes de son service et envoie la demande (' + info.split('.')[0] + ')', persChef >= 3 && await C.evaluate(() => S.conges.length === 1));
   await R.waitForTimeout(16000); // synchronisation (toutes les 15 s)
   await R.evaluate(() => { closeM(); go('conges'); RH.cvue('demandes'); }); await R.waitForTimeout(500);
   ok('La RH reçoit la demande', await R.locator('button:has-text("Valider")').count() === 1);
@@ -133,7 +133,7 @@ async function connecter(page, hop, login, mdp){
   await R.reload(); await R.waitForTimeout(2000);
   ok('RH après actualisation : ' + await R.evaluate(() => USER ? USER.role + ' sur ' + VIEW : 'déconnecté'), await R.evaluate(() => USER && VIEW === 'paie'));
   await A.evaluate(() => { closeM(); go('paie'); }); await A.waitForTimeout(800);
-  ok('L\'administrateur a la page Paie', await A.locator('.pp-tabs button:has-text("Bulletins du mois")').count() === 1);
+  ok('L\'administrateur n\'a pas la page Paie (0.9.5)', await A.locator('.pp-tabs button:has-text("Bulletins du mois")').count() === 0 && await A.evaluate(() => VIEW !== 'paie'));   // MODIFIE 0.9.5 : plus de Paie pour l'administrateur
   await R.evaluate(() => { closeM(); aide(); }); await R.waitForTimeout(200);
   ok('Aide RH : thème paie', await R.locator('#modal summary:has-text("Préparer la paie")').count() === 1);
   const err = [].concat(A.erreurs, R.erreurs, C.erreurs);

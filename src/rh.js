@@ -118,7 +118,8 @@
     var p = pers(sortie.pid), eq = p && typeof equipeDe === 'function' ? equipeDe(p) : null, normal = eq ? eq.duree * 60 : 480;
     var m = jourDe(e.ts).slice(0, 7), H = heures(); H[m] = H[m] || {};
     var h = H[m][sortie.pid] = H[m][sortie.pid] || {trav:0, hs:0, postes:0};
-    h.trav += min; h.hs += Math.max(0, min - normal); h.postes++;
+    var delai = S.settings && S.settings.delaiSup !== undefined ? +S.settings.delaiSup : 30;   // AJOUTE 0.9.5 : délai avant heures sup (Paramètres)
+    h.trav += min; h.hs += (min - normal >= delai ? min - normal : 0); h.postes++;   // MODIFIE 0.9.5 : heures sup comptées depuis la fin des heures, une fois le délai passé (avant : dès la fin des heures)
     var mois = Object.keys(H).sort(); while(mois.length > 14) delete H[mois.shift()];
   }
   var saveRH0 = window.save;

@@ -1,0 +1,9 @@
+{
+  "name": "vigie-demo",
+  "private": true,
+  "type": "module",
+  "description": "VIGIE 1.0 - démonstration en ligne (Netlify) : données fictives partagées entre les postes",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.13"
+  }
+}

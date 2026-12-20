@@ -4,6 +4,7 @@ const X = n => `<img src=x onerror="window.__xss=(window.__xss||[]).concat('${n}
   const srv = await H.serveur(process.argv[2], 8152), url = 'http://localhost:8152/';
   const browser = await H.chromium.launch();
   const A = await H.ordinateur(browser, 'xss2', url);
+  await H.donneesTest(A);   // AJOUTE 0.9.5 : plus d'hôpital de démonstration
   // témoin : vérifier que le détecteur fonctionne
   await A.evaluate(x => { const d = document.createElement('div'); d.innerHTML = x; document.body.appendChild(d); }, X('temoin'));
   await A.waitForTimeout(300);

@@ -1,0 +1,4 @@
+{
+  // AJOUTE 0.9.5 : extension qui colore en rouge les parties de sécurité
+  "recommendations": ["fabiospampinato.vscode-highlight"]
+}

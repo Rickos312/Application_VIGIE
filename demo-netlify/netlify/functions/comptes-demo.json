@@ -1,0 +1,186 @@
+{
+ "hopital": "Clinique VIGIE Démo",
+ "mdp": "VigieDemo2026",
+ "comptes": [
+  {
+   "login": "admin",
+   "nom": "Mme Claire OBAME",
+   "role": "admin",
+   "ordre": ""
+  },
+  {
+   "login": "dg",
+   "nom": "Dr Paul MBA",
+   "role": "dg",
+   "ordre": ""
+  },
+  {
+   "login": "enrolement",
+   "nom": "Mme Prisca OBAME",
+   "role": "enrolement",
+   "ordre": ""
+  },
+  {
+   "login": "caisse",
+   "nom": "M. Landry NZE",
+   "role": "caisse",
+   "ordre": ""
+  },
+  {
+   "login": "dr.mintsa",
+   "nom": "Dr Sylvie MINTSA",
+   "role": "medecin",
+   "ordre": "GAB-1234"
+  },
+  {
+   "login": "dr.nze",
+   "nom": "Pr Alain NZE",
+   "role": "medecin",
+   "ordre": "GAB-0042"
+  },
+  {
+   "login": "infirmier",
+   "nom": "Mme Rose ONDO",
+   "role": "infirmier",
+   "ordre": ""
+  },
+  {
+   "login": "labo.sang",
+   "nom": "Mme Annick ELLA",
+   "role": "examen",
+   "ordre": ""
+  },
+  {
+   "login": "radiologie",
+   "nom": "M. Serge MOUELE",
+   "role": "examen",
+   "ordre": ""
+  },
+  {
+   "login": "hospit",
+   "nom": "M. Rodrigue MBOUMBA",
+   "role": "hospit",
+   "ordre": ""
+  },
+  {
+   "login": "pharmacie",
+   "nom": "M. Joël BIYOGHE",
+   "role": "pharma",
+   "ordre": ""
+  },
+  {
+   "login": "daf",
+   "nom": "Mme Nadège MOUSSAVOU",
+   "role": "daf",
+   "ordre": ""
+  },
+  {
+   "login": "facturation",
+   "nom": "Mme Nadège KOUMBA",
+   "role": "facturation",
+   "ordre": ""
+  },
+  {
+   "login": "major.urgences",
+   "nom": "Mme Pélagie MOUNDOUNGA",
+   "role": "major",
+   "ordre": ""
+  },
+  {
+   "login": "brancardier",
+   "nom": "M. Patrick MOUGOLA",
+   "role": "brancardier",
+   "ordre": ""
+  },
+  {
+   "login": "ambulancier",
+   "nom": "M. Jean-Noël KOMBILA",
+   "role": "ambulancier",
+   "ordre": ""
+  },
+  {
+   "login": "dt",
+   "nom": "M. Rodrigue OBIANG",
+   "role": "chq_dt",
+   "ordre": ""
+  },
+  {
+   "login": "plombier",
+   "nom": "M. Firmin ONDO",
+   "role": "chq_plomb",
+   "ordre": ""
+  },
+  {
+   "login": "electricien",
+   "nom": "M. Steeve BIYOGO",
+   "role": "chq_elec",
+   "ordre": ""
+  },
+  {
+   "login": "informaticien",
+   "nom": "Mlle Nadia MOUSSAVOU",
+   "role": "chq_info",
+   "ordre": ""
+  },
+  {
+   "login": "frigoriste",
+   "nom": "M. Arsène NDONG",
+   "role": "chq_froid",
+   "ordre": ""
+  },
+  {
+   "login": "surface",
+   "nom": "Mme Odette FOGA",
+   "role": "chq_surface",
+   "ordre": ""
+  },
+  {
+   "login": "rh",
+   "nom": "Mme Josiane NGOUA",
+   "role": "drh",
+   "ordre": ""
+  },
+  {
+   "login": "adm.comptable",
+   "nom": "M. Fabrice LEYOUBOU",
+   "role": "adm_autre",
+   "ordre": ""
+  },
+  {
+   "login": "parcours.secretaire",
+   "nom": "Mme Estelle BOUSSAMBA",
+   "role": "pp_autre",
+   "ordre": ""
+  },
+  {
+   "login": "scanner",
+   "nom": "M. Cédric NZIENGUI",
+   "role": "examen",
+   "ordre": ""
+  },
+  {
+   "login": "irm",
+   "nom": "Mme Clarisse IVANGA",
+   "role": "examen",
+   "ordre": ""
+  },
+  {
+   "login": "chq.agent",
+   "nom": "Mme Odile MBADINGA",
+   "role": "chq_autre",
+   "ordre": ""
+  },
+  {
+   "login": "kine",
+   "nom": "M. Kevin MAGANGA",
+   "role": "kine",
+   "ordre": ""
+  },
+  {
+   "login": "psy",
+   "nom": "Mme Laure NZOGHE",
+   "role": "psy",
+   "ordre": ""
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+{
+  // AJOUTE 0.9.5 : couleurs du code de VIGIE dans VS Code (demande ERGI SYSTEMS NUMERIC)
+  // commentaires en VERT, code en GRIS, sécurité en ROUGE
+  "editor.tokenColorCustomizations": {
+    "textMateRules": [
+      // code en gris (mots-clés, variables, fonctions, chaînes, nombres, ponctuation)
+      { "scope": ["source", "keyword", "storage", "entity", "variable", "support", "constant", "string", "punctuation", "meta", "markup"], "settings": { "foreground": "#9AA3AD", "fontStyle": "" } },
+      // commentaires en vert (placés après le gris pour être prioritaires)
+      { "scope": ["comment", "punctuation.definition.comment"], "settings": { "foreground": "#3FBF6F" } }
+    ]
+  },
+  // sécurité en rouge : extension « Highlight » (fabiospampinato.vscode-highlight, recommandée dans extensions.json)
+  "highlight.regexes": {
+    // ligne qui contient un mot de sécurité (mot de passe, jeton, blocage, droits…)
+    "(^.*(?:SÉCURITÉ|mot de passe|\\bmdp\\b|hacherMdp|verifMdp|mdpProvisoire|pbkdf2|PBKDF2|\\bjeton\\b|csrf|CSRF|Content-Security-Policy|bloque|blocage|lectureSeule|vueAutorisee|autoris).*$)": {
+      "filterFileRegex": ".*\\.(js|py|html)$",
+      "decorations": [{ "color": "#FF5A5A" }]
+    },
+    // fichiers entièrement consacrés à la sécurité : tout en rouge
+    "(^.+$)": {
+      "filterFileRegex": ".*(secu\\.js|vigie-auth\\.js|firestore\\.rules)$",
+      "decorations": [{ "color": "#FF5A5A" }]
+    }
+  }
+}

@@ -18,6 +18,7 @@
    - blocage par compte (5 échecs, puis 30 s doublé jusqu'à 15 min) et par
      adresse IP (30 échecs en 15 min → 15 min) ;
    - hôpital suspendu par ERGI : aucun jeton ;
+   - 0.9.5 : hôpital en attente de validation ERGI : jeton pour l'administrateur seulement ;
    - inscription : preuve de travail (bloque les scripts en masse),
      3 inscriptions par heure et par IP, données vérifiées (taille, comptes,
      mots de passe hachés), impossible d'écraser un hôpital existant,
@@ -33,26 +34,40 @@ const CONFIG = path.join(DATA, 'config.json');
 const ECHECS = path.join(DATA, 'echecs-auth.json');
 const JOURNAL = path.join(DATA, 'auth.log');
 const PORT = +process.env.VIGIE_AUTH_PORT || 8740;
+// 127.0.0.1 par défaut ; 0.0.0.0 dans le conteneur Docker (le port n'est jamais publié sur Internet, seul Caddy y accède)
+const HOTE = process.env.VIGIE_AUTH_HOTE || '127.0.0.1';
 const BITS = 18;                                  // preuve de travail : environ 260 000 essais
 const TAILLE_MAX = 900 * 1024;                    // Firestore : 1 Mio par document
 const ROLE_OK = /^[a-z_]{2,24}$/, LOGIN_OK = /^[a-z0-9._-]{1,40}$/, HOP_OK = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 function lireJSON(f, d){ try{ return JSON.parse(fs.readFileSync(f, 'utf8')); }catch(e){ return d; } }
 function ecrireJSON(f, o){ const t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify(o), {mode:0o600}); fs.renameSync(t, f); }
+/* Réglages par variables d'environnement (Docker) : ils complètent data/config.json */
+function reglagesEnv(c){
+  const e = process.env;
+  if(e.VIGIE_ORIGINES) c.originesVigie = e.VIGIE_ORIGINES.split(',').map(x => x.trim().replace(/\/+$/, '')).filter(Boolean);
+  if(e.VIGIE_DERRIERE_PROXY) c.derriereProxy = /^(1|true|oui)$/i.test(e.VIGIE_DERRIERE_PROXY);
+  if(e.VIGIE_CLE_SERVICE) c.cleServiceFirebase = e.VIGIE_CLE_SERVICE;
+  return c;
+}
 function config(){
   const c = lireJSON(CONFIG, {});
   if(!c.cleDefi){ c.cleDefi = crypto.randomBytes(32).toString('hex'); fs.mkdirSync(DATA, {recursive:true, mode:0o700}); ecrireJSON(CONFIG, c); }
-  return c;
+  return reglagesEnv(c);
 }
 function journal(o){ try{ fs.appendFileSync(JOURNAL, JSON.stringify(Object.assign({t:new Date().toISOString()}, o)) + '\n', {mode:0o600}); }catch(e){} }
 function egal(a, b){ const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
 function normaliser(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 
 /* ---------- mots de passe VIGIE (identiques à l'application) ---------- */
-function verifier(c, mdp){
+// MODIFIE 0.9.6 (SÉCURITÉ / montée en charge) : vérification asynchrone. Avant : pbkdf2Sync bloquait tout le service
+// pendant ~50 à 100 ms par connexion (au plus 10 à 20 connexions par seconde, les autres demandes en attente).
+// Maintenant le calcul se fait dans les fils de calcul de Node (UV_THREADPOOL_SIZE) sur tous les processeurs.
+const pbkdf2 = require('util').promisify(crypto.pbkdf2);   // AJOUTE 0.9.6 : version asynchrone
+async function verifier(c, mdp){   // MODIFIE 0.9.6 : async
   if(!c || !c.mdp || !c.sel) return false;                       // compte sans mot de passe : refusé
   mdp = String(mdp == null ? '' : mdp);
-  if(c.kdf === 'p2') return egal(crypto.pbkdf2Sync(mdp, Buffer.from(c.sel, 'hex'), +c.it || 310000, 32, 'sha256').toString('hex'), c.mdp);
+  if(c.kdf === 'p2') return egal((await pbkdf2(mdp, Buffer.from(c.sel, 'hex'), +c.it || 310000, 32, 'sha256')).toString('hex'), c.mdp);   // MODIFIE 0.9.6 : avant pbkdf2Sync
   return egal(crypto.createHash('sha256').update(c.sel + '|' + mdp, 'utf8').digest('hex'), c.mdp);  // ancien format (0.9)
 }
 
@@ -170,15 +185,17 @@ async function connexion(req, res, h, ip){
   if(!doc || doc.supprime || typeof doc.donnees !== 'string') return envoyer(res, 404, {erreur:'Hôpital inconnu en ligne.', inconnu:true}, h);
   let S; try{ S = JSON.parse(doc.donnees); }catch(e){ return envoyer(res, 500, {erreur:'Données illisibles.'}, h); }
   const c = (S.comptes || []).find(x => x && x.login === login);
-  const ok = c && c.actif !== false && verifier(c, b.mdp);
+  const ok = c && c.actif !== false && await verifier(c, b.mdp);   // MODIFIE 0.9.6 : await
   if(!ok){
-    if(!c) verifier({mdp:'0'.repeat(64), sel:'0'.repeat(32), kdf:'p2', it:310000}, b.mdp);   // même durée de réponse
+    if(!c) await verifier({mdp:'0'.repeat(64), sel:'0'.repeat(32), kdf:'p2', it:310000}, b.mdp);   // même durée de réponse   // MODIFIE 0.9.6 : await
     echec(k, ip); journal({ev:'échec', hop, login, ip});
     await PAUSE(300 + Math.floor(Math.random() * 300));
     return envoyer(res, 401, {erreur:'Identifiant ou mot de passe incorrect.'}, h);
   }
   const ergi = await base().lit('ergi_hopitaux', hop);
   if(ergi && ergi.statut === 'suspendu'){ journal({ev:'refus suspendu', hop, login, ip}); return envoyer(res, 403, {erreur:"L'accès de votre établissement est suspendu.", suspendu:true, motif:ergi.motif || ''}, h); }
+  // AJOUTE 0.9.5 (SÉCURITÉ) : hôpital en attente de validation ERGI : seul l'administrateur reçoit un jeton
+  if(ergi && ergi.statut === 'en_attente' && c.role !== 'admin'){ journal({ev:'refus en attente', hop, login, ip}); return envoyer(res, 403, {erreur:"Votre hôpital sera activé après validation par ERGI SYSTEMS NUMERIC. En attendant, seul l'administrateur peut se connecter.", attente:true}, h); }
   reussite(k);
   const jeton = await base().jeton(hop + ':' + login, {hop, role:String(c.role)});
   journal({ev:'connexion', hop, login, ip});
@@ -195,7 +212,7 @@ async function inscription(req, res, h, ip){
   const S = verifierDonnees(hop, b.donnees);
   if(typeof S === 'string') return envoyer(res, 400, {erreur:S}, h);
   const c = S.comptes.find(x => x.login === login);
-  if(!c || !verifier(c, b.mdp)) return envoyer(res, 401, {erreur:'Identifiant ou mot de passe incorrect.'}, h);
+  if(!c || !(await verifier(c, b.mdp))) return envoyer(res, 401, {erreur:'Identifiant ou mot de passe incorrect.'}, h);
   const maj = new Date().toISOString();
   const cree = await base().creeSiAbsent('hopitaux', hop, {nom:S.etab.nom, maj, taille:b.donnees.length, donnees:b.donnees}, true);
   if(!cree) return envoyer(res, 409, {erreur:'Un hôpital porte déjà ce nom en ligne. Connectez-vous avec un compte de cet hôpital.', existe:true}, h);
@@ -225,7 +242,7 @@ function serveur(opts){
       journal({ev:'erreur', url, msg:e.message, ip});
       return envoyer(res, e.message === 'trop gros' ? 413 : 500, {erreur:'Erreur du service.'}, h);
     }
-  }).listen(opts.port || PORT, '127.0.0.1', () => { if(!opts.silencieux) console.log("Service d'authentification VIGIE : http://127.0.0.1:" + (opts.port || PORT)); });
+  }).listen(opts.port || PORT, opts.hote || HOTE, () => { if(!opts.silencieux) console.log("Service d'authentification VIGIE : http://" + (opts.hote || HOTE) + ':' + (opts.port || PORT)); });
 }
 
 if(require.main === module) serveur();

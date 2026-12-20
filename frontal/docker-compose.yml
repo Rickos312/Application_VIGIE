@@ -1,0 +1,45 @@
+# =====================================================================
+#  FRONTAL du VPS ERGI (HAProxy) - projet Docker a part : "frontal"
+#  ERGI SYSTEMS NUMERIC
+#
+#  N'appartient ni a MbIA ni a VIGIE. Installe une seule fois dans /opt/frontal
+#  par installer-frontal.sh (voir DEPLOIEMENT.md, etape 5).
+#  Reseaux :
+#    frontal-mbia   frontal <-> Caddy de MbIA   (MbIA seulement)
+#    frontal-vigie  frontal <-> Caddy de VIGIE  (VIGIE seulement)
+#  MbIA et VIGIE ne sont jamais sur le meme reseau.
+# =====================================================================
+name: frontal                                  # projet Docker independant des deux applications
+
+services:
+  haproxy:
+    image: haproxy:3.0-alpine                  # version figee
+    container_name: frontal-haproxy
+    restart: unless-stopped                    # redemarre seul (panne, redemarrage du serveur)
+    ports:
+      - "80:80"                                # le frontal est le seul a recevoir le port 80 du serveur
+      - "443:443"                              # et le port 443
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0" # autorise HAProxy (sans root) a ecouter sur 80/443 dans son conteneur
+    environment:
+      MBIA_CADDY: ${MBIA_CADDY:-mbia-caddy-1}  # nom du conteneur Caddy de MbIA (fichier .env)
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro   # aiguillage (lecture seule)
+      - ./sni.map:/usr/local/etc/haproxy/sni.map:ro           # adresses HTTPS -> application
+      - ./http.map:/usr/local/etc/haproxy/http.map:ro         # adresses HTTP  -> application
+    read_only: true                            # systeme de fichiers en lecture seule
+    cap_drop: [ALL]                            # aucun privilege Linux
+    security_opt: ["no-new-privileges:true"]
+    deploy: { resources: { limits: { memory: 128m } } }
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    networks: [frontal-mbia, frontal-vigie]    # voit uniquement le Caddy de chaque application
+
+networks:
+  frontal-mbia:                                # lien avec le Caddy de MbIA (et rien d'autre de MbIA)
+    name: frontal-mbia
+    external: true
+  frontal-vigie:                               # lien avec le Caddy de VIGIE (et rien d'autre de VIGIE)
+    name: frontal-vigie
+    external: true
