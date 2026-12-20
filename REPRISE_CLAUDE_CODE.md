@@ -94,6 +94,7 @@ Tests : les 25 fichiers `tests/t_*.js` passent (14/12/2026 : `t_rdv` 31, `t_trai
 - Établissement « Clinique VIGIE Démo », mot de passe commun `VigieDemo2026`, comptes dans `demo-netlify/netlify/functions/comptes-demo.json`.
 - Remise en ligne après une modification de `src/` : `python3 outils/demo_netlify.py`, puis `node tests/demo_graine.js app` si la base de départ doit changer, puis déploiement du dossier `demo-netlify/`.
 - AJOUTE 1.0 : stocks de démonstration sur la démo en ligne sans remise à zéro : `node outils/demo_stock.js https://vigie-demo-ergi.netlify.app/`.
+- AJOUTE 1.0 (20/12/2026) : comptes kiné et psy sur la démo en ligne : `node outils/demo_kine_psy.js https://vigie-demo-ergi.netlify.app/`. Les tarifs enregistrés dans la base de la démo l'emportent sur `TARIFS_DEFAUT` : les tarifs psy conventionnés y ont été saisis par l'administrateur (Organisation > Tarifs, le 20/12/2026).
 
 ## Reste à faire
 
