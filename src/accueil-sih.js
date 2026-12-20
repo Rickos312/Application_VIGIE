@@ -15,7 +15,7 @@
 
     var ECRANS = [
       {img:1, ph:'p01', k:"Présentation globale du SIH", t:"Tout l'hôpital, sur une seule plateforme",
-       p:"Une plateforme unique pour le suivi des patients, la coordination des soins, la gestion des ressources humaines et le pilotage de la performance hospitalière."},
+       p:"Patients, soins, laboratoire, lits, facturation, personnel, maintenance et direction : tous les services de l'hôpital partagent les mêmes informations, en temps réel."},
       {img:8, ph:'p08', k:"Parcours du patient", t:"Chaque patient suivi, de l'accueil à la sortie",
        p:"Enrôlement, bracelet, admission, consultation, examens, hospitalisation, pharmacie, sortie : chaque étape est horodatée et les temps d'attente trop longs passent en alerte."},
       {img:5, ph:'dpi', k:"Dossier patient informatisé", t:"Le dossier médical, complet et partagé",
@@ -47,7 +47,7 @@
       var e = ECRANS[I];
       return '<div class="landing sih">' +
         '<header class="sih-top">' + logoVigie(56) +
-          '<div class="sih-id"><b>Système d\'Information Hospitalier (SIH)</b><small>Système intégré de gestion hospitalière</small></div>' +
+          '<div class="sih-id"><b>Système d\'Information Hospitalier (SIH)</b><small>Système intégré de gestion hospitalière</small><span class="sih-desc">Une plateforme unique pour le suivi des patients, la coordination des soins, la gestion des ressources humaines et le pilotage de la performance hospitalière.</span></div>' +
           '<span class="sp"></span>' +
           '<button class="btn" onclick="vLogin()">Se connecter</button><button class="btn pri" onclick="vCreer()">Créer mon hôpital</button>' +
         '</header>' +
