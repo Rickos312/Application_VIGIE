@@ -63,7 +63,7 @@
             ECRANS.map(function(x, k){ return '<button class="' + (k === I ? 'on' : '') + '" onclick="SIH.voir(' + k + ')"><em>' + n2(k) + '</em>' + x.k + '</button>'; }).join('') +
           '</nav>' +
         '</main>' +
-        '<div class="copy sih-copy">SIH · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés</div>' +
+        '<div class="copy sih-copy">SIH · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés · <a class="lien-legal" href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a></div>' +
       '</div>';
     }
     function afficher(){
