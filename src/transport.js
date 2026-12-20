@@ -45,6 +45,7 @@
       if(t === 'caisse') return c.role === 'caisse';
       if(t === 'param') return c.role === 'infirmier';
       if(t === 'accueil' || t === 'admission') return c.role === 'enrolement';
+      if(sid === 'x:kine' || sid === 'x:psy') return c.role === (sid === 'x:kine' ? 'kine' : 'psy');   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : arrivée chez le kinésithérapeute ou le psychologue
       if(t === 'examen') return c.role === 'examen' && ((c.ex === 'img') === (sid === 'x:img'));
       if(t === 'consult'){ var s = I.salle(sid); return c.role === 'medecin' && (!c.spec || !s || s.spec === c.spec); }
       return false;

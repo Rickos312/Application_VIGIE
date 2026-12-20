@@ -6,6 +6,16 @@ VIGIE montre en temps réel ce qui se passe dans un établissement de santé : q
 
 > Version **1.0 – VIGIE 1** (18 décembre 2026), patch du parcours du patient : personne en charge, avance sur facture, renseignements cliniques au laboratoire, stocks de la pharmacie et du laboratoire, commandes validées par le DG. <!-- MODIFIE 1.0 (avant : Version 0.9.9, 16 décembre 2026, dossiers patients archivés et module de facturation) --> Dépôt propriété d'ERGI SYSTEMS NUMERIC, à garder privé sur GitHub. Toute diffusion doit être autorisée par la direction.
 
+## Ajout à la 1.0 : kinésithérapeute et psychologue dans le parcours du patient (20 décembre 2026)   <!-- AJOUTE 1.0 (kiné / psy, 20/12/2026) -->
+
+<!-- AJOUTE 1.0 (demande d'Eric du 20/12/2026) : module src/reeduc.js (nouveau) ; src/pp.js, src/caisse.js, src/comptes.js, src/transport.js, src/organisation.js, src/dossier.js, src/rdv.js ; test tests/t_kp.js -->
+- **Deux nouveaux postes du parcours** (comptes `kine` et `psy`, sous-comptes de « Parcours du patient ») et deux salles « Kinésithérapie » et « Psychologie » (type examen, activées par défaut, désactivables dans Organisation).   <!-- AJOUTE 1.0 -->
+- **Kinésithérapeute** : sur prescription du médecin (zone à traiter, nombre de séances), après paiement à la caisse. Dossier de kinésithérapie : renseignements du médecin en lecture seule (lecture tracée), bilan initial (douleur 0–10, force 0–5, mobilité, marche, objectifs, plan), séances (douleur avant / après), bilan de fin. Les bilans partent au médecin prescripteur (« Résultats reçus »). Séance au lit pour un patient hospitalisé, facturée.   <!-- AJOUTE 1.0 -->
+- **Psychologue** : accès par orientation du médecin **ou** direct (enrôlement, caisse). Entretien initial (risque suicidaire obligatoire, PHQ-9 et GAD-7 facultatifs), séances, synthèse au médecin. **Risque élevé : message urgent au médecin** (à tous les médecins en accès direct). Notes de séance lisibles par le seul psychologue.   <!-- AJOUTE 1.0 -->
+- **Tarifs** (F CFA, sans / avec CNAMGS) : bilan kiné 15 000 / 10 000, séance 10 000 / 7 000, séance au lit ou à domicile 15 000 / 10 000 ; psychologie (prise en charge CNAMGS 80 %) : première consultation 25 000, suivi 20 000, famille ou couple 30 000, bilan psychologique 40 000. Modifiables dans Organisation > Tarifs.   <!-- AJOUTE 1.0 -->
+- DG et DAF : menu **« Kinésithérapie et psychologie »** (chiffres sans nom de patient). Rendez-vous : le kiné et le psy ont leur planning. Rapports : services « Kinésithérapie » et « Psychologie ».   <!-- AJOUTE 1.0 -->
+- Guide pratique d'utilisation de la 1.0 : document Claude « VIGIE 1.0 – Guide pratique d'utilisation ». Scénario 5 de `SCENARIOS_VIGIE_1.0.md`. Test : `tests/t_kp.js` (46 contrôles).   <!-- AJOUTE 1.0 -->
+
 ## Nouveautés de la 1.0 – VIGIE 1 : patch du parcours du patient (18 décembre 2026)   <!-- AJOUTE 1.0 -->
 
 <!-- AJOUTE 1.0 (demande d'Eric du 18/12/2026) : modules src/stock.js (nouveau), src/enrolement.js, src/caisse.js, src/dossier.js, src/pp.js ; test tests/t_v1.js -->

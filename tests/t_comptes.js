@@ -30,7 +30,8 @@ async function connecter(page, login, mdp){
   ok('Plus d\'étape « Votre formule »', !e2.formule);
   await A.evaluate(() => CPT.wGrand('pp')); await A.waitForTimeout(200);
   const ss = await A.evaluate(() => [...document.querySelectorAll('#cpt_w .cpt-blk h4')].map(h => h.firstChild.textContent.trim()));
-  ok('Parcours du patient : 11 sous-comptes (' + ss.join(', ') + ')', ss.length === 11 && ss[0] === 'Bureau d\'enrôlement' && ss.includes('Brancardier') && ss[10] === 'Autre');
+  // SUPPRIME 1.0 (kiné/psy) : ok('Parcours du patient : 11 sous-comptes (' + ss.join(', ') + ')', ss.length === 11 && ss[0] === 'Bureau d\'enrôlement' && ss.includes('Brancardier') && ss[10] === 'Autre');
+  ok('Parcours du patient : 13 sous-comptes (' + ss.join(', ') + ')', ss.length === 13 && ss[0] === 'Bureau d\'enrôlement' && ss.includes('Brancardier') && ss.includes('Kinésithérapeute') && ss.includes('Psychologue') && ss[12] === 'Autre'); // MODIFIE 1.0 : + Kinésithérapeute et Psychologue
   await A.evaluate(() => CPT.wGrand('')); await A.waitForTimeout(100);
   ok('Bouton retour : les 3 grands comptes', await A.evaluate(() => document.querySelectorAll('#cpt_w .cpt-c').length === 3));
   // validations
@@ -129,7 +130,8 @@ async function connecter(page, login, mdp){
   const vb = await B.evaluate(() => ({u:USER && USER.role, v:VIEW, menu:[...document.querySelectorAll('#nav button')].map(b => b.textContent.trim())}));
   // SUPPRIME 0.9.9 : ok('DAF : Caisse et recettes, messagerie, interventions, rapports d\'activité (' + vb.menu.join(', ') + ')', vb.u === 'daf' && vb.v === 'fin' && vb.menu.length === 4 && vb.menu[2] === 'Interventions' && vb.menu[3] === 'Rapports d\'activité');   // MODIFIE 0.9.8 : page Caisse et recettes (caisse.js) ; MODIFIE 14/12/2026 : + Interventions (tickets.js) ; + Rapports d'activité (rapports.js, §3.4)
   // SUPPRIME 1.0 : même contrôle avec 6 menus (sans « Stocks et commandes »)
-  ok('DAF : Caisse et recettes, messagerie, interventions, rapports d\'activité, facturation, dossiers patients, stocks et commandes (' + vb.menu.join(', ') + ')', vb.u === 'daf' && vb.v === 'fin' && vb.menu.length === 7 && vb.menu[2] === 'Interventions' && vb.menu[3] === 'Rapports d\'activité' && vb.menu[4] === 'Facturation' && vb.menu[5] === 'Dossiers patients' && vb.menu[6] === 'Stocks et commandes');   // MODIFIE 1.0 : + Stocks et commandes (stock.js)   // MODIFIE 0.9.9 : + Facturation et Dossiers patients (archives.js)
+  // SUPPRIME 1.0 (kiné / psy) : contrôle à 7 menus du DAF (dernier : Stocks et commandes)
+  ok('DAF : Caisse et recettes, messagerie, interventions, rapports d\'activité, facturation, dossiers patients, stocks et commandes, kinésithérapie et psychologie (' + vb.menu.join(', ') + ')', vb.u === 'daf' && vb.v === 'fin' && vb.menu.length === 8 && vb.menu[2] === 'Interventions' && vb.menu[3] === 'Rapports d\'activité' && vb.menu[4] === 'Facturation' && vb.menu[5] === 'Dossiers patients' && vb.menu[6] === 'Stocks et commandes' && vb.menu[7] === 'Kinésithérapie et psychologie');   // MODIFIE 1.0 : + Stocks et commandes (stock.js)   // MODIFIE 0.9.9 : + Facturation et Dossiers patients (archives.js)   // MODIFIE 1.0 (20/12/2026) : + Kinésithérapie et psychologie (reeduc.js), 8 menus (avant : 7)
   await B.evaluate(() => go('equipe')); await B.waitForTimeout(300);
   ok('DAF : page Comptes refusée', await B.evaluate(() => VIEW !== 'equipe'));
   const E = await H.ordinateur(browser, 'enrolement', url);

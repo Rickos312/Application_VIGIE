@@ -169,6 +169,18 @@
    "nom": "Mme Odile MBADINGA",
    "role": "chq_autre",
    "ordre": ""
+  },
+  {
+   "login": "kine",
+   "nom": "M. Kevin MAGANGA",
+   "role": "kine",
+   "ordre": ""
+  },
+  {
+   "login": "psy",
+   "nom": "Mme Laure NZOGHE",
+   "role": "psy",
+   "ordre": ""
   }
  ]
 }

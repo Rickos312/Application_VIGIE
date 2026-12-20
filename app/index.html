@@ -6266,7 +6266,9 @@ function exportRetards(){
     caisse:    {nom:'Caisse',                      txt:"encaisse les prestations du patient, imprime les reçus et prévient le service suivant"},   // AJOUTE 0.9.8
     infirmier: {nom:'Infirmier',                   txt:"prend les paramètres du patient avant le médecin, soigne les patients hospitalisés et suit les lits"},   // AJOUTE 0.9.8 (MODIFIE 0.9.8 étape 2 : + paramètres) ; MODIFIE (14/12/2026) : virgule (entrées ci-dessous)
     ambulancier:{nom:'Ambulancier',                txt:"scanne le bracelet, prend le patient en charge et l'emmène à l'étape choisie (temps de trajet mesuré)"},   // AJOUTE (14/12/2026) : transport.js
-    brancardier:{nom:'Brancardier',                txt:"scanne le bracelet, prend le patient en charge et l'emmène à l'étape choisie (temps de trajet mesuré)"}   // AJOUTE (14/12/2026) : transport.js
+    brancardier:{nom:'Brancardier',                txt:"scanne le bracelet, prend le patient en charge et l'emmène à l'étape choisie (temps de trajet mesuré)"},   // AJOUTE (14/12/2026) : transport.js ; MODIFIE 1.0 : virgule (entrées ci-dessous)
+    kine:      {nom:'Kinésithérapeute',            txt:"reçoit le patient sur prescription du médecin : bilan initial, séances de rééducation, compte rendu au médecin"},   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : reeduc.js
+    psy:       {nom:'Psychologue',                 txt:"reçoit le patient orienté par le médecin ou venu directement : entretien, séances, synthèse au médecin"}   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : reeduc.js
   };
   Object.keys(RPP).forEach(function(r){ if(!ROLES[r]) ROLES[r] = {nom:RPP[r].nom, menu:['parc', 'msg']}; });
   ['dg', 'admin', 'major', 'chef'].forEach(function(r){
@@ -6326,6 +6328,9 @@ function exportRetards(){
   var SEUILS_DEF = {accueil:[15, 30], admission:[20, 45], caisse:[15, 30], param:[15, 30], consult:[60, 120], examen:[60, 120], pharma:[20, 45]};   // MODIFIE 0.9.8 : + caisse
   var EX_LABO = ['Prise de sang', 'Bilan sanguin', "Analyse d'urine", 'Test rapide (paludisme, glycémie)'];
   var EX_IMG = ['Radiographie', 'Échographie', 'Scanner', 'IRM'];
+  var EX_KINE = ['Bilan initial de kinésithérapie', 'Séance de kinésithérapie', 'Séance de kinésithérapie au lit ou à domicile'];   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : actes de kinésithérapie (tarifs : caisse.js)
+  var EX_PSY = ['Première consultation psychologique', 'Séance de suivi psychologique', 'Séance de famille ou de couple', 'Bilan psychologique (tests)'];   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : actes de psychologie
+  PP.EX_KINE = EX_KINE; PP.EX_PSY = EX_PSY;   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
   var DEFAUT = {k:'', c:null};
   function cfg(){
     if(!S) return null;
@@ -6343,6 +6348,8 @@ function exportRetards(){
     if(!c.specs || !c.specs.length) c.specs = ['Médecine générale'];
     if(!c.exLabo) c.exLabo = EX_LABO.slice();
     if(!c.exImg) c.exImg = EX_IMG.slice();
+    if(!c.exKine || !c.exKine.length) c.exKine = EX_KINE.slice();   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : kinésithérapie présente sauf si l'administrateur la retire (c.kine === false)
+    if(!c.exPsy || !c.exPsy.length) c.exPsy = EX_PSY.slice();   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : psychologie présente sauf si l'administrateur la retire (c.psy === false)
     if(!c.unites) c.unites = [];
     if(!c.seuils) c.seuils = JSON.parse(JSON.stringify(SEUILS_DEF));
     Object.keys(SEUILS_DEF).forEach(function(k){ if(!c.seuils[k]) c.seuils[k] = SEUILS_DEF[k].slice(); });
@@ -6369,6 +6376,8 @@ function exportRetards(){
     c.specs.forEach(function(s){ L.push({id:'c:' + norm(s), nom:'Consultation ' + s, court:s, type:'consult', spec:s}); });
     if(c.labo) L.push({id:'x:labo', nom:'Laboratoire', type:'examen', ex:c.exLabo});
     if(c.img) L.push({id:'x:img', nom:'Imagerie (radiologie)', court:'Imagerie', type:'examen', ex:c.exImg});
+    if(c.kine !== false) L.push({id:'x:kine', nom:'Kinésithérapie', court:'Kiné', type:'examen', ico:'kine', ex:c.exKine});   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : salle du kinésithérapeute (actes facturés comme les examens)
+    if(c.psy !== false) L.push({id:'x:psy', nom:'Psychologie', court:'Psychologue', type:'examen', ico:'psy', ex:c.exPsy});   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : salle du psychologue
     if(c.hospit) L.push({id:'hospit', nom:'Hospitalisation', type:'hospit'});
     if(c.pharma) L.push({id:'pharma', nom:'Pharmacie', type:'pharma'});
     return L;
@@ -6380,6 +6389,7 @@ function exportRetards(){
     if(id === 'admission') return 'Admission';
     if(String(id).indexOf('c:') === 0) return 'Consultation';
     if(id === 'x:labo') return 'Laboratoire'; if(id === 'x:img') return 'Imagerie';
+    if(id === 'x:kine') return 'Kinésithérapie'; if(id === 'x:psy') return 'Psychologie';   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
     if(id === 'hospit') return 'Hospitalisation'; if(id === 'pharma') return 'Pharmacie';
     if(id === 'caisse') return 'Caisse';   // AJOUTE 0.9.8
     if(id === 'param') return 'Prise des paramètres';   // AJOUTE 0.9.8 étape 2
@@ -6401,6 +6411,8 @@ function exportRetards(){
     if(r === 'examen') L.push(c.ex === 'img' ? 'x:img' : 'x:labo');
     if(r === 'hospit') L.push('hospit');
     if(r === 'pharma') L.push('pharma');
+    if(r === 'kine') L.push('x:kine');   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : le kinésithérapeute tient la salle Kinésithérapie
+    if(r === 'psy') L.push('x:psy');   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : le psychologue tient la salle Psychologie
     if(r === 'enrolement'){ L.push('accueil'); L.push(salleAdm()); }   // AJOUTE 0.9.8 : l'enrôlement tient l'accueil (et fait la sortie à l'admission)
     if(r === 'caisse') L.push(salle('caisse') ? 'caisse' : salleAdm());   // MODIFIE 0.9.8 : la caisse tient la case Caisse
     if(r === 'infirmier'){ L.push('param'); L.push('hospit'); }   // AJOUTE 0.9.8 : l'infirmier prend les paramètres (étape 2) et suit les patients hospitalisés
@@ -6442,7 +6454,9 @@ function exportRetards(){
       hospit:'<path d="M2 7h2v7h8V9h7a3 3 0 0 1 3 3v8h-2v-3H4v3H2zm5 1a2.5 2.5 0 1 1-2.5 2.5A2.5 2.5 0 0 1 7 8z"/>',
       pharma:'<path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/>',
       sortie:'<path d="M10 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-9v-2h9V5h-9zm-1 5 4 4-4 4v-3H3v-2h6z"/>',
-      param:'<path d="M3 13h4l2-6 4 12 2-6h6v2h-4.6L13 23 9 11l-.6 2H3z"/>',   // AJOUTE 0.9.8 étape 2 : courbe de pouls
+      param:'<path d="M3 13h4l2-6 4 12 2-6h6v2h-4.6L13 23 9 11l-.6 2H3z"/>',
+      kine:'<path d="M13 2a2.5 2.5 0 1 1-2.5 2.5A2.5 2.5 0 0 1 13 2zM9.8 8.5 13 8l3 3 3 .5v2l-4-.6-1.5-1.4-.8 3.4 2.3 2.3V22h-2v-4l-2.4-2.2L9.6 22H7.5l2.8-11.3-1.8.8V15h-2v-4.7z"/>',   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : personne en rééducation
+      psy:'<path d="M12 2a8 8 0 0 0-8 8c0 2.6 1.3 4.6 3 6v6h7v-3h2a3 3 0 0 0 3-3v-3l2-1-2-3.4A8 8 0 0 0 12 2zm-.5 4a3 3 0 0 1 2.9 2.2 2.5 2.5 0 0 1-.4 4.8h-4a2.5 2.5 0 0 1-1.2-4.7A3 3 0 0 1 11.5 6z"/>',   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : tête et pensée   // AJOUTE 0.9.8 étape 2 : courbe de pouls
       externe:'<path d="M14 3h7v7h-2V6.4l-8.3 8.3-1.4-1.4L17.6 5H14zM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>'
     };
     return '<span class="pp-ico"><svg viewBox="0 0 24 24">' + (P[type] || P.consult) + '</svg></span>';
@@ -6688,17 +6702,20 @@ function exportRetards(){
   /* Choix des examens (en glissant vers le laboratoire ou l'imagerie) */
   function choisirExamens(id, dest){
     var p = ST.pts[id], s = salle(dest); if(!p || !s) return;
-    modal('Examens demandés : ' + esc(s.nom),
-      '<p style="margin-top:0"><b>' + esc(p.nom) + '</b> · n° ' + esc(p.num) + '</p><p class="mute" style="font-size:13px">Cochez le ou les examens. Seul le titre est affiché au service, jamais de détail médical.</p>' +
+    var kp = dest === 'x:kine' || dest === 'x:psy';   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : actes de kinésithérapie ou de psychologie
+    modal((kp ? (dest === 'x:kine' ? 'Prescription de kinésithérapie' : 'Orientation vers le psychologue') : 'Examens demandés') + ' : ' + esc(s.nom),   // MODIFIE 1.0 (avant : 'Examens demandés : ' + esc(s.nom))
+      '<p style="margin-top:0"><b>' + esc(p.nom) + '</b> · n° ' + esc(p.num) + '</p><p class="mute" style="font-size:13px">' + (kp ? 'Cochez le ou les actes.' : 'Cochez le ou les examens. Seul le titre est affiché au service, jamais de détail médical.') + '</p>' +   // MODIFIE 1.0 : texte des actes kiné / psy
+      (dest === 'x:kine' && USER && USER.role === 'medecin' ? '<div class="pp-cfg" style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><label>Indication, zone à traiter<input type="text" id="pp_kpz" maxlength="120" placeholder="Ex. : genou droit, entorse"></label><label>Séances prescrites<input type="number" id="pp_kpn" min="1" max="60" value="10"></label></div>' : '') +   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : prescription de kinésithérapie (zone, nombre de séances)
       '<div class="pp-chk">' + s.ex.map(function(x, i){ return '<label><input type="checkbox" name="pp_ex" value="' + esc(x) + '"' + (i === 0 && s.ex.length === 1 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>' +
       '<label class="pp-cfg" style="display:block">Précision (facultatif, par exemple « de la tête »)<input type="text" id="pp_exp" maxlength="30"></label>' +
       (USER && USER.role === 'medecin' && window.DM ? '<label class="pp-cfg" style="display:block">Renseignements cliniques pour le service (facultatif ; vus seulement par le service qui fait l\'examen)<textarea id="pp_exrc" maxlength="500" rows="2" style="width:100%" placeholder="Ex. : diabétique sous insuline, à jeun depuis 8 h"></textarea></label>' : '') +   // AJOUTE 1.0 : renseignements cliniques au laboratoire / à l'imagerie
       (H.examensCaisse && salle('caisse') && p.dossier && typeDe(p.sal) !== 'caisse' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="pp_excaisse" checked> Le patient passe d\'abord à la caisse pour payer ses examens</label>' : ''),   // AJOUTE 0.9.8
-      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="PP.examensOk(\'' + id + '\',\'' + dest + '\')">Envoyer au ' + (dest === 'x:img' ? 'service d\'imagerie' : 'laboratoire') + '</button>');
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="PP.examensOk(\'' + id + '\',\'' + dest + '\')">Envoyer ' + (dest === 'x:img' ? 'au service d\'imagerie' : dest === 'x:kine' ? 'au kinésithérapeute' : dest === 'x:psy' ? 'au psychologue' : 'au laboratoire') + '</button>');   // MODIFIE 1.0 : + kinésithérapeute, psychologue (avant : 'Envoyer au ' + imagerie ou laboratoire)
   }
   PP.examensOk = function(id, dest){
     var ex = Array.prototype.map.call(document.querySelectorAll('input[name="pp_ex"]:checked'), function(x){ return x.value; });
-    if(!ex.length) return toast('Cochez au moins un examen.');
+    if(!ex.length) return toast(dest === 'x:kine' || dest === 'x:psy' ? 'Cochez au moins un acte.' : 'Cochez au moins un examen.');   // MODIFIE 1.0 : actes kiné / psy
+    PP.I.kpDemande = dest === 'x:kine' && document.getElementById('pp_kpz') ? {zone:String(document.getElementById('pp_kpz').value || '').trim().slice(0, 120), nb:Math.max(1, Math.min(60, parseInt(document.getElementById('pp_kpn').value, 10) || 10))} : null;   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : prescription de kinésithérapie notée avec la demande (dossier.js)
     var pr = (document.getElementById('pp_exp') || {}).value || '';
     PP.I.rcDemande = String((document.getElementById('pp_exrc') || {}).value || '').trim().slice(0, 500);   // AJOUTE 1.0 : renseignements cliniques, notés avec la demande (dossier.js)
     if(pr.trim()) ex = ex.map(function(x, i){ return i === ex.length - 1 ? x + ' ' + pr.trim() : x; });
@@ -6836,14 +6853,14 @@ function exportRetards(){
       form = '<div class="pp-new"><input id="pp_nom" placeholder="Nom du patient" maxlength="60" autocomplete="off" value="' + esc(ST.saisie) + '" oninput="PP.ST.saisie=this.value" onkeydown="if(event.key===\'Enter\'){event.preventDefault();}">' +
         '<div class="cats">' + Object.keys(CAT).map(function(k){ return '<button class="pp-cat" style="--c:' + CAT[k].c + '" onclick="PP.creer(\'' + k + '\')"><i></i>' + CAT[k].nom + '</button>'; }).join('') + '</div></div>';
     }
-    return '<div class="pp-salle pp-drop' + (mine && !sansCadre ? ' mine' : '') + '" data-s="' + s.id + '"><div class="hd">' + icoSalle(s.type) + '<b>' + esc(s.nom) + '</b><span class="n">' + L.length + '</span></div>' + sub + form +
+    return '<div class="pp-salle pp-drop' + (mine && !sansCadre ? ' mine' : '') + '" data-s="' + s.id + '"><div class="hd">' + icoSalle(s.ico || s.type) + '<b>' + esc(s.nom) + '</b><span class="n">' + L.length + '</span></div>' + sub + form +   // MODIFIE 1.0 : icône propre de la salle (kiné, psy)
       '<div class="bd">' + (L.length ? L.map(function(p){ return jeton(p, {nouv:nouv && nouv[p.id]}); }).join('') : '<span class="vide">' + (mine ? 'Aucun patient en attente.' : 'Personne.') + '</span>') + '</div></div>';
   }
   function destinations(){
     var mes = mesSalles(), L = salles().filter(function(s){ return mes.indexOf(s.id) < 0 || mes.length > 1; });
     var h = L.map(function(s){
       var n = patientsDe(s.id).length;
-      return '<div class="pp-dest pp-drop" data-s="' + s.id + '">' + icoSalle(s.type) + '<b>' + esc(s.court || s.nom) + '<small>' + n + ' en attente' + (s.type === 'hospit' ? ' · ' + nbLits().libres + ' lits libres' : '') + '</small></b></div>';
+      return '<div class="pp-dest pp-drop" data-s="' + s.id + '">' + icoSalle(s.ico || s.type) + '<b>' + esc(s.court || s.nom) + '<small>' + n + ' en attente' + (s.type === 'hospit' ? ' · ' + nbLits().libres + ' lits libres' : '') + '</small></b></div>';   // MODIFIE 1.0 : icône propre de la salle (kiné, psy)
     }).join('');
     var tp = mes.map(typeDe);
     if(tp.indexOf('consult') > -1 || gestion()) h += '<div class="pp-dest pp-drop ext" data-s="externe">' + icoSalle('externe') + '<b>Examen à l\'extérieur<small>bon d\'examen, sortie directe</small></b></div>';
@@ -7005,7 +7022,7 @@ function exportRetards(){
     var lieu = p.fin ? 'Sorti à ' + heure(p.fin) : esc(nomSalle(p.sal)) + ' depuis ' + duree(t - cur.t0);
     var corps = '<div class="pp-head">' + bonhomme(p.cat) + '<div><b>' + esc(p.nom) + '</b><div class="mute">N° ' + esc(p.num) + ' · ' + catDe(p.cat).nom + (p.spec ? ' · Consultation ' + esc(p.spec) : '') + (p.motif === 'resultats' ? ' · Dépôt de résultats' + (p.paye ? ' (' + esc(p.paye) + ')' : '') : '') + '</div>' +
       '<div style="margin-top:4px"><span class="pill" style="--c:' + (niveau(p) === 2 ? '#d63b3b' : niveau(p) === 1 ? '#f08c1a' : '#1f9d55') + '"><i></i>' + lieu + '</span> <span class="pill" style="--c:#0f766e"><i></i>Temps de parcours : ' + duree((p.fin || t) - p.cree) + '</span>' + (p.lit ? ' <span class="pill" style="--c:#5b7a99"><i></i>' + esc(nomLit(p.lit)) + '</span>' : '') + '</div></div></div>' +
-      (p.exTous && p.exTous.length ? '<p style="margin:6px 0"><b>Examens demandés :</b> ' + esc(p.exTous.join(', ')) + '</p>' : '') +
+      (p.exTous && p.exTous.length ? '<p style="margin:6px 0"><b>' + ((p.etapes || []).some(function(e){ return e.s === 'x:kine' || e.s === 'x:psy'; }) ? 'Examens et actes demandés' : 'Examens demandés') + ' :</b> ' + esc(p.exTous.join(', ')) + '</p>' : '') +   // MODIFIE 1.0 : « Examens et actes demandés » quand le patient passe en kinésithérapie ou en psychologie
       '<div style="overflow-x:auto"><table class="pp-tl"><tr><th>Étape</th><th>Arrivée</th><th>Pris en charge</th><th>Durée (attente comprise)</th><th>Par</th></tr>' + lignes + '</table></div>';
     var acts = '';
     if(agir){
@@ -7308,14 +7325,14 @@ function exportRetards(){
     ['caisse', 'Caisse', "Le patient paie la consultation ; un reçu est imprimé et le service suivant est prévenu."],   // AJOUTE 0.9.8
     ['param', 'Paramètres', "L'infirmier prend tension, pouls, température, poids… avant le médecin."],   // AJOUTE 0.9.8 étape 2
     ['consult', 'Consultation', "Le médecin reçoit le patient. Il peut demander des examens, l'hospitaliser ou le renvoyer vers la sortie."],
-    ['examen', 'Examens', "Laboratoire (prise de sang, analyses) ou imagerie (radio, échographie, scanner, IRM). Puis retour chez le médecin."],
+    ['examen', 'Examens et rééducation', "Laboratoire, imagerie, kinésithérapie (sur prescription) ou psychologue (orienté par le médecin ou venu directement). Puis retour chez le médecin ou sortie."],   // MODIFIE 1.0 (avant : 'Examens', laboratoire ou imagerie seulement)
     ['hospit', 'Hospitalisation', "Si le médecin le décide : le patient est installé dans un lit libre."],
     ['pharma', 'Pharmacie', "Les premiers médicaments sont délivrés par la pharmacie de l'hôpital."],
     ['sortie', 'Sortie', "Par l'enrôlement, une fois la facture réglée à la caisse. Le temps total passé dans l'hôpital est enregistré."]   // MODIFIE 0.9.8 (refonte)
   ];
   function schema(){
     var c = cfg();
-    var off = {caisse:c.caisse === false, param:c.param === false, examen:!c.labo && !c.img, hospit:!c.hospit, pharma:!c.pharma};
+    var off = {caisse:c.caisse === false, param:c.param === false, examen:!c.labo && !c.img && c.kine === false && c.psy === false, hospit:!c.hospit, pharma:!c.pharma};   // MODIFIE 1.0 : + kiné, psy
     return '<div class="pp-flow">' + ETAPES.map(function(e, i){
       var nom = e[1], txt = e[2];   // MODIFIE 0.9.8 (refonte) : plus de variante « Accueil et Admission »
       if(e[0] === 'examen' && off.examen) txt = "Pas d'examen sur place : le médecin remet un bon d'examen et le patient fait sa sortie.";
@@ -7332,6 +7349,9 @@ function exportRetards(){
       '<label>Examens sur place</label><div class="opt"><input type="checkbox" id="pp_labo"' + (cf.labo ? ' checked' : '') + '> Laboratoire</div><textarea id="pp_exl" style="min-height:70px">' + esc(cf.exLabo.join('\n')) + '</textarea>' +
       '<div class="opt"><input type="checkbox" id="pp_img"' + (cf.img ? ' checked' : '') + '> Imagerie (radiologie)</div><textarea id="pp_exi" style="min-height:70px">' + esc(cf.exImg.join('\n')) + '</textarea>' +
       '<div class="pp-note">Sans laboratoire ni imagerie, le médecin remet un bon d\'examen : « Examen à l\'extérieur », puis sortie.</div>' +
+      '<label>Rééducation et santé mentale</label><div class="opt"><input type="checkbox" id="pp_kine"' + (cf.kine !== false ? ' checked' : '') + '> Kinésithérapie</div><textarea id="pp_exk" style="min-height:60px">' + esc(cf.exKine.join('\n')) + '</textarea>' +   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+      '<div class="opt"><input type="checkbox" id="pp_psy"' + (cf.psy !== false ? ' checked' : '') + '> Psychologie</div><textarea id="pp_exp2" style="min-height:70px">' + esc(cf.exPsy.join('\n')) + '</textarea>' +   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+      '<div class="pp-note">Le médecin prescrit la kinésithérapie et oriente vers le psychologue ; l\'enrôlement peut aussi envoyer un patient directement chez l\'un ou l\'autre. Les tarifs sont dans « Tarifs ».</div>' +   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
       '<label>Pharmacie</label><div class="opt"><input type="checkbox" id="pp_pha"' + (cf.pharma ? ' checked' : '') + '> Pharmacie de l\'établissement</div></div>';
     h += '<div class="card pp-cfg"><h2 style="margin-top:0;font-size:16px">Hospitalisation et lits</h2><div class="opt"><input type="checkbox" id="pp_hos"' + (cf.hospit ? ' checked' : '') + '> L\'établissement hospitalise des patients</div>' +
       '<label>Lits</label><div class="pp-note" style="margin-top:0">Chaque service déclare ses lits (chef de service ou compte Hospitalisation) dans l\'onglet Lits, puis son major confirme le nombre. Aujourd\'hui : ' + nbLits().tot + ' lits déclarés dans ' + unites().length + ' service' + (unites().length > 1 ? 's' : '') + '.</div>' +
@@ -7357,6 +7377,8 @@ function exportRetards(){
     cf.labo = document.getElementById('pp_labo').checked; cf.exLabo = lignes('pp_exl').slice(0, 30); if(!cf.exLabo.length) cf.exLabo = EX_LABO.slice();
     cf.img = document.getElementById('pp_img').checked; cf.exImg = lignes('pp_exi').slice(0, 30); if(!cf.exImg.length) cf.exImg = EX_IMG.slice();
     cf.pharma = document.getElementById('pp_pha').checked;
+    if(document.getElementById('pp_kine')){ cf.kine = document.getElementById('pp_kine').checked; cf.exKine = lignes('pp_exk').slice(0, 30); if(!cf.exKine.length) cf.exKine = EX_KINE.slice(); }   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+    if(document.getElementById('pp_psy')){ cf.psy = document.getElementById('pp_psy').checked; cf.exPsy = lignes('pp_exp2').slice(0, 30); if(!cf.exPsy.length) cf.exPsy = EX_PSY.slice(); }   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
     cf.hospit = document.getElementById('pp_hos').checked;
     ['accueil', 'caisse', 'param', 'consult', 'examen', 'pharma'].forEach(function(k){   // MODIFIE 0.9.8 : + caisse, + paramètres (étape 2)
       var o = parseInt(document.getElementById('pp_so_' + k).value, 10), r = parseInt(document.getElementById('pp_sr_' + k).value, 10);
@@ -7472,7 +7494,9 @@ function exportRetards(){
     secretaire:{t:'Secrétariat médical', e:['Vous voyez la même salle d\'attente que le médecin.', 'Cliquez sur un patient pour voir depuis quand il attend et d\'où il vient.']},
     examen:{t:'Examens', e:['Passez la souris sur le patient : le titre de l\'examen demandé s\'affiche (aussi sous le bonhomme).', 'Examen terminé : cliquez sur le patient, « Saisir les résultats » (résultat, compte rendu, fichier PDF ou image de 2 Mo au plus) : le médecin prescripteur les reçoit.', 'Puis glissez le patient sur la consultation du médecin.']},   // MODIFIE 0.9.8 étape 2 : résultats
     hospit:{t:'Hospitalisation et lits', e:['Onglet « Lits » : lits libres et occupés de chaque unité.', 'Cliquez sur un patient puis « Changer de lit » si besoin.', 'Pharmacie : glissez-le vers la pharmacie, il garde son lit.', 'Sortie : glissez-le vers l\'enrôlement (formalités), son lit est libéré.']},   // MODIFIE 0.9.8 (refonte)
-    pharma:{t:'Pharmacie', e:['Le patient arrive avec son lit d\'hospitalisation indiqué sous le bonhomme.', 'Médicaments délivrés : glissez-le vers l\'hospitalisation ou l\'enrôlement.']}   // MODIFIE 0.9.8 (refonte)
+    pharma:{t:'Pharmacie', e:['Le patient arrive avec son lit d\'hospitalisation indiqué sous le bonhomme.', 'Médicaments délivrés : glissez-le vers l\'hospitalisation ou l\'enrôlement.']},   // MODIFIE 0.9.8 (refonte) ; MODIFIE 1.0 : virgule
+    kine:{t:'Kinésithérapie', e:['Votre salle est « Kinésithérapie » : le patient arrive avec la prescription du médecin (zone, nombre de séances).', 'Cliquez sur le patient, « Prendre en charge », puis « Dossier de kinésithérapie » : renseignements du médecin (lecture seule), bilan initial, séances, bilan de fin.', 'Le bilan initial et le bilan de fin partent au médecin prescripteur.', 'Menu « Kinésithérapie » : vos patients suivis, séance au lit pour un patient hospitalisé.', 'Menu « Rendez-vous » : planning de vos séances.']},   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+    psy:{t:'Psychologie', e:['Votre salle est « Psychologie » : le patient vient orienté par le médecin ou directement de l\'enrôlement.', 'Cliquez sur le patient, « Prendre en charge », puis « Dossier psychologique » : entretien initial, risque suicidaire (obligatoire), séances, synthèse au médecin.', 'Vos notes de séance ne sont lues que par vous ; le médecin reçoit seulement la synthèse.', 'Risque suicidaire élevé : le médecin est alerté tout de suite.', 'Menu « Psychologie » : vos patients suivis ; menu « Rendez-vous » : votre planning.']}   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
   };
   GUIDE_ROLE.accueil = GUIDE_ROLE.admission = GUIDE_ROLE.enrolement;   // AJOUTE 0.9.8 (refonte) : anciens comptes Accueil et Admission = enrôlement
   var aide0 = window.aide;
@@ -8881,6 +8905,8 @@ function exportRetards(){
     if(r === 'examen') return c.ex === 'img' ? 'Imagerie médicale / Radiologie' : 'Laboratoire';
     if(r === 'hospit') return 'Hospitalisation';
     if(r === 'pharma') return 'Pharmacie';
+    if(r === 'kine') return 'Kinésithérapie / Rééducation';   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+    if(r === 'psy') return 'Psychologie';   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
     return c.svc || '';
   }
   // fonction (métier) proposée pour un chef de service selon son service
@@ -8913,6 +8939,8 @@ function exportRetards(){
     if(r === 'examen') return c.ex === 'img' ? 'Manipulateur en imagerie médicale' : 'Technicien de laboratoire';
     if(r === 'hospit') return "Infirmier diplômé d'État";
     if(r === 'pharma') return 'Pharmacien';
+    if(r === 'kine') return 'Masseur-kinésithérapeute';   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+    if(r === 'psy') return 'Psychologue clinicien';   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
     return "Agent d'accueil";
   }
   // nom affiché du compte, avec le titre : Dr (médecins, chirurgiens), sinon Mme / M. selon le sexe de la fiche
@@ -9879,6 +9907,8 @@ function exportRetards(){
       {k:'labo', lib:'Labo', titre:'Laboratoire et imagerie', role:'examen', svc:'Laboratoire', fn:'Technicien de laboratoire', login:'labo', labo:true},
       {k:'hospit', lib:'Hospitalisation', titre:'Hospitalisation', role:'hospit', svc:'Hospitalisation', fn:"Infirmier diplômé d'État", login:'hospit'},
       {k:'pharma', lib:'Pharmacie', titre:'Pharmacie', role:'pharma', svc:'Pharmacie', fn:'Pharmacien', login:'pharmacie'},
+      {k:'kine', lib:'Kinésithérapeute', titre:'Kinésithérapeute', role:'kine', svc:'Kinésithérapie / Rééducation', fn:'Masseur-kinésithérapeute', login:'kine'},   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : salle Kinésithérapie (reeduc.js)
+      {k:'psy', lib:'Psychologue', titre:'Psychologue', role:'psy', svc:'Psychologie', fn:'Psychologue clinicien', login:'psy'},   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : salle Psychologie (reeduc.js)
       {k:'ambulancier', lib:'Ambulancier', titre:'Ambulancier', role:'ambulancier', svc:'Ambulances', fn:'Ambulancier / chauffeur', login:'ambulancier'},
       {k:'brancardier', lib:'Brancardier', titre:'Brancardier', role:'brancardier', svc:'Accueil', fn:'Brancardier', login:'brancardier'},
       {k:'pp_autre', lib:'Autre', titre:'Parcours du patient (autre poste)', role:'pp_autre', svc:'Accueil', fn:"Agent d'accueil", login:'parcours', autre:true}
@@ -9932,7 +9962,7 @@ function exportRetards(){
   window.descCompte = function(c){
     var x = c && sousDuCompte(c);
     // SUPPRIME (0.9.9) : if(x && (x.autre || ['daf', 'enrolement', 'caisse', 'infirmier', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.k.indexOf('chq_') === 0)) return grandDeSous(x.k).nom + ' : ' + posteDe(c);
-    if(x && (x.autre || ['daf', 'facturation', 'enrolement', 'caisse', 'infirmier', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.k.indexOf('chq_') === 0)) return grandDeSous(x.k).nom + ' : ' + posteDe(c);   // MODIFIE (0.9.9) : + facturation
+    if(x && (x.autre || ['daf', 'facturation', 'enrolement', 'caisse', 'infirmier', 'ambulancier', 'brancardier', 'kine', 'psy'].indexOf(x.k) > -1 || x.k.indexOf('chq_') === 0)) return grandDeSous(x.k).nom + ' : ' + posteDe(c);   // MODIFIE (0.9.9) : + facturation ; MODIFIE 1.0 : + kinésithérapeute, psychologue
     return descCompte0.apply(this, arguments);
   };
 
@@ -10080,6 +10110,7 @@ function exportRetards(){
           '<button class="btn pri" style="width:100%" onclick="CPT.creer()">Créer le compte</button>') +
           // SUPPRIME (14/12/2026) : (['daf', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.autre || x.k.indexOf('chq_') === 0 ? '… ses fonctions propres viendront dans une prochaine version.' : '')
           (x.k === 'ambulancier' || x.k === 'brancardier' ? '<div class="mute" style="font-size:12px;margin-top:8px">Ce compte scanne le bracelet du patient, le prend en charge et l\'emmène à l\'étape choisie (temps de trajet mesuré) : page « Parcours patient ».</div>' : '') +   // AJOUTE (14/12/2026) : transport.js
+          (x.k === 'kine' || x.k === 'psy' ? '<div class="mute" style="font-size:12px;margin-top:8px">' + (x.k === 'kine' ? 'Ce compte tient la salle « Kinésithérapie » : prescription du médecin, bilan initial, séances, bilan de fin envoyé au médecin ; menu « Kinésithérapie » (patients suivis, séance au lit) et son planning de rendez-vous.' : 'Ce compte tient la salle « Psychologie » : entretien initial, risque suicidaire, séances (notes lues par lui seul), synthèse au médecin ; menu « Psychologie » et son planning de rendez-vous.') + '</div>' : '') +   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
           (x.k.indexOf('chq_') === 0 ? '<div class="mute" style="font-size:12px;margin-top:8px">Ce compte traite les tickets d\'intervention ' + (x.k === 'chq_dt' ? 'de tous les métiers (attribution, suivi, délais)' : 'de son métier') + ' : page « Interventions ».</div>' : '') +   // AJOUTE (14/12/2026) : tickets.js
           (x.autre && x.k.indexOf('chq_') !== 0 ? '<div class="mute" style="font-size:12px;margin-top:8px">Ce compte se connecte, a la messagerie et peut demander des interventions ; ses fonctions propres viendront dans une prochaine version.</div>' : '') +   // MODIFIE (14/12/2026) : seulement les postes « Autre » hors Contrôle hygiène qualité
         '</div>' +
@@ -10927,6 +10958,10 @@ function exportRetards(){
   // SUPPRIME : function tarifExamen(nom) (un seul tarif par examen), remplacée par tarifsExamen ci-dessous
   // AJOUTE : tarifs proposés par défaut (F CFA) : [sans CNAMGS, avec CNAMGS] ; modifiables dans Organisation
   var TARIFS_DEFAUT = {'Prise de sang':[10000, 5000], 'Radiographie':[20000, 12000], 'Échographie':[25000, 18000], 'Scanner':[35000, 26500], 'IRM':[45000, 38000]};
+  // AJOUTE 1.0 (demande d'Eric du 20/12/2026) : actes de kinésithérapie et de psychologie, CNAMGS à 80 % comme les autres prestations.
+  // Psychologie : tarif avec CNAMGS = tarif sans CNAMGS tant qu'Eric n'a pas fixé de tarif conventionné (modifiable dans Organisation > Tarifs).
+  Object.assign(TARIFS_DEFAUT, {'Bilan initial de kinésithérapie':[15000, 10000], 'Séance de kinésithérapie':[10000, 7000], 'Séance de kinésithérapie au lit ou à domicile':[15000, 10000],   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+    'Première consultation psychologique':[25000, 25000], 'Séance de suivi psychologique':[20000, 20000], 'Séance de famille ou de couple':[30000, 30000], 'Bilan psychologique (tests)':[40000, 40000]});   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
   CA.TARIFS_DEFAUT = TARIFS_DEFAUT;   // AJOUTE
   function cleExamen(nom, liste){ return liste.filter(function(x){ return nom === x || nom.indexOf(x + ' ') === 0; }).sort(function(a, b){ return b.length - a.length; })[0] || ''; }   // AJOUTE : « Radiographie du thorax » → « Radiographie »
   function tarifsExamen(nom){   // AJOUTE : {cle, sans, avec} ; un tarif enregistré l'emporte sur le tarif par défaut
@@ -11008,10 +11043,13 @@ function exportRetards(){
     var l = Object.assign({id:'l' + uid(), etat:'du', cree:maint(), par:USER.nom}, o);
     v.lignes.push(l); assurLigne(v, l); return l;   // MODIFIE (§3.3) : + part de l'assurance de la venue (SUPPRIME : v.lignes.push(l); return l;)
   }
+  var SVC_EX = {'x:labo':'Laboratoire', 'x:img':'Imagerie', 'x:kine':'Kinésithérapie', 'x:psy':'Psychologie'};   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : service écrit sur la ligne de facture
+  CA.SVC_EX = SVC_EX;   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+  CA.ligneActe = function(p, x, dest){ return ligneExamen(p, x, dest); };   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : séance facturée par le kinésithérapeute ou le psychologue (séance au lit : reeduc.js)
   // AJOUTE : ligne d'examen avec ses deux tarifs ; « sans CNAMGS » tant que la caisse n'a pas choisi
   function ligneExamen(p, x, dest){
     var t = tarifsExamen(x);
-    return ajouterLigne(p, {k:'exam', svc:dest === 'x:img' ? 'Imagerie' : 'Laboratoire', lib:x, ex:t.cle, ts:t.sans, ta:t.avec, tarif:'sans', partC:0, mt:t.sans, dest:dest, presc:USER && USER.role === 'medecin' ? USER.nom : ''});
+    return ajouterLigne(p, {k:'exam', svc:SVC_EX[dest] || 'Laboratoire', lib:x,   /* MODIFIE 1.0 : + Kinésithérapie, Psychologie (avant : dest === 'x:img' ? 'Imagerie' : 'Laboratoire') */ ex:t.cle, ts:t.sans, ta:t.avec, tarif:'sans', partC:0, mt:t.sans, dest:dest, presc:USER && USER.role === 'medecin' ? USER.nom : ''});
   }
   // examens : le médecin choisit « passer d'abord à la caisse »
   H.examensCaisse = function(id, dest, ex, prec){
@@ -11415,6 +11453,7 @@ function exportRetards(){
     r.lignes.forEach(function(l){
       var dest = [];
       if(l.k === 'consult') dest = [v.med];
+      else if(l.k === 'exam' && (l.svc === 'Kinésithérapie' || l.svc === 'Psychologie')) dest = comptesRole(function(c){ return c.role === (l.svc === 'Psychologie' ? 'psy' : 'kine'); });   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : le kinésithérapeute ou le psychologue est prévenu du paiement
       else if(l.k === 'exam') dest = comptesRole(function(c){ return c.role === 'examen' && (c.ex || 'labo') === (l.svc === 'Imagerie' ? 'img' : 'labo'); });
       else if(l.k === 'med') dest = comptesRole(function(c){ return c.role === 'pharma'; });
       else if(l.k === 'nuit' || l.k === 'soin') dest = comptesRole(function(c){ return c.role === 'hospit'; });
@@ -11627,7 +11666,7 @@ function exportRetards(){
       var role = USER.role, t = I.typeDe(p.sal);
       if(estCaisse() || role === 'enrolement' || role === 'admission' || role === 'accueil' || estDAF()) c += factureHTML(p, estCaisse() && !p.fin);
       else {
-        var mine = v.lignes.filter(function(l){ return (role === 'medecin' && l.k === 'consult') || (role === 'examen' && l.k === 'exam') || (role === 'pharma' && l.k === 'med') || ((role === 'hospit' || role === 'infirmier') && (l.k === 'nuit' || l.k === 'soin')); });
+        var mine = v.lignes.filter(function(l){ return (role === 'medecin' && l.k === 'consult') || (role === 'examen' && l.k === 'exam') || ((role === 'kine' || role === 'psy') && l.k === 'exam' && l.dest === (role === 'kine' ? 'x:kine' : 'x:psy')) || (role === 'pharma' && l.k === 'med') || ((role === 'hospit' || role === 'infirmier') && (l.k === 'nuit' || l.k === 'soin')); });   // MODIFIE 1.0 : le kinésithérapeute et le psychologue voient le paiement de leurs actes
         if(mine.length) c += '<div class="card ca-f" style="margin-top:10px;padding:10px"><b>Paiement</b><table>' + mine.map(function(l){ return '<tr><td>' + esc(l.lib) + '</td><td class="n">' + F(l.mt) + '</td><td>' + (l.etat === 'paye' ? '<span class="ca-ok">Payé</span>' : '<span class="ca-du">Non payé</span>') + '</td></tr>'; }).join('') + '</table></div>';
       }
       if(estCaisse() && !p.fin && p.suite && p.sal === 'caisse'){ var dst = p.suite === 'medecin' ? (window.DM && DM.suiteMedecin ? DM.suiteMedecin(p, v) : null) || (I.salles().find(function(s){ return s.type === 'consult' && s.spec === v.spec; }) || I.salles().find(function(s){ return s.type === 'consult'; }) || {}).id : p.suite; if(dst && I.salle(dst)) av += '<button class="btn pri" onclick="closeM();PP.demander(\'' + p.id + '\',\'' + dst + '\')">Envoyer vers ' + esc(I.nomSalle(dst)) + '</button>'; }   // MODIFIE 0.9.8 étape 2 : d'abord la prise des paramètres
@@ -11648,7 +11687,7 @@ function exportRetards(){
   };
   var org0 = H.orgExtra;
   H.orgExtra = function(){
-    var h = org0 ? org0() : '', t = T(), cf = I.cfg(), ex = (cf.labo ? cf.exLabo : []).concat(cf.img ? cf.exImg : []);
+    var h = org0 ? org0() : '', t = T(), cf = I.cfg(), ex = (cf.labo ? cf.exLabo : []).concat(cf.img ? cf.exImg : []).concat(cf.kine !== false ? cf.exKine || [] : []).concat(cf.psy !== false ? cf.exPsy || [] : []);   // MODIFIE 1.0 : + actes de kinésithérapie et de psychologie
     return h + '<div class="card pp-cfg" style="margin-top:12px"><h2 style="margin-top:0;font-size:16px">Caisse : tarifs (F CFA), règle des nuits, code de l\'hôpital</h2>' +
       '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start"><div>' +
       '<label>Code de l\'hôpital (identifiant patient)<input id="ca_code" maxlength="8" value="' + esc(EN.codeHop()) + '"></label><div class="pp-note">Exemple d\'identifiant : 01 0397 <b>' + esc(EN.codeHop()) + '</b> 141226 001.</div>' +
@@ -11659,7 +11698,7 @@ function exportRetards(){
       '<tr><td>Nuit en lit VIP (chambre de 2)</td><td><input id="ca_nv" type="number" min="0" aria-label="Nuit VIP sans prise en charge" value="' + t.nuitVip + '"></td><td><input id="ca_nvc" type="number" min="0" aria-label="Nuit VIP avec prise en charge" value="' + t.nuitVipC + '"></td></tr>' +
       '<tr><td>Soin infirmier</td><td><input id="ca_so" type="number" min="0" aria-label="Soin sans prise en charge" value="' + t.soin + '"></td><td><input id="ca_soc" type="number" min="0" aria-label="Soin avec prise en charge" value="' + t.soinC + '"></td></tr></table>' +
       '<div class="pp-note">Tarifs proposés : nuit standard 15 000 / 10 000, nuit VIP 25 000 / 18 000, soin 5 000 / 3 000. Le tarif avec prise en charge s\'applique quand la CNAMGS est cochée.</div></div>' +
-      '<div><label>Examens du laboratoire et de l\'imagerie</label><table class="pp-seuils"><tr><th></th><th>Sans CNAMGS</th><th>Avec CNAMGS</th></tr>' + ex.map(function(x, i){ var tx = tarifsExamen(x); return '<tr><td>' + esc(x) + '</td><td><input type="number" min="0" class="ca_ex" data-n="' + esc(x) + '" aria-label="' + esc(x) + ' sans CNAMGS" value="' + (tx.sans || '') + '"></td><td><input type="number" min="0" class="ca_exc" data-n="' + esc(x) + '" aria-label="' + esc(x) + ' avec CNAMGS" value="' + (tx.avec || '') + '"></td></tr>'; }).join('') + '</table><div class="pp-note">Deux tarifs par examen : sans CNAMGS et avec CNAMGS (tarif dont la CNAMGS prend 80 %). Le tarif avec CNAMGS s\'applique quand la CNAMGS est cochée dans les assurances du patient. Un tarif vide apparaît « tarif à fixer » sur la facture.</div></div></div>' +   // MODIFIE : deux tarifs (sans / avec CNAMGS)
+      '<div><label>Examens (laboratoire, imagerie), kinésithérapie et psychologie</label><table class="pp-seuils"><tr><th></th><th>Sans CNAMGS</th><th>Avec CNAMGS</th></tr>' + ex.map(function(x, i){ var tx = tarifsExamen(x); return '<tr><td>' + esc(x) + '</td><td><input type="number" min="0" class="ca_ex" data-n="' + esc(x) + '" aria-label="' + esc(x) + ' sans CNAMGS" value="' + (tx.sans || '') + '"></td><td><input type="number" min="0" class="ca_exc" data-n="' + esc(x) + '" aria-label="' + esc(x) + ' avec CNAMGS" value="' + (tx.avec || '') + '"></td></tr>'; }).join('') + '</table><div class="pp-note">Deux tarifs par examen : sans CNAMGS et avec CNAMGS (tarif dont la CNAMGS prend 80 %). Le tarif avec CNAMGS s\'applique quand la CNAMGS est cochée dans les assurances du patient. Un tarif vide apparaît « tarif à fixer » sur la facture.</div></div></div>' +   // MODIFIE : deux tarifs (sans / avec CNAMGS) ; MODIFIE 1.0 : titre « Examens (laboratoire, imagerie), kinésithérapie et psychologie »
       '<label style="margin-top:12px">Assurances et mutuelles (CNAMGS et complémentaires)</label><table class="pp-seuils"><tr><th>Organisme</th><th>Taux pris en charge (%)</th><th>Actif</th></tr>' + assurances().concat([{id:'', nom:'', taux:80, actif:true}, {id:'', nom:'', taux:80, actif:true}]).map(function(a){ return '<tr class="ca_asr" data-id="' + esc(a.id) + '"><td><input class="ca_asnom" maxlength="40" aria-label="Organisme" value="' + esc(a.nom) + '" placeholder="Nouvel organisme"' + (estCnamgs(a) ? ' readonly' : '') + '></td><td><input class="ca_astx" type="number" min="0" max="100" aria-label="Taux" value="' + (+a.taux || 0) + '"></td><td><input class="ca_asac" type="checkbox" aria-label="Actif"' + (a.actif !== false ? ' checked' : '') + '></td></tr>'; }).join('') + '</table><div class="pp-note">La CNAMGS prend en charge son taux (80 %) du tarif CNAMGS de chaque prestation ; une assurance complémentaire prend son taux de ce qui reste. La caisse coche une ou deux assurances du patient sur la facture.</div>' +   // AJOUTE (§3.3)
       '<button class="btn pri" style="width:100%;margin-top:12px" onclick="CA.enregTarifs()">Enregistrer les tarifs</button></div>';
   };
@@ -12177,8 +12216,8 @@ function exportRetards(){
      ========================================================= */
   function noterDemande(p, dest, ex){
     var v = EN.venueDe(p); if(!v || role() !== 'medecin' || !ex || !ex.length) return;
-    v.dem = v.dem || []; v.dem.push({id:'x' + uid(), svc:dest, ex:ex.slice(), t:maint(), par:USER.nom, parLogin:USER.login, rc:I.rcDemande || ''});   // MODIFIE 1.0 : + rc (renseignements cliniques du prescripteur)
-    I.rcDemande = '';   // AJOUTE 1.0 : une seule fois
+    v.dem = v.dem || []; v.dem.push({id:'x' + uid(), svc:dest, ex:ex.slice(), t:maint(), par:USER.nom, parLogin:USER.login, rc:I.rcDemande || '', kp:dest === 'x:kine' ? I.kpDemande || null : null});   // MODIFIE 1.0 : + rc (renseignements cliniques du prescripteur) ; + kp (prescription de kinésithérapie : zone, séances)
+    I.rcDemande = ''; I.kpDemande = null;   // AJOUTE 1.0 : une seule fois ; MODIFIE 1.0 (kiné) : + kpDemande
   }
   var exCaisse0 = H.examensCaisse;
   if(exCaisse0) H.examensCaisse = function(id, dest, ex, prec){ var p = I.ST.pts[id]; if(p) noterDemande(p, dest, ex); return exCaisse0.apply(this, arguments); };
@@ -12347,6 +12386,7 @@ function exportRetards(){
       if(t === 'caisse') return c.role === 'caisse';
       if(t === 'param') return c.role === 'infirmier';
       if(t === 'accueil' || t === 'admission') return c.role === 'enrolement';
+      if(sid === 'x:kine' || sid === 'x:psy') return c.role === (sid === 'x:kine' ? 'kine' : 'psy');   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : arrivée chez le kinésithérapeute ou le psychologue
       if(t === 'examen') return c.role === 'examen' && ((c.ex === 'img') === (sid === 'x:img'));
       if(t === 'consult'){ var s = I.salle(sid); return c.role === 'medecin' && (!c.spec || !s || s.spec === c.spec); }
       return false;
@@ -12904,7 +12944,8 @@ function exportRetards(){
   if(!window.PP || !PP.I || !window.EN || typeof ROLES === 'undefined' || typeof MENU === 'undefined') return;   // ROLES et MENU sont des const globales
   var I = PP.I, RV = window.RV = {};
   // SUPPRIME (0.9.9) : var PRENEURS = ['enrolement', 'accueil', 'admission', 'pp_autre', 'medecin'];
-  var PRENEURS = ['enrolement', 'accueil', 'admission', 'pp_autre', 'medecin', 'infirmier'];   // MODIFIE (0.9.9, demande d'Eric du 16/12/2026) : + l'infirmière ; prise de rendez-vous à l'enrôlement, chez l'infirmière et chez le médecin
+  // SUPPRIME 1.0 : var PRENEURS = ['enrolement', 'accueil', 'admission', 'pp_autre', 'medecin', 'infirmier'];
+  var PRENEURS = ['enrolement', 'accueil', 'admission', 'pp_autre', 'medecin', 'infirmier', 'kine', 'psy'];   // MODIFIE (0.9.9, demande d'Eric du 16/12/2026) : + l'infirmière ; prise de rendez-vous à l'enrôlement, chez l'infirmière et chez le médecin ; MODIFIE 1.0 : + kinésithérapeute, psychologue
   var LECTEURS = ['dg', 'admin'];   // consultation sans les noms des patients
   var JOURS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
   var PLAN_DEFAUT = {jours:[1, 2, 3, 4, 5], debut:'08:00', fin:'16:00', pas:20};
@@ -12916,10 +12957,12 @@ function exportRetards(){
   function role(){ return USER ? USER.role : ''; }
   function estPreneur(){ return PRENEURS.indexOf(role()) > -1; }
   function estLecteur(){ return LECTEURS.indexOf(role()) > -1; }
-  function estMedecin(){ return role() === 'medecin'; }
+  var PRATICIENS = ['medecin', 'kine', 'psy'];   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : le kinésithérapeute et le psychologue ont leur planning, comme le médecin
+  function estMedecin(){ return PRATICIENS.indexOf(role()) > -1; }   // MODIFIE 1.0 (avant : role() === 'medecin') : un praticien ne gère que son planning
   function peutGerer(r){ return estPreneur() && (!estMedecin() || (r ? r.med : ST.med) === USER.login); }   // SÉCURITÉ : le médecin ne gère que son planning
   function voitNoms(){ return estPreneur(); }   // SÉCURITÉ : pas de noms pour la direction
-  function medecins(){ return (S.comptes || []).filter(function(c){ return c.role === 'medecin' && c.actif !== false; }); }
+  function medecins(){ return (S.comptes || []).filter(function(c){ return PRATICIENS.indexOf(c.role) > -1 && c.actif !== false; }); }   // MODIFIE 1.0 (avant : c.role === 'medecin') : + kinésithérapeutes et psychologues
+  function specDe(c){ return c.spec || (c.role === 'kine' ? 'Kinésithérapie' : c.role === 'psy' ? 'Psychologie' : 'Médecine générale'); }   // AJOUTE 1.0 (kiné / psy) : intitulé du planning
   function compte(login){ return (S.comptes || []).find(function(c){ return c.login === login; }); }
   function uid(){ return 'rv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function p2(n){ return (n < 10 ? '0' : '') + n; }
@@ -12973,7 +13016,7 @@ function exportRetards(){
   RV.nouveau = function(med, j, h){
     if(!peutGerer({med:med})) return toast('Vous ne pouvez pas prendre de rendez-vous dans ce planning.');   // SÉCURITÉ
     var c = compte(med); if(!c) return;
-    modal('Rendez-vous avec ' + esc(c.nom), '<p class="mute" style="margin-top:0">' + JOURS[jourSem(j)] + ' ' + dateFr(j) + ' à <b>' + esc(h) + '</b> · ' + esc(c.spec || 'Médecine générale') + '</p><div class="tk-f">' +
+    modal('Rendez-vous avec ' + esc(c.nom), '<p class="mute" style="margin-top:0">' + JOURS[jourSem(j)] + ' ' + dateFr(j) + ' à <b>' + esc(h) + '</b> · ' + esc(specDe(c)) + '</p><div class="tk-f">' +   // MODIFIE 1.0 : specDe(c) (avant : c.spec || 'Médecine générale')
       '<label>Patient déjà connu : identifiant, nom, téléphone ou n° CNAMGS<input id="rv_q" autocomplete="off" oninput="RV.chercher()" placeholder="Ex. : NDONG ou 077…"></label><div id="rv_rs" style="margin-top:6px"></div>' +
       '<div class="mute" style="font-size:12px;margin-top:8px">Nouveau patient (sa fiche sera faite à son arrivée) :</div>' +
       '<div class="row" style="gap:8px"><label style="flex:1">Nom<input id="rv_nom" maxlength="60"></label><label style="flex:1">Prénom<input id="rv_prenom" maxlength="60"></label><label style="flex:1">Téléphone<input id="rv_tel" maxlength="20" inputmode="tel"></label></div>' +
@@ -12998,7 +13041,7 @@ function exportRetards(){
     if(!libre(o.med, o.date, o.heure)) return err('Ce créneau est déjà pris.');
     if(o.did && !EN.D()[o.did]) return err('Dossier introuvable.');
     if(!o.did && (String(o.nom || '').trim().length < 2 || String(o.prenom || '').trim().length < 1)) return err('Choisissez un patient connu, ou indiquez le nom et le prénom du nouveau patient.');
-    var r = {id:uid(), med:c.login, medNom:c.nom, spec:c.spec || 'Médecine générale', date:o.date, heure:o.heure, did:o.did || '', nouv:o.did ? null : {nom:String(o.nom).trim().toUpperCase().slice(0, 60), prenom:String(o.prenom).trim().slice(0, 60), tel:String(o.tel || '').trim().slice(0, 20)},
+    var r = {id:uid(), med:c.login, medNom:c.nom, spec:specDe(c), date:o.date, heure:o.heure, did:o.did || '', nouv:o.did ? null : {nom:String(o.nom).trim().toUpperCase().slice(0, 60), prenom:String(o.prenom).trim().slice(0, 60), tel:String(o.tel || '').trim().slice(0, 20)},   // MODIFIE 1.0 : specDe(c) (avant : c.spec || 'Médecine générale')
       motif:String(o.motif || '').trim().slice(0, 120), etat:'prevu', par:USER.nom, parLogin:USER.login, cree:Date.now()};
     L().push(r); if(S.rdv.length > 5000) S.rdv.splice(0, S.rdv.length - 5000);
     journal('pris le ' + dateFr(r.date) + ' à ' + r.heure + ' avec ' + c.nom + ' pour ' + (r.did ? EN.idLisible(r.did) : 'un nouveau patient'));
@@ -13021,7 +13064,7 @@ function exportRetards(){
     med = estMedecin() ? USER.login : (med || (V[0] && V[0].med) || (M[0] && M[0].login) || '');   // AJOUTE
     var j = decaler(auj(), 1);   // AJOUTE : demain par défaut
     modal('Donner un rendez-vous à ' + esc(EN.nomComplet(d)), '<p class="mute" style="margin-top:0">' + esc(EN.idLisible(did)) + (d.tel ? ' · ' + esc(d.tel) : '') + '</p><div class="tk-f">' +   // AJOUTE
-      '<label>Médecin<select id="rv_pmed" onchange="RV.pourMaj()">' + M.map(function(c){ return '<option value="' + esc(c.login) + '"' + (c.login === med ? ' selected' : '') + '>' + esc(c.nom) + ' · ' + esc(c.spec || 'Médecine générale') + '</option>'; }).join('') + '</select></label>' +   // AJOUTE
+      '<label>Médecin<select id="rv_pmed" onchange="RV.pourMaj()">' + M.map(function(c){ return '<option value="' + esc(c.login) + '"' + (c.login === med ? ' selected' : '') + '>' + esc(c.nom) + ' · ' + esc(specDe(c)) + '</option>'; }).join('') + '</select></label>' +   // AJOUTE ; MODIFIE 1.0 : specDe(c) (avant : c.spec || 'Médecine générale')
       '<div class="row" style="gap:8px"><label style="flex:1">Jour<input type="date" id="rv_pj" value="' + j + '" min="' + auj() + '" onchange="RV.pourMaj()"></label><label style="flex:1">Heure<select id="rv_ph"></select></label></div>' +   // AJOUTE
       '<label>Motif (facultatif)<input id="rv_pmotif" maxlength="120" placeholder="Ex. : contrôle après traitement, résultats d\'examen"></label><div id="rv_err" class="ca-du" style="font-size:13px;margin-top:6px"></div></div>',   // AJOUTE
       '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="RV.pourOk(\'' + esc(did) + '\')">Enregistrer le rendez-vous</button>');   // AJOUTE
@@ -14386,6 +14429,433 @@ function exportRetards(){
     '.sk-b{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700}.sk-r{background:#fde8e7;color:#b42318}.sk-o{background:#fff4e0;color:#a15c00}.sk-v{background:#e6f6ee;color:#127a46}' +
     '.sk-e{font-weight:700}.sk-e-daf,.sk-e-dg{color:#a15c00}.sk-e-validee{color:#1d4ed8}.sk-e-refusee{color:#b42318}.sk-e-recue{color:#127a46}.sk-k .sk-al b{color:#b42318}' +
     '.sk-reac{margin:10px 0;padding:8px;border:1px dashed #c8d3df;border-radius:8px}@media(max-width:600px){.sk-f{grid-template-columns:minmax(0,1fr)}}';
+  document.head.appendChild(css);
+})();
+
+</script>
+<script>
+(function(){   // AJOUTE 1.0 (demande d'Eric du 20/12/2026) : module isolé (une seule variable globale : window.KP)
+  'use strict';
+  /* =========================================================
+     VIGIE 1.0 (20/12/2026) – KINÉSITHÉRAPEUTE ET PSYCHOLOGUE DANS LE PARCOURS DU PATIENT
+     ERGI SYSTEMS NUMERIC
+     1. PARCOURS : deux salles, « Kinésithérapie » (x:kine) et « Psychologie » (x:psy) (pp.js).
+        Kiné : sur prescription du médecin (zone, nombre de séances). Psychologue : orienté par
+        le médecin ou envoyé directement par l'enrôlement. Les actes sont facturés comme les
+        examens (caisse.js) : deux tarifs (sans / avec CNAMGS), CNAMGS à 80 %, complémentaire,
+        module Facturation et rapports d'activité.
+     2. LECTURE (seule, tracée) : identité, âge, allergies, antécédents, motif et diagnostic du
+        médecin, derniers paramètres, prescription ; kiné : comptes rendus d'imagerie ;
+        psychologue : traitements en cours (dernière ordonnance).
+     3. DOSSIER DE KINÉSITHÉRAPIE : bilan initial (douleur 0-10, mobilité, force 0-5, marche,
+        objectifs, plan de traitement) → envoyé au médecin ; fiches de séance (n° X / N,
+        techniques, douleur avant / après) ; bilan de fin → envoyé au médecin.
+     4. DOSSIER PSYCHOLOGIQUE : entretien initial (motif, demandeur, contexte, sommeil, appétit,
+        humeur, PHQ-9, GAD-7), RISQUE SUICIDAIRE obligatoire (élevé : alerte urgente au médecin),
+        séances (NOTES LUES PAR LE PSYCHOLOGUE SEUL), synthèse envoyée au médecin.
+     5. MENUS : « Kinésithérapie » (kinésithérapeute) et « Psychologie » (psychologue) : patients
+        suivis, séance au lit d'un patient hospitalisé (facturée) ; « Kinésithérapie et
+        psychologie » (DG, DAF) : activité et recettes, sans contenu clinique.
+     RENDU AU MÉDECIN : bilans et synthèses arrivent dans « Résultats reçus » du médecin
+     prescripteur (v.res, comme les résultats du laboratoire) avec un message automatique.
+     HIÉRARCHIE : Direction des soins (major / chef de service) puis DG ; argent : caisse, DAF.
+     DONNÉES : dossier du patient D()[did].kine = {bilans:[], seances:[], fins:[]} et
+     D()[did].psy = {entretiens:[], seances:[], syntheses:[]} (éléments à identifiant unique).
+     ========================================================= */
+  var VERSION = '1.0';
+  if(!window.PP || !PP.I || !PP.H || !window.EN) return;   // parcours patient et enrôlement nécessaires
+  var I = PP.I, H = PP.H;
+  var KP = window.KP = {version:VERSION};
+  var SAL = {kine:'x:kine', psy:'x:psy'};
+  var NOM = {kine:'Kinésithérapie', psy:'Psychologie'};
+  var EVA = ['0 (aucune)', '1', '2', '3', '4', '5 (moyenne)', '6', '7', '8', '9', '10 (insupportable)'];
+  var MARCHE = ['Autonome', 'Autonome avec aide technique (canne, béquilles, déambulateur)', 'Avec l\'aide d\'une personne', 'Fauteuil roulant', 'Alité'];
+  var TECH_K = ['Massage', 'Mobilisation articulaire', 'Renforcement musculaire', 'Rééducation à la marche', 'Kinésithérapie respiratoire', 'Électrothérapie / antalgie', 'Étirements', 'Travail de l\'équilibre', 'Exercices à domicile enseignés'];
+  var FREQ = ['1 séance par semaine', '2 séances par semaine', '3 séances par semaine', '1 séance par jour'];
+  var FIN_K = ['Objectifs atteints', 'Objectifs partiellement atteints', 'Objectifs non atteints', 'Arrêt à la demande du patient', 'Arrêt sur avis médical'];
+  var DEM_P = ['Le patient lui-même', 'Le médecin', 'La famille', 'L\'école ou l\'employeur', 'Autre'];
+  var SOM = ['Normal', 'Difficultés d\'endormissement', 'Réveils nocturnes', 'Insomnie sévère', 'Hypersomnie'];
+  var APP = ['Normal', 'Diminué', 'Augmenté'];
+  var HUM = ['Stable', 'Triste', 'Anxieuse', 'Irritable', 'Exaltée', 'Variable'];
+  var RISQUE = {faible:'Faible', moyen:'Moyen', eleve:'Élevé'};
+  var LIT = false;   // la séance en cours de saisie est une séance au lit
+
+  /* ---------------------------------------------------------------- outils */
+  function D(){ return EN.D(); }
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function maint(){ return Date.now(); }
+  function role(){ return USER ? USER.role : ''; }
+  function dep(){ return role() === 'kine' ? 'kine' : role() === 'psy' ? 'psy' : ''; }   // service du compte connecté
+  function compte(login){ return (S.comptes || []).find(function(c){ return c.login === login; }); }
+  function comptesRole(f){ return (S.comptes || []).filter(function(c){ return c.actif !== false && f(c); }).map(function(c){ return c.login; }); }
+  function journal(t){ S.journal = S.journal || []; S.journal.unshift({t:new Date().toISOString(), txt:t + ', par ' + (USER ? USER.nom : '')}); }
+  function msg(logins, txt, niv){ logins = (logins || []).filter(function(l, i, a){ return l && (!USER || l !== USER.login) && a.indexOf(l) === i; }); try{ if(window.VG && VG.envoyerAuto && logins.length) VG.envoyerAuto(logins, txt, niv || 'normal'); }catch(e){} }
+  function val(id){ var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; }
+  function coche(name){ return Array.prototype.map.call(document.querySelectorAll('input[name="' + name + '"]:checked'), function(x){ return x.value; }); }
+  function nl(t){ return esc(t || '').replace(/\n/g, '<br>'); }
+  function dateH(t){ return t ? new Date(t).toLocaleDateString('fr-FR') + ' ' + I.heure(t) : ''; }
+  function idL(did){ return EN.idLisible(did); }
+  function age(naiss){ if(!naiss) return ''; var d = new Date(naiss + 'T00:00:00'), n = new Date(), a = n.getFullYear() - d.getFullYear(); if(n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--; return a; }
+  function opts(L, sel){ return L.map(function(x){ return '<option' + (x === sel ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); }
+  function cases(name, L, sel){ return '<div class="kp-chk">' + L.map(function(x){ return '<label><input type="checkbox" name="' + name + '" value="' + esc(x) + '"' + ((sel || []).indexOf(x) > -1 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>'; }
+  function arg(){ return Array.prototype.map.call(arguments, function(x){ return '\'' + String(x == null ? '' : x).replace(/[^A-Za-z0-9_:\-]/g, '') + '\''; }).join(','); }   // arguments d'un onclick (identifiants seulement)
+  function suivi(d, k){   // dossier de kiné ou de psychologie du patient
+    var s = d[k] = d[k] || {};
+    (k === 'kine' ? ['bilans', 'seances', 'fins'] : ['entretiens', 'seances', 'syntheses']).forEach(function(x){ if(!Array.isArray(s[x])) s[x] = []; });
+    return s;
+  }
+  function aSuivi(d, k){ var s = d && d[k]; return !!s && ((s.bilans || s.entretiens || []).length + (s.seances || []).length > 0); }
+  function patient(did){ return EN.ppDuDossier(did); }
+  function venueCourante(did){ var d = D()[did], p = patient(did); if(!d) return null; var v = p ? EN.venueDe(p) : null; return v || (d.venues || []).slice(-1)[0] || null; }
+  function dansMaSalle(did){ var p = patient(did), k = dep(); return !!p && !!k && p.sal === SAL[k]; }
+  /* SÉCURITÉ : le kinésithérapeute (ou le psychologue) voit le patient qui est dans sa salle, ou qu'il suit déjà ; jamais les autres */
+  function peutVoir(did){ var k = dep(), d = D()[did]; return !!k && !!d && (dansMaSalle(did) || aSuivi(d, k)); }
+  KP.peutVoir = peutVoir;
+  function tracer(did, quoi){   // même journal des accès que le dossier médical (100 derniers, un par heure)
+    var d = D()[did]; if(!d || !USER) return;
+    d.acces = d.acces || [];
+    var t = maint(), der = d.acces.find(function(a){ return a.login === USER.login && a.quoi === quoi; });
+    if(der && t - der.t < 3600000) return;
+    d.acces.unshift({id:'a' + uid(), t:t, login:USER.login, nom:USER.nom, role:USER.role, quoi:quoi});
+    if(d.acces.length > 100) d.acces.length = 100;
+  }
+  /* médecin à qui rendre compte : celui qui a prescrit (ou orienté), sinon le médecin de la venue */
+  function prescription(d, k){
+    var L = []; (d.venues || []).forEach(function(v){ (v.dem || []).forEach(function(x){ if(x.svc === SAL[k]) L.push({x:x, v:v}); }); });
+    return L.sort(function(a, b){ return a.x.t - b.x.t; }).slice(-1)[0] || null;
+  }
+  function medecinDe(d, k){
+    var p = prescription(d, k); if(p && p.x.parLogin) return p.x.parLogin;
+    var L = (d.venues || []).slice().reverse(); for(var i = 0; i < L.length; i++){ if(L[i].med) return L[i].med; }
+    return '';
+  }
+  KP.medecinDe = function(did, k){ var d = D()[did]; return d ? medecinDe(d, k) : ''; };
+
+  /* ---------------------------------------------------------------- lecture du dossier (seule) */
+  function entete(did){
+    var d = D()[did];
+    return '<div style="margin-bottom:8px"><b>' + esc(EN.nomComplet(d)) + '</b> · <span class="en-id" style="font-size:14px">' + esc(idL(did)) + '</span><div class="mute" style="font-size:13px">' + (d.sexe === '01' ? 'Masculin' : 'Féminin') + (d.naiss ? ' · ' + age(d.naiss) + ' ans' : '') + '</div></div>';
+  }
+  function derniereCs(d){ var L = []; (d.venues || []).forEach(function(v){ (v.cs || []).forEach(function(c){ L.push(c); }); }); return L.sort(function(a, b){ return a.t - b.t; }).slice(-1)[0] || null; }
+  function derniersParams(d){ var L = []; (d.venues || []).forEach(function(v){ (v.params || []).forEach(function(m){ L.push(m); }); }); return L.sort(function(a, b){ return (a.t || 0) - (b.t || 0); }).slice(-1)[0] || null; }
+  function lectureHTML(did, k){
+    var d = D()[did], a = d.atcd || {}, c = derniereCs(d), m = derniersParams(d), pr = prescription(d, k);
+    tracer(did, k === 'kine' ? 'kinesitherapie' : 'psychologie');
+    var h = '<div class="dm-s kp-lec"><b>Renseignements du dossier</b> <span class="mute" style="font-size:11px">(lecture seule, transmis par le médecin)</span>' +
+      (a.all ? '<div class="dm-alb" style="margin-top:4px">Allergies : ' + esc(a.all) + '</div>' : '<div class="mute" style="font-size:12px;margin-top:4px">Allergies : non renseignées</div>');
+    (k === 'kine' ? [['med', 'Antécédents médicaux'], ['chir', 'Antécédents chirurgicaux']] : [['med', 'Antécédents médicaux'], ['fam', 'Antécédents familiaux'], ['ttt', 'Traitements en cours'], ['hab', 'Mode de vie']]).forEach(function(x){ if(a[x[0]]) h += '<div style="margin-top:4px"><b>' + x[1] + ' :</b> ' + nl(a[x[0]]) + '</div>'; });
+    h += '<div style="margin-top:4px"><b>Paramètres :</b> ' + (window.DM && DM.resumeParams ? DM.resumeParams(m) : '—') + '</div>';
+    if(c) [['motif', 'Motif de consultation'], ['diag', 'Diagnostic du médecin']].forEach(function(x){ if(c[x[0]]) h += '<div style="margin-top:4px"><b>' + x[1] + ' :</b> ' + nl(c[x[0]]) + '</div>'; });
+    if(pr){
+      var kp = pr.x.kp || {};
+      h += '<div class="kp-pres"><b>' + (k === 'kine' ? 'Prescription' : 'Orientation') + ' du ' + new Date(pr.x.t).toLocaleDateString('fr-FR') + '</b> par ' + esc(pr.x.par) + ' : ' + esc((pr.x.ex || []).join(', ')) +
+        (kp.zone ? '<br>Indication, zone : <b>' + esc(kp.zone) + '</b>' : '') + (kp.nb ? ' · ' + kp.nb + ' séance' + (kp.nb > 1 ? 's' : '') + ' prescrite' + (kp.nb > 1 ? 's' : '') : '') + (pr.x.rc ? '<br>Renseignements : ' + nl(pr.x.rc) : '') + '</div>';
+    } else h += '<div class="mute" style="font-size:12px;margin-top:4px">' + (k === 'kine' ? 'Aucune prescription de kinésithérapie dans le dossier.' : 'Venu directement (sans orientation d\'un médecin).') + '</div>';
+    if(k === 'kine'){   // comptes rendus d'imagerie (fracture, entorse, prothèse…)
+      var R = []; (d.venues || []).forEach(function(v){ (v.res || []).forEach(function(r){ if(r.svc === 'x:img') R.push(r); }); });
+      if(R.length) h += '<div style="margin-top:6px"><b>Imagerie :</b>' + R.slice(-3).map(function(r){ return '<div class="kp-it">' + esc((r.ex || []).join(', ')) + ' · ' + dateH(r.t) + Object.keys(r.vals || {}).map(function(x){ return r.vals[x] ? '<br>' + esc(x) + ' : ' + nl(r.vals[x]) : ''; }).join('') + (r.cr ? '<br>' + nl(r.cr) : '') + '</div>'; }).join('') + '</div>';
+    } else {   // traitements en cours (psychotropes)
+      var O = []; (d.venues || []).forEach(function(v){ (v.ords || []).forEach(function(o){ O.push(o); }); }); var o = O.sort(function(x, y){ return x.t - y.t; }).slice(-1)[0];
+      if(o) h += '<div style="margin-top:6px"><b>Dernière ordonnance</b> (' + new Date(o.t).toLocaleDateString('fr-FR') + ', ' + esc(o.medNom || '') + ') : ' + o.lignes.map(function(l){ return esc(l.m) + (l.poso ? ' — ' + esc(l.poso) : ''); }).join(' ; ') + '</div>';
+      if(d.charge && d.charge.nom) h += '<div style="margin-top:4px"><b>Personne en charge :</b> ' + esc((d.charge.prenom ? d.charge.prenom + ' ' : '') + d.charge.nom) + (d.charge.tel ? ' · ' + esc(d.charge.tel) : '') + '</div>';
+    }
+    return h + '</div>';
+  }
+
+  /* ---------------------------------------------------------------- rendu au médecin (Résultats reçus) */
+  function rendreAuMedecin(did, k, titre, vals, cr){
+    var d = D()[did], v = venueCourante(did), pour = medecinDe(d, k);
+    if(!v) return '';
+    var r = {id:'r' + uid(), svc:SAL[k], svcNom:NOM[k], ex:[titre], vals:vals, cr:cr || '', fics:[], t:maint(), par:USER.nom, parLogin:USER.login, pour:pour, lu:0};
+    v.res = v.res || []; v.res.push(r);
+    if(pour) msg([pour], titre + ' du patient ' + idL(did) + ' (' + NOM[k] + ', ' + USER.nom + '). Ouvrez son dossier médical (Parcours patient > Résultats reçus).');
+    return pour;
+  }
+
+  /* ---------------------------------------------------------------- dossier (fenêtre principale) */
+  function nbPrescrites(d){ var pr = prescription(d, 'kine'), b = suivi(d, 'kine').bilans.slice(-1)[0]; return (b && b.plan && b.plan.nb) || (pr && pr.x.kp && pr.x.kp.nb) || 0; }
+  function histoKine(d){
+    var s = suivi(d, 'kine'), N = nbPrescrites(d), h = '';
+    h += '<div class="kp-h"><b>Bilans initiaux (' + s.bilans.length + ')</b>' + (s.bilans.length ? s.bilans.slice().reverse().map(function(b){ return '<div class="kp-it">' + dateH(b.t) + ' · ' + esc(b.par) + '<br>Zone : <b>' + esc(b.zone || '—') + '</b> · douleur ' + b.eva + '/10 · force ' + (b.force === '' ? '—' : b.force + '/5') + ' · ' + esc(b.marche) + (b.mob ? '<br>Mobilité : ' + nl(b.mob) : '') + (b.obj ? '<br>Objectifs : ' + nl(b.obj) : '') + '<br>Plan : ' + b.plan.nb + ' séances, ' + esc(b.plan.freq) + (b.plan.tech.length ? ' · ' + esc(b.plan.tech.join(', ')) : '') + (b.ci ? '<br>Précautions : ' + nl(b.ci) : '') + '</div>'; }).join('') : '<div class="mute" style="font-size:12px">Pas encore de bilan initial.</div>') + '</div>';
+    h += '<div class="kp-h"><b>Séances : ' + s.seances.length + (N ? ' / ' + N + ' prévues' : '') + '</b>' + (s.seances.length ? s.seances.slice().reverse().slice(0, 30).map(function(x){ return '<div class="kp-it">Séance n° ' + x.n + (N ? ' / ' + N : '') + ' · ' + dateH(x.t) + ' · ' + esc(x.par) + (x.lit ? ' · <span class="chip">au lit</span>' : '') + '<br>' + esc(x.tech.join(', ') || '—') + ' · douleur ' + x.eva0 + ' → ' + x.eva1 + '/10' + (x.obs ? '<br>' + nl(x.obs) : '') + '</div>'; }).join('') : '<div class="mute" style="font-size:12px">Aucune séance.</div>') + '</div>';
+    if(s.fins.length) h += '<div class="kp-h"><b>Bilans de fin (' + s.fins.length + ')</b>' + s.fins.slice().reverse().map(function(f){ return '<div class="kp-it">' + dateH(f.t) + ' · ' + esc(f.par) + '<br><b>' + esc(f.res) + '</b> · douleur finale ' + f.eva + '/10 · ' + esc(f.marche) + (f.cr ? '<br>' + nl(f.cr) : '') + (f.reco ? '<br>Conseils : ' + nl(f.reco) : '') + '</div>'; }).join('') + '</div>';
+    return h;
+  }
+  function histoPsy(d){
+    var s = suivi(d, 'psy'), moi = role() === 'psy', h = '';
+    var r = derRisque(d); if(r) h += '<div class="kp-risque kp-r-' + r.k + '">Risque suicidaire : <b>' + RISQUE[r.k] + '</b> (évalué le ' + dateH(r.t) + ')</div>';
+    h += '<div class="kp-h"><b>Entretiens initiaux (' + s.entretiens.length + ')</b>' + (s.entretiens.length ? s.entretiens.slice().reverse().map(function(e){ return '<div class="kp-it">' + dateH(e.t) + ' · ' + esc(e.par) + '<br>Motif : <b>' + nl(e.motif) + '</b> · demande : ' + esc(e.dem) + (e.ctx ? '<br>Contexte : ' + nl(e.ctx) : '') + (e.atcd ? '<br>Antécédents psychologiques : ' + nl(e.atcd) : '') + '<br>Sommeil : ' + esc(e.som) + ' · appétit : ' + esc(e.app) + ' · humeur : ' + esc(e.hum) + (e.phq !== '' ? ' · PHQ-9 : ' + e.phq + '/27' : '') + (e.gad !== '' ? ' · GAD-7 : ' + e.gad + '/21' : '') + '<br>Risque suicidaire : <b>' + RISQUE[e.risque] + '</b>' + (e.plan ? '<br>Plan de suivi : ' + nl(e.plan) : '') + (moi && e.notes ? '<div class="kp-priv">Notes personnelles : ' + nl(e.notes) + '</div>' : '') + '</div>'; }).join('') : '<div class="mute" style="font-size:12px">Pas encore d\'entretien initial.</div>') + '</div>';
+    h += '<div class="kp-h"><b>Séances (' + s.seances.length + ')</b>' + (s.seances.length ? s.seances.slice().reverse().slice(0, 30).map(function(x){ return '<div class="kp-it">Séance n° ' + x.n + ' · ' + esc(x.type || '') + ' · ' + dateH(x.t) + ' · ' + esc(x.par) + (x.lit ? ' · <span class="chip">au lit</span>' : '') + (x.theme ? '<br>Thème : ' + esc(x.theme) : '') + (x.risque ? '<br>Risque réévalué : <b>' + RISQUE[x.risque] + '</b>' : '') + (moi && x.notes ? '<div class="kp-priv">Notes de séance : ' + nl(x.notes) + '</div>' : '') + '</div>'; }).join('') : '<div class="mute" style="font-size:12px">Aucune séance.</div>') + '</div>';
+    if(s.syntheses.length) h += '<div class="kp-h"><b>Synthèses envoyées au médecin (' + s.syntheses.length + ')</b>' + s.syntheses.slice().reverse().map(function(x){ return '<div class="kp-it">' + dateH(x.t) + ' · ' + esc(x.par) + (x.pourNom ? ' → ' + esc(x.pourNom) : '') + '<br>' + nl(x.txt) + (x.reco ? '<br>Recommandations : ' + nl(x.reco) : '') + '</div>'; }).join('') + '</div>';
+    return h;
+  }
+  function derRisque(d){
+    var s = d.psy; if(!s) return null; var L = [];
+    (s.entretiens || []).forEach(function(e){ L.push({k:e.risque, t:e.t}); }); (s.seances || []).forEach(function(x){ if(x.risque) L.push({k:x.risque, t:x.t}); });
+    return L.sort(function(a, b){ return a.t - b.t; }).slice(-1)[0] || null;
+  }
+  KP.dossier = function(did){
+    var d = D()[did], k = dep(); if(!d || !peutVoir(did)) return toast('Seul le ' + (k === 'psy' ? 'psychologue' : 'kinésithérapeute') + ' du patient ouvre ce dossier.');   // SÉCURITÉ
+    suivi(d, k);
+    var b = k === 'kine'
+      ? '<button class="btn" onclick="KP.bilan(' + arg(did) + ')">Bilan initial</button><button class="btn pri" onclick="KP.seance(' + arg(did) + ')">Nouvelle séance</button><button class="btn" onclick="KP.fin(' + arg(did) + ')">Bilan de fin</button>'
+      : '<button class="btn" onclick="KP.entretien(' + arg(did) + ')">Entretien initial</button><button class="btn pri" onclick="KP.seance(' + arg(did) + ')">Nouvelle séance</button><button class="btn" onclick="KP.synthese(' + arg(did) + ')">Synthèse au médecin</button>';
+    modal(k === 'kine' ? 'Dossier de kinésithérapie' : 'Dossier psychologique', entete(did) + lectureHTML(did, k) + (k === 'kine' ? histoKine(d) : histoPsy(d)) +
+      (k === 'psy' ? '<div class="pp-note">Secret professionnel : vos notes ne sont visibles que par le psychologue ; le médecin reçoit seulement la synthèse et les alertes.</div>' : ''),
+      '<button class="btn" onclick="closeM()">Fermer</button>' + b);
+    var m = document.getElementById('modal'); if(m) m.classList.add('dm-l');
+    save();
+  };
+
+  /* ---------------------------------------------------------------- kinésithérapie */
+  KP.bilan = function(did){
+    var d = D()[did]; if(!d || dep() !== 'kine' || !peutVoir(did)) return;   // SÉCURITÉ
+    var pr = prescription(d, 'kine'), kp = (pr && pr.x.kp) || {};
+    modal('Bilan initial de kinésithérapie', entete(did) + '<div class="kp-f">' +
+      '<label class="full">Indication, zone à traiter<input id="kp_zone" maxlength="120" value="' + esc(kp.zone || '') + '"></label>' +
+      '<label>Douleur (échelle de 0 à 10)<select id="kp_eva">' + EVA.map(function(x, i){ return '<option value="' + i + '">' + x + '</option>'; }).join('') + '</select></label>' +
+      '<label>Force musculaire (testing de 0 à 5)<select id="kp_force"><option value="">Non testée</option>' + [0, 1, 2, 3, 4, 5].map(function(i){ return '<option value="' + i + '">' + i + ['  : aucune contraction', ' : contraction sans mouvement', ' : mouvement sans pesanteur', ' : contre la pesanteur', ' : contre résistance', ' : force normale'][i] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="full">Mobilité articulaire (amplitudes mesurées)<textarea id="kp_mob" rows="2" maxlength="1000" placeholder="Ex. : flexion du genou 90° (normale 140°), extension −10°"></textarea></label>' +
+      '<label class="full">Marche et autonomie<select id="kp_marche">' + opts(MARCHE) + '</select></label>' +
+      '<label class="full">Objectifs du traitement<textarea id="kp_obj" rows="2" maxlength="1000" placeholder="Ex. : marcher sans canne, reprendre le travail"></textarea></label>' +
+      '<label>Nombre de séances prévues<input id="kp_nb" type="number" min="1" max="60" value="' + (kp.nb || 10) + '"></label>' +
+      '<label>Fréquence<select id="kp_freq">' + opts(FREQ, FREQ[1]) + '</select></label>' +
+      '<div class="full"><b style="font-size:13px">Techniques prévues</b>' + cases('kp_tech', TECH_K) + '</div>' +
+      '<label class="full">Contre-indications, précautions<textarea id="kp_ci" rows="2" maxlength="600"></textarea></label></div>' +
+      '<p class="mute" style="font-size:13px">Le bilan est envoyé au médecin prescripteur : <b>' + esc((compte(medecinDe(d, 'kine')) || {}).nom || 'aucun médecin trouvé') + '</b>.</p><div id="kp_err" class="dm-al"></div>',
+      '<button class="btn" onclick="KP.dossier(' + arg(did) + ')">Retour</button><button class="btn pri" onclick="KP.bilanOk(' + arg(did) + ')">Enregistrer et envoyer au médecin</button>');
+  };
+  KP.bilanOk = function(did){
+    var d = D()[did]; if(!d || dep() !== 'kine' || !peutVoir(did)) return;   // SÉCURITÉ
+    var zone = val('kp_zone').slice(0, 120), er = document.getElementById('kp_err');
+    if(!zone){ if(er) er.textContent = 'Indiquez la zone à traiter.'; return; }
+    var b = {id:'b' + uid(), t:maint(), par:USER.nom, login:USER.login, zone:zone, eva:+val('kp_eva') || 0, force:val('kp_force'), mob:val('kp_mob').slice(0, 1000), marche:val('kp_marche'), obj:val('kp_obj').slice(0, 1000),
+      plan:{nb:Math.max(1, Math.min(60, parseInt(val('kp_nb'), 10) || 10)), freq:val('kp_freq'), tech:coche('kp_tech')}, ci:val('kp_ci').slice(0, 600)};
+    suivi(d, 'kine').bilans.push(b);
+    var vals = {'Zone traitée':b.zone, 'Douleur':b.eva + '/10', 'Force musculaire':b.force === '' ? 'non testée' : b.force + '/5', 'Mobilité':b.mob, 'Marche et autonomie':b.marche, 'Objectifs':b.obj, 'Plan de traitement':b.plan.nb + ' séances, ' + b.plan.freq + (b.plan.tech.length ? ' : ' + b.plan.tech.join(', ') : ''), 'Précautions':b.ci};
+    var pour = rendreAuMedecin(did, 'kine', 'Bilan initial de kinésithérapie', vals, '');
+    journal('Kinésithérapie : bilan initial de ' + idL(did)); save();
+    toast(pour ? 'Bilan enregistré et envoyé au médecin.' : 'Bilan enregistré (aucun médecin à prévenir).');
+    KP.dossier(did);
+  };
+  KP.seance = function(did, lit){
+    var d = D()[did], k = dep(); if(!d || !k || !peutVoir(did)) return;   // SÉCURITÉ
+    var s = suivi(d, k), n = s.seances.length + 1;
+    LIT = !!lit;   // séance au lit : retenue jusqu'à l'enregistrement
+    var corps = k === 'kine'
+      ? '<label class="full"><b>Séance n° ' + n + (nbPrescrites(d) ? ' / ' + nbPrescrites(d) : '') + '</b>' + (lit ? ' · au lit du patient' : '') + '</label>' +
+        '<div class="full"><b style="font-size:13px">Techniques réalisées</b>' + cases('kp_tech', TECH_K, ((s.bilans.slice(-1)[0] || {}).plan || {}).tech) + '</div>' +
+        '<label>Douleur avant la séance<select id="kp_e0">' + EVA.map(function(x, i){ return '<option value="' + i + '">' + x + '</option>'; }).join('') + '</select></label>' +
+        '<label>Douleur après la séance<select id="kp_e1">' + EVA.map(function(x, i){ return '<option value="' + i + '">' + x + '</option>'; }).join('') + '</select></label>' +
+        '<label class="full">Observations (progrès, tolérance, exercices donnés)<textarea id="kp_obs" rows="3" maxlength="1500"></textarea></label>'
+      : '<label class="full"><b>Séance n° ' + n + '</b>' + (lit ? ' · au lit du patient' : '') + '</label>' +
+        '<label>Type de séance<select id="kp_type">' + opts(['Séance individuelle', 'Séance de famille ou de couple', 'Séance de groupe', 'Passation de tests']) + '</select></label>' +
+        '<label>Risque suicidaire réévalué<select id="kp_ri"><option value="">Non réévalué</option>' + Object.keys(RISQUE).map(function(x){ return '<option value="' + x + '">' + RISQUE[x] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="full">Thème abordé (court, sans détail intime)<input id="kp_theme" maxlength="120"></label>' +
+        '<label class="full">Notes de séance <span class="mute">(visibles par le psychologue seul)</span><textarea id="kp_notes" rows="5" maxlength="4000"></textarea></label>';
+    modal('Nouvelle séance : ' + NOM[k], entete(did) + '<div class="kp-f">' + corps + '</div>',
+      '<button class="btn" onclick="KP.dossier(' + arg(did) + ')">Retour</button><button class="btn pri" onclick="KP.seanceOk(' + arg(did, lit ? 1 : '') + ')">Enregistrer la séance</button>');
+  };
+  KP.seanceOk = function(did, lit){
+    var d = D()[did], k = dep(); if(!d || !k || !peutVoir(did)) return;   // SÉCURITÉ
+    var s = suivi(d, k), x = {id:'s' + uid(), t:maint(), par:USER.nom, login:USER.login, n:s.seances.length + 1, lit:!!lit || LIT};
+    LIT = false;
+    if(k === 'kine'){ x.tech = coche('kp_tech'); x.eva0 = +val('kp_e0') || 0; x.eva1 = +val('kp_e1') || 0; x.obs = val('kp_obs').slice(0, 1500); if(!x.tech.length && !x.obs) return toast('Cochez une technique ou écrivez une observation.'); }
+    else { x.type = val('kp_type'); x.risque = val('kp_ri'); x.theme = val('kp_theme').slice(0, 120); x.notes = val('kp_notes').slice(0, 4000); if(!x.theme && !x.notes) return toast('Écrivez le thème ou vos notes de séance.'); }
+    s.seances.push(x);
+    if(k === 'psy' && x.risque === 'eleve') alerteRisque(did);
+    journal(NOM[k] + ' : séance n° ' + x.n + ' de ' + idL(did)); save();
+    toast('Séance n° ' + x.n + ' enregistrée.');
+    KP.dossier(did);
+  };
+  KP.fin = function(did){
+    var d = D()[did]; if(!d || dep() !== 'kine' || !peutVoir(did)) return;   // SÉCURITÉ
+    var s = suivi(d, 'kine');
+    modal('Bilan de fin de kinésithérapie', entete(did) + '<p class="mute" style="font-size:13px;margin-top:0">' + s.seances.length + ' séance(s) réalisée(s)' + (nbPrescrites(d) ? ' sur ' + nbPrescrites(d) + ' prévues' : '') + '.</p><div class="kp-f">' +
+      '<label class="full">Résultat<select id="kp_res">' + opts(FIN_K) + '</select></label>' +
+      '<label>Douleur finale (0 à 10)<select id="kp_eva">' + EVA.map(function(x, i){ return '<option value="' + i + '">' + x + '</option>'; }).join('') + '</select></label>' +
+      '<label>Marche et autonomie<select id="kp_marche">' + opts(MARCHE) + '</select></label>' +
+      '<label class="full">Compte rendu pour le médecin<textarea id="kp_cr" rows="4" maxlength="3000"></textarea></label>' +
+      '<label class="full">Conseils et exercices à poursuivre à domicile<textarea id="kp_reco" rows="2" maxlength="1000"></textarea></label></div>',
+      '<button class="btn" onclick="KP.dossier(' + arg(did) + ')">Retour</button><button class="btn pri" onclick="KP.finOk(' + arg(did) + ')">Enregistrer et envoyer au médecin</button>');
+  };
+  KP.finOk = function(did){
+    var d = D()[did]; if(!d || dep() !== 'kine' || !peutVoir(did)) return;   // SÉCURITÉ
+    var s = suivi(d, 'kine'), f = {id:'f' + uid(), t:maint(), par:USER.nom, login:USER.login, res:val('kp_res'), eva:+val('kp_eva') || 0, marche:val('kp_marche'), cr:val('kp_cr').slice(0, 3000), reco:val('kp_reco').slice(0, 1000), nbS:s.seances.length};
+    s.fins.push(f);
+    var b0 = s.bilans.slice(-1)[0];
+    rendreAuMedecin(did, 'kine', 'Bilan de fin de kinésithérapie', {'Résultat':f.res, 'Séances réalisées':String(f.nbS) + (nbPrescrites(d) ? ' / ' + nbPrescrites(d) : ''), 'Douleur':(b0 ? b0.eva + '/10 au début → ' : '') + f.eva + '/10 à la fin', 'Marche et autonomie':f.marche, 'Conseils':f.reco}, f.cr);
+    journal('Kinésithérapie : bilan de fin de ' + idL(did)); save();
+    toast('Bilan de fin enregistré et envoyé au médecin.');
+    KP.dossier(did);
+  };
+
+  /* ---------------------------------------------------------------- psychologie */
+  function alerteRisque(did){
+    var d = D()[did], pour = medecinDe(d, 'psy'), L = pour ? [pour] : comptesRole(function(c){ return c.role === 'medecin'; });
+    msg(L, 'ALERTE : risque suicidaire ÉLEVÉ évalué par le psychologue (' + USER.nom + ') pour le patient ' + idL(did) + '. Prise en charge médicale à organiser sans attendre.', 'urgent');
+    journal('Psychologie : alerte risque suicidaire élevé pour ' + idL(did));
+  }
+  KP.entretien = function(did){
+    var d = D()[did]; if(!d || dep() !== 'psy' || !peutVoir(did)) return;   // SÉCURITÉ
+    var pr = prescription(d, 'psy');
+    modal('Entretien initial (psychologie)', entete(did) + '<div class="kp-f">' +
+      '<label class="full">Motif de la consultation<textarea id="kp_motif" rows="2" maxlength="1000"></textarea></label>' +
+      '<label>Qui fait la demande ?<select id="kp_dem">' + opts(DEM_P, pr ? 'Le médecin' : 'Le patient lui-même') + '</select></label>' +
+      '<label>Humeur<select id="kp_hum">' + opts(HUM) + '</select></label>' +
+      '<label class="full">Contexte de vie (famille, travail, événements récents)<textarea id="kp_ctx" rows="2" maxlength="1500"></textarea></label>' +
+      '<label class="full">Antécédents psychologiques ou psychiatriques<textarea id="kp_atcd" rows="2" maxlength="1000"></textarea></label>' +
+      '<label>Sommeil<select id="kp_som">' + opts(SOM) + '</select></label><label>Appétit<select id="kp_app">' + opts(APP) + '</select></label>' +
+      '<label>Score PHQ-9 (dépression, 0 à 27, facultatif)<input id="kp_phq" type="number" min="0" max="27"></label><label>Score GAD-7 (anxiété, 0 à 21, facultatif)<input id="kp_gad" type="number" min="0" max="21"></label>' +
+      '<div class="full kp-ri"><b>Risque suicidaire (obligatoire)</b><div>' + Object.keys(RISQUE).map(function(x){ return '<label><input type="radio" name="kp_risque" value="' + x + '"> ' + RISQUE[x] + '</label>'; }).join('') + '</div><span class="mute" style="font-size:12px">Élevé : le médecin reçoit aussitôt une alerte urgente.</span></div>' +
+      '<label class="full">Plan de suivi (nombre de séances, fréquence, orientation)<textarea id="kp_plan" rows="2" maxlength="1000"></textarea></label>' +
+      '<label class="full">Notes personnelles <span class="mute">(visibles par le psychologue seul)</span><textarea id="kp_notes" rows="3" maxlength="4000"></textarea></label></div><div id="kp_err" class="dm-al"></div>',
+      '<button class="btn" onclick="KP.dossier(' + arg(did) + ')">Retour</button><button class="btn pri" onclick="KP.entretienOk(' + arg(did) + ')">Enregistrer l\'entretien</button>');
+  };
+  function score(id, max){ var t = val(id); if(t === '') return ''; var n = parseInt(t, 10); return isFinite(n) ? Math.max(0, Math.min(max, n)) : ''; }
+  KP.entretienOk = function(did){
+    var d = D()[did]; if(!d || dep() !== 'psy' || !peutVoir(did)) return;   // SÉCURITÉ
+    var er = document.getElementById('kp_err'), ri = (document.querySelector('input[name="kp_risque"]:checked') || {}).value || '', motif = val('kp_motif').slice(0, 1000);
+    if(!motif){ if(er) er.textContent = 'Écrivez le motif de la consultation.'; return; }
+    if(!RISQUE[ri]){ if(er) er.textContent = 'Évaluez le risque suicidaire (obligatoire).'; return; }
+    var e = {id:'e' + uid(), t:maint(), par:USER.nom, login:USER.login, motif:motif, dem:val('kp_dem'), hum:val('kp_hum'), ctx:val('kp_ctx').slice(0, 1500), atcd:val('kp_atcd').slice(0, 1000), som:val('kp_som'), app:val('kp_app'), phq:score('kp_phq', 27), gad:score('kp_gad', 21), risque:ri, plan:val('kp_plan').slice(0, 1000), notes:val('kp_notes').slice(0, 4000)};
+    suivi(d, 'psy').entretiens.push(e);
+    if(ri === 'eleve') alerteRisque(did);
+    journal('Psychologie : entretien initial de ' + idL(did)); save();
+    toast(ri === 'eleve' ? 'Entretien enregistré : le médecin a reçu une alerte urgente.' : 'Entretien enregistré.');
+    KP.dossier(did);
+  };
+  KP.synthese = function(did){
+    var d = D()[did]; if(!d || dep() !== 'psy' || !peutVoir(did)) return;   // SÉCURITÉ
+    var pour = compte(medecinDe(d, 'psy'));
+    modal('Synthèse pour le médecin', entete(did) + '<div class="kp-f">' +
+      '<label class="full">Synthèse (ce que le médecin doit savoir, sans détail intime)<textarea id="kp_syn" rows="5" maxlength="3000"></textarea></label>' +
+      '<label class="full">Recommandations (suivi, orientation, traitement à discuter)<textarea id="kp_reco" rows="2" maxlength="1000"></textarea></label></div>' +
+      '<p class="mute" style="font-size:13px">Envoyée à : <b>' + esc(pour ? pour.nom : 'aucun médecin trouvé (patient venu directement)') + '</b>. Vos notes de séance ne sont pas envoyées.</p><div id="kp_err" class="dm-al"></div>',
+      '<button class="btn" onclick="KP.dossier(' + arg(did) + ')">Retour</button><button class="btn pri" onclick="KP.syntheseOk(' + arg(did) + ')">Envoyer au médecin</button>');
+  };
+  KP.syntheseOk = function(did){
+    var d = D()[did]; if(!d || dep() !== 'psy' || !peutVoir(did)) return;   // SÉCURITÉ
+    var txt = val('kp_syn').slice(0, 3000), er = document.getElementById('kp_err');
+    if(!txt){ if(er) er.textContent = 'Écrivez la synthèse.'; return; }
+    var r = derRisque(d), x = {id:'y' + uid(), t:maint(), par:USER.nom, login:USER.login, txt:txt, reco:val('kp_reco').slice(0, 1000)};
+    var pour = rendreAuMedecin(did, 'psy', 'Synthèse psychologique', {'Séances réalisées':String(suivi(d, 'psy').seances.length), 'Risque suicidaire':r ? RISQUE[r.k] : 'non évalué', 'Recommandations':x.reco}, txt);
+    x.pour = pour; x.pourNom = (compte(pour) || {}).nom || '';
+    suivi(d, 'psy').syntheses.push(x);
+    journal('Psychologie : synthèse envoyée pour ' + idL(did)); save();
+    toast(pour ? 'Synthèse envoyée au médecin.' : 'Synthèse enregistrée (aucun médecin à prévenir).');
+    KP.dossier(did);
+  };
+
+  /* ---------------------------------------------------------------- séance au lit (patient hospitalisé) */
+  KP.auLit = function(did){
+    var k = dep(), p = patient(did); if(!k || !peutVoir(did) || !p || p.sal !== 'hospit') return toast('Le patient doit être hospitalisé.');   // SÉCURITÉ
+    var acte = k === 'kine' ? 'Séance de kinésithérapie au lit ou à domicile' : 'Séance de suivi psychologique';
+    modal('Séance au lit', entete(did) + '<p>Facturer « <b>' + esc(acte) + '</b> » (' + EN.F(CA.tarifsExamen(acte).sans) + ' sans CNAMGS) sur la facture du patient, puis noter la séance ?</p><p class="mute" style="font-size:13px">La caisse encaisse la ligne avec la sortie du patient ; CNAMGS et assurance s\'appliquent.</p>',
+      '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="KP.auLitOk(' + arg(did) + ')">Facturer et noter la séance</button>');
+  };
+  KP.auLitOk = function(did){
+    var k = dep(), p = patient(did); if(!k || !peutVoir(did) || !p || p.sal !== 'hospit' || !window.CA || !CA.ligneActe) return;   // SÉCURITÉ
+    CA.ligneActe(p, k === 'kine' ? 'Séance de kinésithérapie au lit ou à domicile' : 'Séance de suivi psychologique', SAL[k]);
+    journal(NOM[k] + ' : séance au lit facturée pour ' + idL(did)); save();
+    KP.seance(did, 1);
+  };
+
+  /* ---------------------------------------------------------------- fiche du patient dans le parcours */
+  var ouvrir0 = H.ouvrirExtra;
+  H.ouvrirExtra = function(p, agir){
+    var r = ouvrir0 ? ouvrir0(p, agir) || {} : {}, c = '', av = '', k = dep();
+    if(k && p.dossier && D()[p.dossier] && p.sal === SAL[k]){
+      var d = D()[p.dossier], s = suivi(d, k), rq = k === 'psy' ? derRisque(d) : null;
+      c += lectureHTML(p.dossier, k) + '<div class="dm-s" style="margin-top:8px"><b>' + NOM[k] + ' :</b> ' + (k === 'kine' ? s.bilans.length + ' bilan(s), ' + s.seances.length + ' séance(s)' + (nbPrescrites(d) ? ' sur ' + nbPrescrites(d) : '') : s.entretiens.length + ' entretien(s), ' + s.seances.length + ' séance(s)') + (rq ? ' · risque suicidaire <b>' + RISQUE[rq.k] + '</b>' : '') + '</div>';
+      av += '<button class="btn pri" onclick="KP.dossier(' + arg(p.dossier) + ')">' + (k === 'kine' ? 'Dossier de kinésithérapie' : 'Dossier psychologique') + '</button>';
+      save();
+    }
+    return {corps:(r.corps || '') + c, acts:r.acts || '', avant:(r.avant || '') + av};
+  };
+
+  /* ---------------------------------------------------------------- pages (menus) */
+  function suivis(k){
+    var Dd = D(), out = [];
+    Object.keys(Dd).forEach(function(did){
+      var d = Dd[did], p = patient(did), ici = !!p && p.sal === SAL[k];
+      if(!aSuivi(d, k) && !ici) return;
+      var s = d[k] || {}, L = (s.seances || []), der = L.length ? L[L.length - 1].t : ((s.bilans || s.entretiens || []).slice(-1)[0] || {}).t || 0;
+      out.push({did:did, d:d, p:p, ici:ici, hosp:!!p && p.sal === 'hospit', n:L.length, der:der});
+    });
+    return out.sort(function(a, b){ return (b.ici - a.ici) || (b.hosp - a.hosp) || (b.der - a.der); });
+  }
+  function vService(){
+    var k = dep(), L = suivis(k), mois = new Date(); mois.setDate(1); mois.setHours(0, 0, 0, 0);
+    var nbM = 0; L.forEach(function(x){ ((x.d[k] || {}).seances || []).forEach(function(s){ if(s.t >= mois.getTime()) nbM++; }); });
+    var rq = k === 'psy' ? L.filter(function(x){ var r = derRisque(x.d); return r && r.k === 'eleve'; }).length : 0;
+    $('#view').innerHTML = '<div class="ca-k">' + kpi('Patients suivis', L.length) + kpi('Dans ma salle', L.filter(function(x){ return x.ici; }).length) + kpi('Hospitalisés', L.filter(function(x){ return x.hosp; }).length) + kpi('Séances ce mois-ci', nbM) + (k === 'psy' ? kpi('Risque suicidaire élevé', rq, rq ? 'kp-al' : '') : '') + '</div>' +
+      '<div class="card"><h2 style="margin-top:0;font-size:16px">' + (k === 'kine' ? 'Mes patients en kinésithérapie' : 'Mes patients en psychologie') + '</h2>' +
+      (L.length ? '<table class="ca-f" style="width:100%"><tr><th>Patient</th><th>Où</th><th class="n">Séances</th><th>Dernière séance</th>' + (k === 'psy' ? '<th>Risque</th>' : '') + '<th></th></tr>' + L.map(function(x){
+        var r = k === 'psy' ? derRisque(x.d) : null, N = k === 'kine' ? nbPrescrites(x.d) : 0;
+        return '<tr><td><b>' + esc(EN.nomComplet(x.d)) + '</b><br><span class="en-id">' + esc(idL(x.did)) + '</span></td><td>' + (x.ici ? '<span class="chip">Dans ma salle</span>' : x.hosp ? '<span class="chip">Hospitalisé</span>' : x.p ? esc(I.nomSalle(x.p.sal)) : '<span class="mute">Pas dans l\'établissement</span>') + '</td><td class="n">' + x.n + (N ? ' / ' + N : '') + '</td><td>' + (x.der ? dateH(x.der) : '—') + '</td>' + (k === 'psy' ? '<td>' + (r ? '<span class="kp-b kp-r-' + r.k + '">' + RISQUE[r.k] + '</span>' : '—') + '</td>' : '') +
+          '<td style="white-space:nowrap"><button class="btn sm pri" onclick="KP.dossier(' + arg(x.did) + ')">Ouvrir</button>' + (x.hosp ? ' <button class="btn sm" onclick="KP.auLit(' + arg(x.did) + ')">Séance au lit</button>' : '') + '</td></tr>';
+      }).join('') + '</table>' : '<p class="mute">Aucun patient pour l\'instant. Les patients arrivent dans votre salle « ' + NOM[k] + ' » du Parcours patient.</p>') + '</div>';
+  }
+  function kpi(t, v, cl){ return '<div class="card' + (cl ? ' ' + cl : '') + '"><div class="mute" style="font-size:12px">' + t + '</div><b style="font-size:20px">' + v + '</b></div>'; }
+  /* DG et DAF : activité et recettes, sans contenu clinique ni nom de patient */
+  function vPilote(){
+    var Dd = D(), mois = new Date(); mois.setDate(1); mois.setHours(0, 0, 0, 0); var m0 = mois.getTime();
+    var A = {kine:{pat:0, b:0, s:0, sM:0, f:0, rec:0, recM:0, cn:0, du:0}, psy:{pat:0, b:0, s:0, sM:0, f:0, rec:0, recM:0, cn:0, du:0, ri:0}};
+    Object.keys(Dd).forEach(function(did){
+      var d = Dd[did];
+      ['kine', 'psy'].forEach(function(k){
+        var s = d[k]; if(aSuivi(d, k)) A[k].pat++;
+        if(s){ A[k].b += (s.bilans || s.entretiens || []).length; A[k].f += (s.fins || s.syntheses || []).length; (s.seances || []).forEach(function(x){ A[k].s++; if(x.t >= m0) A[k].sM++; }); }
+        if(k === 'psy'){ var r = derRisque(d); if(r && r.k === 'eleve') A.psy.ri++; }
+      });
+      (d.venues || []).forEach(function(v){ (v.lignes || []).forEach(function(l){
+        var k = l.svc === 'Kinésithérapie' ? 'kine' : l.svc === 'Psychologie' ? 'psy' : ''; if(!k || l.etat === 'annule') return;
+        if(l.etat === 'paye'){ A[k].rec += +l.mt || 0; if(l.pay && l.pay.t >= m0) A[k].recM += +l.mt || 0; } else A[k].du += +l.mt || 0;
+        A[k].cn += +l.partC || 0;
+      }); });
+    });
+    function carte(k){ var a = A[k]; return '<div class="card"><h2 style="margin-top:0;font-size:16px">' + NOM[k] + '</h2><table class="ca-f" style="width:100%">' +
+      '<tr><td>Patients suivis</td><td class="n"><b>' + a.pat + '</b></td></tr><tr><td>' + (k === 'kine' ? 'Bilans initiaux' : 'Entretiens initiaux') + '</td><td class="n">' + a.b + '</td></tr><tr><td>Séances (total / ce mois-ci)</td><td class="n">' + a.s + ' / ' + a.sM + '</td></tr><tr><td>' + (k === 'kine' ? 'Bilans de fin' : 'Synthèses au médecin') + '</td><td class="n">' + a.f + '</td></tr>' +
+      (k === 'psy' ? '<tr><td>Patients à risque suicidaire élevé</td><td class="n' + (a.ri ? ' ca-du' : '') + '">' + a.ri + '</td></tr>' : '') +
+      '<tr><td>Encaissé par la caisse (part des patients)</td><td class="n">' + EN.F(a.rec) + '</td></tr><tr><td>dont ce mois-ci</td><td class="n">' + EN.F(a.recM) + '</td></tr><tr><td>Reste à payer</td><td class="n' + (a.du ? ' ca-du' : '') + '">' + EN.F(a.du) + '</td></tr><tr><td>Part CNAMGS à réclamer</td><td class="n">' + EN.F(a.cn) + '</td></tr></table></div>'; }
+    $('#view').innerHTML = '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start">' + carte('kine') + carte('psy') + '</div>' +
+      '<p class="mute" style="font-size:12px">Chiffres de l\'établissement, sans nom de patient ni contenu clinique. Les kinésithérapeutes et psychologues dépendent de la Direction des soins (major, chef de service) puis du DG. Détail des recettes : « Rapports d\'activité » et « Facturation ».</p>';
+  }
+
+  var ICO_K = '<path d="M13 2a2.5 2.5 0 1 1-2.5 2.5A2.5 2.5 0 0 1 13 2zM9.8 8.5 13 8l3 3 3 .5v2l-4-.6-1.5-1.4-.8 3.4 2.3 2.3V22h-2v-4l-2.4-2.2L9.6 22H7.5l2.8-11.3-1.8.8V15h-2v-4.7z"/>';
+  var ICO_P = '<path d="M12 2a8 8 0 0 0-8 8c0 2.6 1.3 4.6 3 6v6h7v-3h2a3 3 0 0 0 3-3v-3l2-1-2-3.4A8 8 0 0 0 12 2z"/>';
+  ICON.kin = ICO_K; ICON.psyp = ICO_P; ICON.kps = ICO_K;
+  MENU.push(['kin', 'Kinésithérapie'], ['psyp', 'Psychologie'], ['kps', 'Kinésithérapie et psychologie']);
+  var PAGES = {kin:['Kinésithérapie', vService, ['kine']], psyp:['Psychologie', vService, ['psy']], kps:['Kinésithérapie et psychologie', vPilote, ['dg', 'daf']]};
+  function ajouterMenu(){
+    Object.keys(PAGES).forEach(function(k){ PAGES[k][2].forEach(function(r){ var m = ROLES[r] && ROLES[r].menu; if(!m || m.indexOf(k) > -1) return; m.push(k); }); });   // en fin de menu : l'ordre des menus existants ne change pas
+  }
+  ajouterMenu();
+  var render0 = window.render;
+  window.render = function(){
+    if(USER && ROLES[USER.role]) ajouterMenu();   // rôle créé plus tard (comptes)
+    var pg = USER && PAGES[VIEW];
+    if(pg){
+      var k = VIEW;
+      if(!ROLES[USER.role] || ROLES[USER.role].menu.indexOf(k) < 0 || pg[2].indexOf(USER.role) < 0){ VIEW = ROLES[USER.role] ? ROLES[USER.role].menu[0] : 'dash'; return render0.apply(this, arguments); }   // SÉCURITÉ
+      VIEW = 'msg';   // cadre de la page (menu, titre) : la messagerie est ouverte à tous
+      try{ render0.apply(this, arguments); }catch(e){} finally { VIEW = k; }
+      try{ nav(); }catch(e){}
+      var t = document.getElementById('title'); if(t && t.firstChild) t.firstChild.textContent = pg[0];
+      try{ pg[1](); }catch(e){ if(window.console) console.error(e); }
+      return;
+    }
+    return render0.apply(this, arguments);
+  };
+  var css = document.createElement('style');
+  css.textContent = '.kp-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.kp-f label{display:block;font-size:13px;font-weight:600}.kp-f input,.kp-f select,.kp-f textarea{width:100%;box-sizing:border-box;margin-top:3px}.kp-f .full{grid-column:1/-1}' +
+    '.kp-chk{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px 10px;margin-top:4px}.kp-chk label{font-weight:400!important;display:flex!important;gap:6px;align-items:center}.kp-chk input{width:auto!important;margin:0!important}' +
+    '.kp-ri div{display:flex;gap:18px;margin:4px 0}.kp-ri label{font-weight:400!important;display:flex!important;gap:6px;align-items:center}.kp-ri input{width:auto!important;margin:0!important}' +
+    '.kp-lec{margin-top:6px}.kp-pres{margin-top:6px;padding:6px 8px;background:#eef6ff;border-radius:6px;font-size:13px}.kp-h{margin-top:12px}.kp-it{border-left:3px solid #c8d3df;padding:4px 8px;margin-top:6px;font-size:13px}' +
+    '.kp-priv{margin-top:4px;padding:4px 6px;background:#fff8e6;border-radius:4px}.kp-risque{margin-top:10px;padding:6px 10px;border-radius:6px;font-size:14px}' +
+    '.kp-r-faible{background:#e6f6ee;color:#127a46}.kp-r-moyen{background:#fff4e0;color:#a15c00}.kp-r-eleve{background:#fde8e7;color:#b42318}.kp-b{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700}.kp-al b{color:#b42318}' +
+    '@media(max-width:600px){.kp-f{grid-template-columns:minmax(0,1fr)}}';
   document.head.appendChild(css);
 })();
 

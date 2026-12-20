@@ -25,7 +25,8 @@
   if(!window.PP || !PP.I || !window.EN || typeof ROLES === 'undefined' || typeof MENU === 'undefined') return;   // ROLES et MENU sont des const globales
   var I = PP.I, RV = window.RV = {};
   // SUPPRIME (0.9.9) : var PRENEURS = ['enrolement', 'accueil', 'admission', 'pp_autre', 'medecin'];
-  var PRENEURS = ['enrolement', 'accueil', 'admission', 'pp_autre', 'medecin', 'infirmier'];   // MODIFIE (0.9.9, demande d'Eric du 16/12/2026) : + l'infirmière ; prise de rendez-vous à l'enrôlement, chez l'infirmière et chez le médecin
+  // SUPPRIME 1.0 : var PRENEURS = ['enrolement', 'accueil', 'admission', 'pp_autre', 'medecin', 'infirmier'];
+  var PRENEURS = ['enrolement', 'accueil', 'admission', 'pp_autre', 'medecin', 'infirmier', 'kine', 'psy'];   // MODIFIE (0.9.9, demande d'Eric du 16/12/2026) : + l'infirmière ; prise de rendez-vous à l'enrôlement, chez l'infirmière et chez le médecin ; MODIFIE 1.0 : + kinésithérapeute, psychologue
   var LECTEURS = ['dg', 'admin'];   // consultation sans les noms des patients
   var JOURS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
   var PLAN_DEFAUT = {jours:[1, 2, 3, 4, 5], debut:'08:00', fin:'16:00', pas:20};
@@ -37,10 +38,12 @@
   function role(){ return USER ? USER.role : ''; }
   function estPreneur(){ return PRENEURS.indexOf(role()) > -1; }
   function estLecteur(){ return LECTEURS.indexOf(role()) > -1; }
-  function estMedecin(){ return role() === 'medecin'; }
+  var PRATICIENS = ['medecin', 'kine', 'psy'];   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : le kinésithérapeute et le psychologue ont leur planning, comme le médecin
+  function estMedecin(){ return PRATICIENS.indexOf(role()) > -1; }   // MODIFIE 1.0 (avant : role() === 'medecin') : un praticien ne gère que son planning
   function peutGerer(r){ return estPreneur() && (!estMedecin() || (r ? r.med : ST.med) === USER.login); }   // SÉCURITÉ : le médecin ne gère que son planning
   function voitNoms(){ return estPreneur(); }   // SÉCURITÉ : pas de noms pour la direction
-  function medecins(){ return (S.comptes || []).filter(function(c){ return c.role === 'medecin' && c.actif !== false; }); }
+  function medecins(){ return (S.comptes || []).filter(function(c){ return PRATICIENS.indexOf(c.role) > -1 && c.actif !== false; }); }   // MODIFIE 1.0 (avant : c.role === 'medecin') : + kinésithérapeutes et psychologues
+  function specDe(c){ return c.spec || (c.role === 'kine' ? 'Kinésithérapie' : c.role === 'psy' ? 'Psychologie' : 'Médecine générale'); }   // AJOUTE 1.0 (kiné / psy) : intitulé du planning
   function compte(login){ return (S.comptes || []).find(function(c){ return c.login === login; }); }
   function uid(){ return 'rv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function p2(n){ return (n < 10 ? '0' : '') + n; }
@@ -94,7 +97,7 @@
   RV.nouveau = function(med, j, h){
     if(!peutGerer({med:med})) return toast('Vous ne pouvez pas prendre de rendez-vous dans ce planning.');   // SÉCURITÉ
     var c = compte(med); if(!c) return;
-    modal('Rendez-vous avec ' + esc(c.nom), '<p class="mute" style="margin-top:0">' + JOURS[jourSem(j)] + ' ' + dateFr(j) + ' à <b>' + esc(h) + '</b> · ' + esc(c.spec || 'Médecine générale') + '</p><div class="tk-f">' +
+    modal('Rendez-vous avec ' + esc(c.nom), '<p class="mute" style="margin-top:0">' + JOURS[jourSem(j)] + ' ' + dateFr(j) + ' à <b>' + esc(h) + '</b> · ' + esc(specDe(c)) + '</p><div class="tk-f">' +   // MODIFIE 1.0 : specDe(c) (avant : c.spec || 'Médecine générale')
       '<label>Patient déjà connu : identifiant, nom, téléphone ou n° CNAMGS<input id="rv_q" autocomplete="off" oninput="RV.chercher()" placeholder="Ex. : NDONG ou 077…"></label><div id="rv_rs" style="margin-top:6px"></div>' +
       '<div class="mute" style="font-size:12px;margin-top:8px">Nouveau patient (sa fiche sera faite à son arrivée) :</div>' +
       '<div class="row" style="gap:8px"><label style="flex:1">Nom<input id="rv_nom" maxlength="60"></label><label style="flex:1">Prénom<input id="rv_prenom" maxlength="60"></label><label style="flex:1">Téléphone<input id="rv_tel" maxlength="20" inputmode="tel"></label></div>' +
@@ -119,7 +122,7 @@
     if(!libre(o.med, o.date, o.heure)) return err('Ce créneau est déjà pris.');
     if(o.did && !EN.D()[o.did]) return err('Dossier introuvable.');
     if(!o.did && (String(o.nom || '').trim().length < 2 || String(o.prenom || '').trim().length < 1)) return err('Choisissez un patient connu, ou indiquez le nom et le prénom du nouveau patient.');
-    var r = {id:uid(), med:c.login, medNom:c.nom, spec:c.spec || 'Médecine générale', date:o.date, heure:o.heure, did:o.did || '', nouv:o.did ? null : {nom:String(o.nom).trim().toUpperCase().slice(0, 60), prenom:String(o.prenom).trim().slice(0, 60), tel:String(o.tel || '').trim().slice(0, 20)},
+    var r = {id:uid(), med:c.login, medNom:c.nom, spec:specDe(c), date:o.date, heure:o.heure, did:o.did || '', nouv:o.did ? null : {nom:String(o.nom).trim().toUpperCase().slice(0, 60), prenom:String(o.prenom).trim().slice(0, 60), tel:String(o.tel || '').trim().slice(0, 20)},   // MODIFIE 1.0 : specDe(c) (avant : c.spec || 'Médecine générale')
       motif:String(o.motif || '').trim().slice(0, 120), etat:'prevu', par:USER.nom, parLogin:USER.login, cree:Date.now()};
     L().push(r); if(S.rdv.length > 5000) S.rdv.splice(0, S.rdv.length - 5000);
     journal('pris le ' + dateFr(r.date) + ' à ' + r.heure + ' avec ' + c.nom + ' pour ' + (r.did ? EN.idLisible(r.did) : 'un nouveau patient'));
@@ -142,7 +145,7 @@
     med = estMedecin() ? USER.login : (med || (V[0] && V[0].med) || (M[0] && M[0].login) || '');   // AJOUTE
     var j = decaler(auj(), 1);   // AJOUTE : demain par défaut
     modal('Donner un rendez-vous à ' + esc(EN.nomComplet(d)), '<p class="mute" style="margin-top:0">' + esc(EN.idLisible(did)) + (d.tel ? ' · ' + esc(d.tel) : '') + '</p><div class="tk-f">' +   // AJOUTE
-      '<label>Médecin<select id="rv_pmed" onchange="RV.pourMaj()">' + M.map(function(c){ return '<option value="' + esc(c.login) + '"' + (c.login === med ? ' selected' : '') + '>' + esc(c.nom) + ' · ' + esc(c.spec || 'Médecine générale') + '</option>'; }).join('') + '</select></label>' +   // AJOUTE
+      '<label>Médecin<select id="rv_pmed" onchange="RV.pourMaj()">' + M.map(function(c){ return '<option value="' + esc(c.login) + '"' + (c.login === med ? ' selected' : '') + '>' + esc(c.nom) + ' · ' + esc(specDe(c)) + '</option>'; }).join('') + '</select></label>' +   // AJOUTE ; MODIFIE 1.0 : specDe(c) (avant : c.spec || 'Médecine générale')
       '<div class="row" style="gap:8px"><label style="flex:1">Jour<input type="date" id="rv_pj" value="' + j + '" min="' + auj() + '" onchange="RV.pourMaj()"></label><label style="flex:1">Heure<select id="rv_ph"></select></label></div>' +   // AJOUTE
       '<label>Motif (facultatif)<input id="rv_pmotif" maxlength="120" placeholder="Ex. : contrôle après traitement, résultats d\'examen"></label><div id="rv_err" class="ca-du" style="font-size:13px;margin-top:6px"></div></div>',   // AJOUTE
       '<button class="btn" onclick="closeM()">Annuler</button><button class="btn pri" onclick="RV.pourOk(\'' + esc(did) + '\')">Enregistrer le rendez-vous</button>');   // AJOUTE

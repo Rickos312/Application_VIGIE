@@ -444,8 +444,8 @@
      ========================================================= */
   function noterDemande(p, dest, ex){
     var v = EN.venueDe(p); if(!v || role() !== 'medecin' || !ex || !ex.length) return;
-    v.dem = v.dem || []; v.dem.push({id:'x' + uid(), svc:dest, ex:ex.slice(), t:maint(), par:USER.nom, parLogin:USER.login, rc:I.rcDemande || ''});   // MODIFIE 1.0 : + rc (renseignements cliniques du prescripteur)
-    I.rcDemande = '';   // AJOUTE 1.0 : une seule fois
+    v.dem = v.dem || []; v.dem.push({id:'x' + uid(), svc:dest, ex:ex.slice(), t:maint(), par:USER.nom, parLogin:USER.login, rc:I.rcDemande || '', kp:dest === 'x:kine' ? I.kpDemande || null : null});   // MODIFIE 1.0 : + rc (renseignements cliniques du prescripteur) ; + kp (prescription de kinésithérapie : zone, séances)
+    I.rcDemande = ''; I.kpDemande = null;   // AJOUTE 1.0 : une seule fois ; MODIFIE 1.0 (kiné) : + kpDemande
   }
   var exCaisse0 = H.examensCaisse;
   if(exCaisse0) H.examensCaisse = function(id, dest, ex, prec){ var p = I.ST.pts[id]; if(p) noterDemande(p, dest, ex); return exCaisse0.apply(this, arguments); };

@@ -74,6 +74,8 @@
     if(r === 'examen') return c.ex === 'img' ? 'Imagerie médicale / Radiologie' : 'Laboratoire';
     if(r === 'hospit') return 'Hospitalisation';
     if(r === 'pharma') return 'Pharmacie';
+    if(r === 'kine') return 'Kinésithérapie / Rééducation';   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+    if(r === 'psy') return 'Psychologie';   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
     return c.svc || '';
   }
   // fonction (métier) proposée pour un chef de service selon son service
@@ -106,6 +108,8 @@
     if(r === 'examen') return c.ex === 'img' ? 'Manipulateur en imagerie médicale' : 'Technicien de laboratoire';
     if(r === 'hospit') return "Infirmier diplômé d'État";
     if(r === 'pharma') return 'Pharmacien';
+    if(r === 'kine') return 'Masseur-kinésithérapeute';   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+    if(r === 'psy') return 'Psychologue clinicien';   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
     return "Agent d'accueil";
   }
   // nom affiché du compte, avec le titre : Dr (médecins, chirurgiens), sinon Mme / M. selon le sexe de la fiche

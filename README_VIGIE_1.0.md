@@ -21,6 +21,15 @@ Application web de gestion hospitalière **VIGIE**, propriété d'**ERGI SYSTEMS
 | **Pharmacie** | Menu **« Gestion de stock »** : péremptions, anomalies, consommation (jour / mois / année), médicaments à payer. **Commandes : pharmacie → DAF → DG → réception**. |
 | **DAF / DG** | Menu **« Stocks et commandes »** : valeur des stocks, alertes, achats et consommations du mois. |
 
+### Kinésithérapeute et psychologue (ajout du 20/12/2026)   <!-- AJOUTE 1.0 (kiné / psy) -->
+| Interface | Nouveauté |
+|---|---|
+| **Kinésithérapeute** (`kine`) | Patient envoyé par le médecin (zone, nombre de séances), payé à la caisse. Bilan initial, séances, bilan de fin envoyés au médecin prescripteur. Séance au lit pour un patient hospitalisé. |
+| **Psychologue** (`psy`) | Accès par le médecin ou direct. Entretien initial (risque suicidaire obligatoire), séances, synthèse au médecin. Risque élevé : alerte urgente. Notes confidentielles. |
+| **DG / DAF** | Menu « Kinésithérapie et psychologie » : activité et recettes, sans nom de patient. |
+
+Tarifs (F CFA, sans / avec CNAMGS) : bilan kiné 15 000 / 10 000 ; séance 10 000 / 7 000 ; séance au lit ou à domicile 15 000 / 10 000 ; psychologie (CNAMGS 80 %) : première consultation 25 000, suivi 20 000, famille ou couple 30 000, bilan psychologique 40 000.
+
 ### Décisions financières du DG
 - **Erreurs de caisse** (circuit inchangé) : la caisse demande l'annulation d'un paiement, le **DAF** valide.
 - **Réductions et annulations de facture** : le **DAF** les demande, le **DG** décide.
@@ -43,8 +52,10 @@ Application web de gestion hospitalière **VIGIE**, propriété d'**ERGI SYSTEMS
 | `daf` | Validation des erreurs de caisse, demandes au DG, transmission des commandes |
 | `dg` | Décision sur les réductions et annulations, nuits non facturées, validation des commandes |
 | `facturation` | Peut transmettre les commandes au DG |
+| `kine` (M. Kevin MAGANGA) | Kinésithérapeute (bilans, séances, séance au lit) |   <!-- AJOUTE 1.0 -->
+| `psy` (Mme Laure NZOGHE) | Psychologue (entretien, séances, synthèse) |   <!-- AJOUTE 1.0 -->
 
-Scénarios pas à pas : `SCENARIOS_VIGIE_1.0.md` (scénarios 1 à 4).
+Scénarios pas à pas : `SCENARIOS_VIGIE_1.0.md` (scénarios 1 à 5).   <!-- MODIFIE 1.0 : + scénario 5 kiné / psy -->
 
 ---
 
@@ -52,6 +63,7 @@ Scénarios pas à pas : `SCENARIOS_VIGIE_1.0.md` (scénarios 1 à 4).
 | Test | Objet | Résultat |
 |---|---|---|
 | `tests/t_v1.js` | Patch du parcours du patient (scénarios 1 à 3) | 54 / 54 |
+| `tests/t_kp.js` | Kinésithérapeute et psychologue (scénario 5) | 46 / 46 |
 | `tests/t_dg.js` | Demandes DAF → DG, nuits non facturées, clôture, rapports (scénario 4) | 42 / 42 |
 | `t_global` | Parcours complet sur 18 ordinateurs | 86 / 86 |
 | `t_095`, `t_comptes`, `t_094`, `t_parcours`, `t_dossier` | Menus, comptes, parcours, dossier médical | 60, 48, 26, 46, 47 : tous OK |
@@ -64,7 +76,7 @@ Lancer un test : `cd tests && node t_dg.js ../app 8241`.
 ---
 
 ## 4. Pour les développeurs
-- Sources : `src/` (`src/base-v0.5.html` est figé ; les changements se font dans `src/build.py`, `src/patches_*.py` et les modules `src/*.js`). Modules de la 1.0 : `src/stock.js` (nouveau), `src/caisse.js`, `src/rapports.js`, `src/enrolement.js`, `src/dossier.js`, `src/pp.js`.
+- Sources : `src/` (`src/base-v0.5.html` est figé ; les changements se font dans `src/build.py`, `src/patches_*.py` et les modules `src/*.js`). Modules de la 1.0 : `src/reeduc.js` (nouveau, kiné / psy), `src/stock.js` (nouveau), `src/caisse.js`, `src/rapports.js`, `src/enrolement.js`, `src/dossier.js`, `src/pp.js`.
 - Construire : `cd src && python3 build.py base-v0.5.html ../app/index.html`, puis régénérer `app/EMPREINTES_SHA256.txt` (voir `DEPLOIEMENT.md`).
 - Branche Git : `vigie-1.0`. État détaillé et décisions d'Eric : `REPRISE_CLAUDE_CODE.md`.
 - Règles : sauvegarde Git avant toute modification, chaque ligne commentée (AJOUTE / SUPPRIME / MODIFIE), aucune clé ni mot de passe dans Git.

@@ -73,6 +73,10 @@
   // SUPPRIME : function tarifExamen(nom) (un seul tarif par examen), remplacée par tarifsExamen ci-dessous
   // AJOUTE : tarifs proposés par défaut (F CFA) : [sans CNAMGS, avec CNAMGS] ; modifiables dans Organisation
   var TARIFS_DEFAUT = {'Prise de sang':[10000, 5000], 'Radiographie':[20000, 12000], 'Échographie':[25000, 18000], 'Scanner':[35000, 26500], 'IRM':[45000, 38000]};
+  // AJOUTE 1.0 (demande d'Eric du 20/12/2026) : actes de kinésithérapie et de psychologie, CNAMGS à 80 % comme les autres prestations.
+  // Psychologie : tarif avec CNAMGS = tarif sans CNAMGS tant qu'Eric n'a pas fixé de tarif conventionné (modifiable dans Organisation > Tarifs).
+  Object.assign(TARIFS_DEFAUT, {'Bilan initial de kinésithérapie':[15000, 10000], 'Séance de kinésithérapie':[10000, 7000], 'Séance de kinésithérapie au lit ou à domicile':[15000, 10000],   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+    'Première consultation psychologique':[25000, 25000], 'Séance de suivi psychologique':[20000, 20000], 'Séance de famille ou de couple':[30000, 30000], 'Bilan psychologique (tests)':[40000, 40000]});   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
   CA.TARIFS_DEFAUT = TARIFS_DEFAUT;   // AJOUTE
   function cleExamen(nom, liste){ return liste.filter(function(x){ return nom === x || nom.indexOf(x + ' ') === 0; }).sort(function(a, b){ return b.length - a.length; })[0] || ''; }   // AJOUTE : « Radiographie du thorax » → « Radiographie »
   function tarifsExamen(nom){   // AJOUTE : {cle, sans, avec} ; un tarif enregistré l'emporte sur le tarif par défaut
@@ -154,10 +158,13 @@
     var l = Object.assign({id:'l' + uid(), etat:'du', cree:maint(), par:USER.nom}, o);
     v.lignes.push(l); assurLigne(v, l); return l;   // MODIFIE (§3.3) : + part de l'assurance de la venue (SUPPRIME : v.lignes.push(l); return l;)
   }
+  var SVC_EX = {'x:labo':'Laboratoire', 'x:img':'Imagerie', 'x:kine':'Kinésithérapie', 'x:psy':'Psychologie'};   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : service écrit sur la ligne de facture
+  CA.SVC_EX = SVC_EX;   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+  CA.ligneActe = function(p, x, dest){ return ligneExamen(p, x, dest); };   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : séance facturée par le kinésithérapeute ou le psychologue (séance au lit : reeduc.js)
   // AJOUTE : ligne d'examen avec ses deux tarifs ; « sans CNAMGS » tant que la caisse n'a pas choisi
   function ligneExamen(p, x, dest){
     var t = tarifsExamen(x);
-    return ajouterLigne(p, {k:'exam', svc:dest === 'x:img' ? 'Imagerie' : 'Laboratoire', lib:x, ex:t.cle, ts:t.sans, ta:t.avec, tarif:'sans', partC:0, mt:t.sans, dest:dest, presc:USER && USER.role === 'medecin' ? USER.nom : ''});
+    return ajouterLigne(p, {k:'exam', svc:SVC_EX[dest] || 'Laboratoire', lib:x,   /* MODIFIE 1.0 : + Kinésithérapie, Psychologie (avant : dest === 'x:img' ? 'Imagerie' : 'Laboratoire') */ ex:t.cle, ts:t.sans, ta:t.avec, tarif:'sans', partC:0, mt:t.sans, dest:dest, presc:USER && USER.role === 'medecin' ? USER.nom : ''});
   }
   // examens : le médecin choisit « passer d'abord à la caisse »
   H.examensCaisse = function(id, dest, ex, prec){
@@ -561,6 +568,7 @@
     r.lignes.forEach(function(l){
       var dest = [];
       if(l.k === 'consult') dest = [v.med];
+      else if(l.k === 'exam' && (l.svc === 'Kinésithérapie' || l.svc === 'Psychologie')) dest = comptesRole(function(c){ return c.role === (l.svc === 'Psychologie' ? 'psy' : 'kine'); });   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : le kinésithérapeute ou le psychologue est prévenu du paiement
       else if(l.k === 'exam') dest = comptesRole(function(c){ return c.role === 'examen' && (c.ex || 'labo') === (l.svc === 'Imagerie' ? 'img' : 'labo'); });
       else if(l.k === 'med') dest = comptesRole(function(c){ return c.role === 'pharma'; });
       else if(l.k === 'nuit' || l.k === 'soin') dest = comptesRole(function(c){ return c.role === 'hospit'; });
@@ -773,7 +781,7 @@
       var role = USER.role, t = I.typeDe(p.sal);
       if(estCaisse() || role === 'enrolement' || role === 'admission' || role === 'accueil' || estDAF()) c += factureHTML(p, estCaisse() && !p.fin);
       else {
-        var mine = v.lignes.filter(function(l){ return (role === 'medecin' && l.k === 'consult') || (role === 'examen' && l.k === 'exam') || (role === 'pharma' && l.k === 'med') || ((role === 'hospit' || role === 'infirmier') && (l.k === 'nuit' || l.k === 'soin')); });
+        var mine = v.lignes.filter(function(l){ return (role === 'medecin' && l.k === 'consult') || (role === 'examen' && l.k === 'exam') || ((role === 'kine' || role === 'psy') && l.k === 'exam' && l.dest === (role === 'kine' ? 'x:kine' : 'x:psy')) || (role === 'pharma' && l.k === 'med') || ((role === 'hospit' || role === 'infirmier') && (l.k === 'nuit' || l.k === 'soin')); });   // MODIFIE 1.0 : le kinésithérapeute et le psychologue voient le paiement de leurs actes
         if(mine.length) c += '<div class="card ca-f" style="margin-top:10px;padding:10px"><b>Paiement</b><table>' + mine.map(function(l){ return '<tr><td>' + esc(l.lib) + '</td><td class="n">' + F(l.mt) + '</td><td>' + (l.etat === 'paye' ? '<span class="ca-ok">Payé</span>' : '<span class="ca-du">Non payé</span>') + '</td></tr>'; }).join('') + '</table></div>';
       }
       if(estCaisse() && !p.fin && p.suite && p.sal === 'caisse'){ var dst = p.suite === 'medecin' ? (window.DM && DM.suiteMedecin ? DM.suiteMedecin(p, v) : null) || (I.salles().find(function(s){ return s.type === 'consult' && s.spec === v.spec; }) || I.salles().find(function(s){ return s.type === 'consult'; }) || {}).id : p.suite; if(dst && I.salle(dst)) av += '<button class="btn pri" onclick="closeM();PP.demander(\'' + p.id + '\',\'' + dst + '\')">Envoyer vers ' + esc(I.nomSalle(dst)) + '</button>'; }   // MODIFIE 0.9.8 étape 2 : d'abord la prise des paramètres
@@ -794,7 +802,7 @@
   };
   var org0 = H.orgExtra;
   H.orgExtra = function(){
-    var h = org0 ? org0() : '', t = T(), cf = I.cfg(), ex = (cf.labo ? cf.exLabo : []).concat(cf.img ? cf.exImg : []);
+    var h = org0 ? org0() : '', t = T(), cf = I.cfg(), ex = (cf.labo ? cf.exLabo : []).concat(cf.img ? cf.exImg : []).concat(cf.kine !== false ? cf.exKine || [] : []).concat(cf.psy !== false ? cf.exPsy || [] : []);   // MODIFIE 1.0 : + actes de kinésithérapie et de psychologie
     return h + '<div class="card pp-cfg" style="margin-top:12px"><h2 style="margin-top:0;font-size:16px">Caisse : tarifs (F CFA), règle des nuits, code de l\'hôpital</h2>' +
       '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start"><div>' +
       '<label>Code de l\'hôpital (identifiant patient)<input id="ca_code" maxlength="8" value="' + esc(EN.codeHop()) + '"></label><div class="pp-note">Exemple d\'identifiant : 01 0397 <b>' + esc(EN.codeHop()) + '</b> 141226 001.</div>' +
@@ -805,7 +813,7 @@
       '<tr><td>Nuit en lit VIP (chambre de 2)</td><td><input id="ca_nv" type="number" min="0" aria-label="Nuit VIP sans prise en charge" value="' + t.nuitVip + '"></td><td><input id="ca_nvc" type="number" min="0" aria-label="Nuit VIP avec prise en charge" value="' + t.nuitVipC + '"></td></tr>' +
       '<tr><td>Soin infirmier</td><td><input id="ca_so" type="number" min="0" aria-label="Soin sans prise en charge" value="' + t.soin + '"></td><td><input id="ca_soc" type="number" min="0" aria-label="Soin avec prise en charge" value="' + t.soinC + '"></td></tr></table>' +
       '<div class="pp-note">Tarifs proposés : nuit standard 15 000 / 10 000, nuit VIP 25 000 / 18 000, soin 5 000 / 3 000. Le tarif avec prise en charge s\'applique quand la CNAMGS est cochée.</div></div>' +
-      '<div><label>Examens du laboratoire et de l\'imagerie</label><table class="pp-seuils"><tr><th></th><th>Sans CNAMGS</th><th>Avec CNAMGS</th></tr>' + ex.map(function(x, i){ var tx = tarifsExamen(x); return '<tr><td>' + esc(x) + '</td><td><input type="number" min="0" class="ca_ex" data-n="' + esc(x) + '" aria-label="' + esc(x) + ' sans CNAMGS" value="' + (tx.sans || '') + '"></td><td><input type="number" min="0" class="ca_exc" data-n="' + esc(x) + '" aria-label="' + esc(x) + ' avec CNAMGS" value="' + (tx.avec || '') + '"></td></tr>'; }).join('') + '</table><div class="pp-note">Deux tarifs par examen : sans CNAMGS et avec CNAMGS (tarif dont la CNAMGS prend 80 %). Le tarif avec CNAMGS s\'applique quand la CNAMGS est cochée dans les assurances du patient. Un tarif vide apparaît « tarif à fixer » sur la facture.</div></div></div>' +   // MODIFIE : deux tarifs (sans / avec CNAMGS)
+      '<div><label>Examens (laboratoire, imagerie), kinésithérapie et psychologie</label><table class="pp-seuils"><tr><th></th><th>Sans CNAMGS</th><th>Avec CNAMGS</th></tr>' + ex.map(function(x, i){ var tx = tarifsExamen(x); return '<tr><td>' + esc(x) + '</td><td><input type="number" min="0" class="ca_ex" data-n="' + esc(x) + '" aria-label="' + esc(x) + ' sans CNAMGS" value="' + (tx.sans || '') + '"></td><td><input type="number" min="0" class="ca_exc" data-n="' + esc(x) + '" aria-label="' + esc(x) + ' avec CNAMGS" value="' + (tx.avec || '') + '"></td></tr>'; }).join('') + '</table><div class="pp-note">Deux tarifs par examen : sans CNAMGS et avec CNAMGS (tarif dont la CNAMGS prend 80 %). Le tarif avec CNAMGS s\'applique quand la CNAMGS est cochée dans les assurances du patient. Un tarif vide apparaît « tarif à fixer » sur la facture.</div></div></div>' +   // MODIFIE : deux tarifs (sans / avec CNAMGS) ; MODIFIE 1.0 : titre « Examens (laboratoire, imagerie), kinésithérapie et psychologie »
       '<label style="margin-top:12px">Assurances et mutuelles (CNAMGS et complémentaires)</label><table class="pp-seuils"><tr><th>Organisme</th><th>Taux pris en charge (%)</th><th>Actif</th></tr>' + assurances().concat([{id:'', nom:'', taux:80, actif:true}, {id:'', nom:'', taux:80, actif:true}]).map(function(a){ return '<tr class="ca_asr" data-id="' + esc(a.id) + '"><td><input class="ca_asnom" maxlength="40" aria-label="Organisme" value="' + esc(a.nom) + '" placeholder="Nouvel organisme"' + (estCnamgs(a) ? ' readonly' : '') + '></td><td><input class="ca_astx" type="number" min="0" max="100" aria-label="Taux" value="' + (+a.taux || 0) + '"></td><td><input class="ca_asac" type="checkbox" aria-label="Actif"' + (a.actif !== false ? ' checked' : '') + '></td></tr>'; }).join('') + '</table><div class="pp-note">La CNAMGS prend en charge son taux (80 %) du tarif CNAMGS de chaque prestation ; une assurance complémentaire prend son taux de ce qui reste. La caisse coche une ou deux assurances du patient sur la facture.</div>' +   // AJOUTE (§3.3)
       '<button class="btn pri" style="width:100%;margin-top:12px" onclick="CA.enregTarifs()">Enregistrer les tarifs</button></div>';
   };

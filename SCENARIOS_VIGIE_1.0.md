@@ -17,6 +17,8 @@ Astuce : ouvrez chaque compte dans une fenêtre de navigation privée différent
 | `daf` | Examen et transmission des commandes, avances, alertes de stock, demandes de réduction ou d'annulation au DG |
 | `dg` | Validation des commandes, vue d'ensemble des stocks, décision sur les réductions et annulations demandées par le DAF, nuits non facturées |
 | `facturation` | Peut aussi examiner et transmettre les commandes au DG |
+| `kine` (M. Kevin MAGANGA) | Kinésithérapeute (scénario 5) |   <!-- AJOUTE 1.0 -->
+| `psy` (Mme Laure NZOGHE) | Psychologue (scénario 5) |   <!-- AJOUTE 1.0 -->
 
 > Les identifiants exacts de l'infirmière et des autres comptes sont listés sur la page `/__demo`.
 
@@ -75,4 +77,24 @@ Contrôles de sécurité : la caisse et le DG ne peuvent pas faire la demande ; 
 
 ---
 
-**Tests automatiques** : `tests/t_v1.js` rejoue les scénarios 1 à 3 (54 contrôles) et `tests/t_dg.js` le scénario 4 (42 contrôles).   <!-- MODIFIE 1.0 : + t_dg.js -->
+<!-- AJOUTE 1.0 (20/12/2026, demande d'Eric) : kinésithérapeute et psychologue -->
+## Scénario 5 : kinésithérapeute et psychologue
+
+**A. Kinésithérapie sur prescription**
+1. **Médecin** (`dr.mintsa`) : prenez un patient en consultation, puis glissez-le sur **« Kinésithérapie »**. Cochez « Bilan initial de kinésithérapie », indiquez la zone (par exemple « Genou droit, suite d'entorse ») et le nombre de séances (10). « Envoyer au kinésithérapeute ».
+2. **Caisse** : encaissez l'acte (15 000 sans CNAMGS, 10 000 avec CNAMGS dont 8 000 à la CNAMGS). Le kiné est prévenu.
+3. **Kiné** (`kine`) : cliquez sur le patient, « Prendre en charge », **« Dossier de kinésithérapie »**. Lisez les renseignements du médecin (lecture seule). Remplissez le **bilan initial** (zone obligatoire, douleur 0–10, force 0–5, plan), puis une **séance** (« Séance n° 1 / 10 », douleur avant / après), puis le **bilan de fin**.
+4. **Médecin** : dossier médical, « Résultats reçus » : le bilan initial et le bilan de fin du kiné.
+5. Patient hospitalisé : **kiné**, menu « Kinésithérapie », « Séance au lit » : l'acte « au lit ou à domicile » est ajouté à sa facture.
+
+**B. Psychologie en accès direct, avec CNAMGS**
+1. **Enrôlement** : créez un patient assuré CNAMGS et envoyez-le à **« Psychologie »** (ou via la caisse).
+2. **Caisse** : « Première consultation psychologique » 25 000 : CNAMGS 20 000 (80 %), patient 5 000.
+3. **Psy** (`psy`) : « Dossier psychologique », **entretien initial**. Sans risque suicidaire choisi, VIGIE refuse d'enregistrer. Choisissez « Élevé » : les médecins reçoivent un **message urgent**.
+4. Ajoutez une séance avec des notes : connectez-vous en médecin, les notes ne sont pas visibles. Rédigez la **synthèse pour le médecin** : elle arrive dans ses « Résultats reçus ».
+
+**C. Direction** : `dg` ou `daf`, menu **« Kinésithérapie et psychologie »** : nombre de patients, séances et recettes, sans nom.
+
+---
+
+**Tests automatiques** : `tests/t_v1.js` rejoue les scénarios 1 à 3 (54 contrôles), `tests/t_dg.js` le scénario 4 (42 contrôles) et `tests/t_kp.js` le scénario 5 (46 contrôles).   <!-- MODIFIE 1.0 : + t_dg.js ; MODIFIE 20/12/2026 : + t_kp.js -->

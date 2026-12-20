@@ -34,7 +34,8 @@ const MDP = 'MotDePasseTest2026';   // AJOUTE : mot de passe des comptes de test
   const menus = await ev(() => ({admin:ROLES.admin.menu.join(','), dg:ROLES.dg.menu.join(','), drh:ROLES.drh.menu.join(',')}));
   ok('Menu administrateur : ' + menus.admin, menus.admin === 'dash,msg,rdv,parc,pers,svc,badge,borne,param,adm,tic,act');   // MODIFIE 14/12/2026 : + Interventions (tickets.js) ; + Rendez-vous (rdv.js, §3.1) et Rapports d'activité (rapports.js, §3.4)
   // SUPPRIME 1.0 : ok('Menu directeur : ' + menus.dg, menus.dg === 'dash,msg,rdv,parc,rap,paie,conges,svc,pers,badge,borne,param,fin,tic,act');
-  ok('Menu directeur : ' + menus.dg, menus.dg === 'dash,msg,rdv,parc,rap,paie,conges,svc,pers,badge,borne,param,fin,tic,act,stk');   // MODIFIE 1.0 : + Stocks et commandes (stock.js) ;   // MODIFIE (§3.1, §3.4) : + rdv, act ;   // MODIFIE 0.9.8 : + Caisse et recettes (consultation) ; 14/12/2026 : + Interventions (lecture)
+  // SUPPRIME 1.0 (kiné / psy) : ok('Menu directeur : ' + menus.dg, menus.dg === '…,act,stk');
+  ok('Menu directeur : ' + menus.dg, menus.dg === 'dash,msg,rdv,parc,rap,paie,conges,svc,pers,badge,borne,param,fin,tic,act,stk,kps');   // MODIFIE 1.0 (20/12/2026) : + Kinésithérapie et psychologie (reeduc.js) ; MODIFIE 1.0 : + Stocks et commandes (stock.js) ;   // MODIFIE (§3.1, §3.4) : + rdv, act ;   // MODIFIE 0.9.8 : + Caisse et recettes (consultation) ; 14/12/2026 : + Interventions (lecture)
   ok('Menu RH : ' + menus.drh, menus.drh === 'dash,msg,pers,svc,badge,paie,conges,borne,rap,tic');   // MODIFIE 14/12/2026 : + Interventions (tickets.js)
   await entrer('admin');
   ok('Administrateur connecté', await ev(() => USER && USER.role === 'admin'));

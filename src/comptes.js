@@ -65,6 +65,8 @@
       {k:'labo', lib:'Labo', titre:'Laboratoire et imagerie', role:'examen', svc:'Laboratoire', fn:'Technicien de laboratoire', login:'labo', labo:true},
       {k:'hospit', lib:'Hospitalisation', titre:'Hospitalisation', role:'hospit', svc:'Hospitalisation', fn:"Infirmier diplômé d'État", login:'hospit'},
       {k:'pharma', lib:'Pharmacie', titre:'Pharmacie', role:'pharma', svc:'Pharmacie', fn:'Pharmacien', login:'pharmacie'},
+      {k:'kine', lib:'Kinésithérapeute', titre:'Kinésithérapeute', role:'kine', svc:'Kinésithérapie / Rééducation', fn:'Masseur-kinésithérapeute', login:'kine'},   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : salle Kinésithérapie (reeduc.js)
+      {k:'psy', lib:'Psychologue', titre:'Psychologue', role:'psy', svc:'Psychologie', fn:'Psychologue clinicien', login:'psy'},   // AJOUTE 1.0 (kiné / psy, 20/12/2026) : salle Psychologie (reeduc.js)
       {k:'ambulancier', lib:'Ambulancier', titre:'Ambulancier', role:'ambulancier', svc:'Ambulances', fn:'Ambulancier / chauffeur', login:'ambulancier'},
       {k:'brancardier', lib:'Brancardier', titre:'Brancardier', role:'brancardier', svc:'Accueil', fn:'Brancardier', login:'brancardier'},
       {k:'pp_autre', lib:'Autre', titre:'Parcours du patient (autre poste)', role:'pp_autre', svc:'Accueil', fn:"Agent d'accueil", login:'parcours', autre:true}
@@ -118,7 +120,7 @@
   window.descCompte = function(c){
     var x = c && sousDuCompte(c);
     // SUPPRIME (0.9.9) : if(x && (x.autre || ['daf', 'enrolement', 'caisse', 'infirmier', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.k.indexOf('chq_') === 0)) return grandDeSous(x.k).nom + ' : ' + posteDe(c);
-    if(x && (x.autre || ['daf', 'facturation', 'enrolement', 'caisse', 'infirmier', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.k.indexOf('chq_') === 0)) return grandDeSous(x.k).nom + ' : ' + posteDe(c);   // MODIFIE (0.9.9) : + facturation
+    if(x && (x.autre || ['daf', 'facturation', 'enrolement', 'caisse', 'infirmier', 'ambulancier', 'brancardier', 'kine', 'psy'].indexOf(x.k) > -1 || x.k.indexOf('chq_') === 0)) return grandDeSous(x.k).nom + ' : ' + posteDe(c);   // MODIFIE (0.9.9) : + facturation ; MODIFIE 1.0 : + kinésithérapeute, psychologue
     return descCompte0.apply(this, arguments);
   };
 
@@ -266,6 +268,7 @@
           '<button class="btn pri" style="width:100%" onclick="CPT.creer()">Créer le compte</button>') +
           // SUPPRIME (14/12/2026) : (['daf', 'ambulancier', 'brancardier'].indexOf(x.k) > -1 || x.autre || x.k.indexOf('chq_') === 0 ? '… ses fonctions propres viendront dans une prochaine version.' : '')
           (x.k === 'ambulancier' || x.k === 'brancardier' ? '<div class="mute" style="font-size:12px;margin-top:8px">Ce compte scanne le bracelet du patient, le prend en charge et l\'emmène à l\'étape choisie (temps de trajet mesuré) : page « Parcours patient ».</div>' : '') +   // AJOUTE (14/12/2026) : transport.js
+          (x.k === 'kine' || x.k === 'psy' ? '<div class="mute" style="font-size:12px;margin-top:8px">' + (x.k === 'kine' ? 'Ce compte tient la salle « Kinésithérapie » : prescription du médecin, bilan initial, séances, bilan de fin envoyé au médecin ; menu « Kinésithérapie » (patients suivis, séance au lit) et son planning de rendez-vous.' : 'Ce compte tient la salle « Psychologie » : entretien initial, risque suicidaire, séances (notes lues par lui seul), synthèse au médecin ; menu « Psychologie » et son planning de rendez-vous.') + '</div>' : '') +   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
           (x.k.indexOf('chq_') === 0 ? '<div class="mute" style="font-size:12px;margin-top:8px">Ce compte traite les tickets d\'intervention ' + (x.k === 'chq_dt' ? 'de tous les métiers (attribution, suivi, délais)' : 'de son métier') + ' : page « Interventions ».</div>' : '') +   // AJOUTE (14/12/2026) : tickets.js
           (x.autre && x.k.indexOf('chq_') !== 0 ? '<div class="mute" style="font-size:12px;margin-top:8px">Ce compte se connecte, a la messagerie et peut demander des interventions ; ses fonctions propres viendront dans une prochaine version.</div>' : '') +   // MODIFIE (14/12/2026) : seulement les postes « Autre » hors Contrôle hygiène qualité
         '</div>' +
