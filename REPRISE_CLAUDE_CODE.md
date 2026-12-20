@@ -1,6 +1,22 @@
-# VIGIE 1.0 (VIGIE 1) – état du projet au 20/12/2026 <!-- MODIFIE 1.0 (avant : VIGIE 0.9.9 – état du projet au 16/12/2026 ; puis 18/12/2026) -->
+# SIH 1.1 – état du projet au 20/12/2026 <!-- MODIFIE 1.1 SIH (avant : VIGIE 1.0 (VIGIE 1) – état du projet au 20/12/2026 ( MODIFIE 1.0 (avant : VIGIE 0.9.9 – état du projet au 16/12/2026 ; puis 18/12/2026) )) -->
 
 <!-- AJOUTE 1.0 SIH (20/12/2026) -->
+## Version 1.1 : tableau de bord de la direction générale (branche `claude/sih-1.1`, partie de `claude/sih-1.0` au commit 52d9553) <!-- AJOUTE 1.1 SIH (20/12/2026) -->
+
+Demande d'Eric du 20/12/2026 : passer en **version 1.1** et renforcer le tableau de bord du DG avec des indicateurs décisionnels immédiatement exploitables, en temps réel (la valeur se construit au fur et à mesure que les services renseignent les données).
+
+| Fichier | Contenu |
+|---|---|
+| `src/dg-tableau.js`, `src/dg-tableau.css` (nouveaux) | Tableau « Tableau de bord de la direction générale » en haut de l'accueil du DG (`vDash`), assemblé en dernier par `build.py` (`js22`, `css_dgt`). 11 indicateurs : patients enregistrés, consultations du jour, patients en attente, durée moyenne d'attente (mn), patients hospitalisés, lits disponibles, taux d'occupation, personnel présent, personnel absent, recettes journalières, factures impayées. Recalcul toutes les 5 s (redessiné seulement si une valeur change). Seuils : attente ≥ 30 mn orange, ≥ 60 mn rouge ; occupation ≥ 85 % orange, ≥ 95 % rouge ; impayés après sortie en rouge. Global `DGT` (`calculer`, `html`, `placer`). Lecture seule, rien n'est écrit. L'ancienne tuile « patients enregistrés » du parcours est masquée (reprise dans le tableau). |
+| `src/pp.js` | `PP.I.nbLits`, `PP.I.preparer`, `PP.I.compteJour` exposés. Version 1.1. |
+| `src/caisse.js` | `CA.resteVenue`, `CA.encaisseRecu`, `CA.recus` exposés (lecture seule). |
+| `src/comptes.js`, `src/officiel.js`, `src/organisation.js`, `src/secu.js`, `outils/demo_netlify.py` | Version 1.1 (démo : `1.1-demo`). |
+| `tests/t_dg_tableau.js` (nouveau) ; `t_094`, `t_095`, `t_comptes`, `t_ergi`, `t_v1` | Test du tableau (19 contrôles : enrôlement → caisse → médecin → lits → pointage) ; version attendue 1.1. |
+
+Définitions : *patients en attente* = patients dont l'étape en cours n'est pas encore prise en charge (hors accueil et hospitalisation) ; *durée moyenne d'attente* = moyenne, sur la journée, du temps entre l'arrivée dans une salle et la prise en charge (attentes en cours comprises) ; *patients hospitalisés* = en lit ou en attente de lit ; *personnel présent* = en poste (à l'heure, en retard, heures sup, à relever) ; *personnel absent* = absents non justifiés + absences justifiées ; *recettes journalières* = argent encaissé aujourd'hui (comme « Caisse et recettes ») ; *factures impayées* = venues avec un reste à payer.
+
+Démo en ligne de la 1.1 : nouveau site Netlify `sih-v11-ergi` (la 1.0 reste sur `sih-v1-ergi`).
+
 ## Nom « SIH » et nouvelle page d'accueil (branche `claude/sih-1.0`, partie de `vigie-1.0` au commit 7b8b9f1)
 
 Demande d'Eric du 20/12/2026 : remplacer le nom affiché « VIGIE » par **« Système d'Information Hospitalier (SIH) »** (logo conservé, slogan « Système intégré de gestion hospitalière ») et réorganiser la page d'accueil en 10 écrans image + texte : présentation globale, parcours du patient, dossier patient informatisé, consultations et prescriptions, laboratoire et imagerie, hospitalisation et lits, facturation et recouvrement, ressources humaines et paie, moyens techniques et maintenance, pilotage de la direction générale.

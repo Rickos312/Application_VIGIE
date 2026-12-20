@@ -324,7 +324,7 @@
       msg = String(msg || '').slice(0, 500); if(ERGI.vues[msg] || /permission-denied|insufficient permissions/i.test(msg)) return; ERGI.vues[msg] = 1; ERGI.envoyees++;
       // SUPPRIME 0.9.9 : ancienne ligne identique avec version:'0.9.8'
       // SUPPRIME 1.0 : ancienne ligne identique avec version:'0.9.9'
-      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'1.0', nav:String(navigator.userAgent).slice(0, 160)};   // MODIFIE 1.0 : version (avant : 0.9.9)
+      var o = {hop:id, t:new Date().toISOString(), msg:msg, src:String(src || '').slice(0, 300), login:(typeof USER !== 'undefined' && USER && USER.login) || '', vue:(typeof VIEW !== 'undefined' && VIEW) || '', version:'1.1', nav:String(navigator.userAgent).slice(0, 160)};   // MODIFIE 1.1 SIH : version 1.1 (avant : 1.0) ; MODIFIE 1.0 : version (avant : 0.9.9)
       PP.fb().then(function(f){ return f.fs.setDoc(f.fs.doc(f.db, 'ergi_erreurs', id + '--' + Date.now() + '--' + Math.random().toString(36).slice(2, 8)), o); }).catch(function(){});
     }catch(e){}
   }

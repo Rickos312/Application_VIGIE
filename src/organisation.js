@@ -17,7 +17,7 @@
         Organisation du parcours).
      Méthode : ajout par-dessus (chargé en dernier), le code d'origine n'est pas modifié.
      ========================================================= */
-  var VERSION = '1.0';   // MODIFIE 1.0 : VIGIE 1 (avant : 0.9.9)
+  var VERSION = '1.1';   // MODIFIE 1.1 SIH (avant : 1.0) ; MODIFIE 1.0 : VIGIE 1 (avant : 0.9.9)
 
   /* ---------------------------------------------------------------- utilitaires */
   function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }

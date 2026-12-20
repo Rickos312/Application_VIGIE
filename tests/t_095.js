@@ -154,7 +154,7 @@ const MDP = 'MotDePasseTest2026';   // AJOUTE : mot de passe des comptes de test
   const html = await ev(() => document.documentElement.innerHTML);
   ok('Messagerie : séparateurs de jour (Aujourd\'hui, Hier, jour, date complète)', /function jourMsg/.test(html) && /"Aujourd'hui"/.test(html));
 
-  ok('Version 1.0 affichée', /Version 1\.0/.test(   // MODIFIE 1.0 (avant : 0.9.9)
+  ok('Version 1.1 affichée', /Version 1\.1/.test(   // MODIFIE 1.1 SIH (avant : 1.0) ; MODIFIE 1.0 (avant : 0.9.9)
     await ev(() => document.querySelector('.side .foot').textContent)));
   ok('Aucune erreur JS (' + (A.erreurs || []).join(' | ').slice(0, 200) + ')', !(A.erreurs || []).length);
   console.log(log.join('\n'));

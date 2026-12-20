@@ -4,6 +4,8 @@
 
 Le SIH montre en temps réel ce qui se passe dans un établissement de santé : qui travaille, où sont les patients, quels lits sont libres. Il calcule aussi la paie. Il s'utilise dans un navigateur, sur ordinateur, tablette ou téléphone. <!-- MODIFIE 1.0 SIH (avant : « VIGIE montre ») -->
 
+> Version **1.1 – SIH** (20 décembre 2026) : tableau de bord de la direction générale (11 indicateurs en temps réel : patients, attente, lits, personnel, recettes, impayés). <!-- AJOUTE 1.1 SIH (20/12/2026) -->
+>
 > Version **1.0 – VIGIE 1** (18 décembre 2026), patch du parcours du patient : personne en charge, avance sur facture, renseignements cliniques au laboratoire, stocks de la pharmacie et du laboratoire, commandes validées par le DG. <!-- MODIFIE 1.0 (avant : Version 0.9.9, 16 décembre 2026, dossiers patients archivés et module de facturation) --> Dépôt propriété d'ERGI SYSTEMS NUMERIC, à garder privé sur GitHub. Toute diffusion doit être autorisée par la direction.
 
 ## Ajout à la 1.0 : kinésithérapeute et psychologue dans le parcours du patient (20 décembre 2026)   <!-- AJOUTE 1.0 (kiné / psy, 20/12/2026) -->

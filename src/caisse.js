@@ -68,6 +68,7 @@
   function soldeAv(v){ return Math.max(0, avVerse(v) - avImpute(v)); }   // AJOUTE 1.0 : avance encore disponible
   function encaisse(r){ return r.mode === AV ? 0 : r.total; }   // AJOUTE 1.0 : argent reçu par un reçu (0 pour un paiement déduit de l'avance)
   CA.reste = function(p){ return reste(venue(p)); };
+  CA.resteVenue = reste; CA.encaisseRecu = encaisse; CA.recus = function(){ return (S && S.caisse && S.caisse.recus) || []; };   // AJOUTE 1.1 (20/12/2026) : reste dû d'une venue, argent reçu par un reçu, liste des reçus (tableau de bord de la direction générale)
   function patientsActifs(){ return Object.keys(I.ST.pts).map(function(k){ return I.ST.pts[k]; }).filter(function(p){ return p && !p.fin; }); }
   function P(pid){ return I.ST.pts[pid]; }
   // SUPPRIME : function tarifExamen(nom) (un seul tarif par examen), remplacée par tarifsExamen ci-dessous

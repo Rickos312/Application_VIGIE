@@ -32,7 +32,8 @@
      ========================================================= */
   // SUPPRIME 0.9.9 : var VERSION = '0.9.8';   // AJOUTE 0.9.8
   // SUPPRIME 1.0 : var VERSION = '0.9.9';   // MODIFIE 0.9.9
-  var VERSION = '1.0';   // MODIFIE 1.0 : VIGIE 1, version affichée en bas du menu
+  // SUPPRIME 1.1 : var VERSION = '1.0';   // MODIFIE 1.0 : VIGIE 1, version affichée en bas du menu
+  var VERSION = '1.1';   // MODIFIE 1.1 SIH (20/12/2026) : version 1.1 (avant : 1.0)
   var CPT = window.CPT = {};   // AJOUTE 0.9.8 : fonctions appelées depuis les boutons (et par les tests)
 
   /* ---------------------------------------------------------------- 1. ARBORESCENCE */

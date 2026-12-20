@@ -13,7 +13,7 @@
      ========================================================= */
   var PP = window.PP = {};
   var H = PP.H = {};   // AJOUTE 0.9.8 : points d'accroche (enrolement.js, caisse.js)
-  var VERSION = '1.0';   // MODIFIE 1.0 : VIGIE 1 (avant : 0.9.9)
+  var VERSION = '1.1';   // MODIFIE 1.1 SIH (avant : 1.0) ; MODIFIE 1.0 : VIGIE 1 (avant : 0.9.9)
   var FB_VER = '10.14.1';
   // Configuration web Firebase : fichier config.js généré par le serveur (voir DEPLOIEMENT.md)
   var FB_CONFIG = (window.VIGIE_CONFIG && window.VIGIE_CONFIG.firebase) || null;
@@ -1317,6 +1317,7 @@
   /* AJOUTE 0.9.8 : fonctions internes pour enrolement.js et caisse.js */
   PP.I = {ST:ST, cfg:cfg, salles:salles, salle:salle, nomSalle:nomSalle, typeDe:typeDe, mesSalles:mesSalles, peutAgir:peutAgir, etapeCourante:etapeCourante, ecrire:ecrire, numeroter:numeroter,
     journalPP:journalPP, redessiner:redessiner, bonhomme:bonhomme, catDe:catDe, duree:duree, heure:heure, jourDe:jourDe, maintenant:maintenant, uidPP:uidPP, salleAdm:salleAdm, gestion:gestion, estLocal:estLocal, noterSalles:noterSalles};
+  PP.I.nbLits = nbLits; PP.I.preparer = preparer; PP.I.compteJour = compteJour;   // AJOUTE 1.1 (20/12/2026) : lits, chargement du parcours et patients du jour pour le tableau de bord de la direction générale (dg-tableau.js)
   PP.fb = firebasePP; PP.hop = hopId; PP.cle = function(){ return cfg().cle; }; PP.local = estLocal;
   /* Version affichée */
   try{ var f = document.querySelector('.side .foot'); if(f) f.textContent = 'VIGIE · Version ' + VERSION; }catch(e){}

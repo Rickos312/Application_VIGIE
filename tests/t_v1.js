@@ -47,7 +47,7 @@ const viewTxt = page => page.evaluate(() => (document.getElementById('view') || 
 
   // ---------- version et menus
   const ver = await A.evaluate(() => document.querySelector('.side .foot').textContent);
-  ok('Version 1.0 affichée', /Version 1\.0/.test(ver));
+  ok('Version 1.1 affichée', /Version 1\.1/.test(ver));   // MODIFIE 1.1 SIH (avant : 1.0)
   ok('Pharmacie : menu « Gestion de stock »', await PH.evaluate(() => ROLES.pharma.menu.indexOf('stp') > -1 && document.getElementById('nav').textContent.includes('Gestion de stock')));
   ok('Laboratoire : menu « Réactifs et consommables »', await LB.evaluate(() => ROLES.examen.menu.indexOf('stl') > -1 && document.getElementById('nav').textContent.includes('Réactifs et consommables')));
   ok('DAF et DG : menu « Stocks et commandes »', await DA.evaluate(() => ROLES.daf.menu.indexOf('stk') > -1) && await DG.evaluate(() => ROLES.dg.menu.indexOf('stk') > -1));

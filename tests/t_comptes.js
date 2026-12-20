@@ -141,7 +141,7 @@ async function connecter(page, login, mdp){
   await connecter(F, 'surface', mdp('surface'));
   ok('Contrôle hygiène qualité : connexion, page « Interventions » (tickets)', await F.evaluate(() => USER && USER.role === 'chq_surface' && VIEW === 'tic'));   // MODIFIE 14/12/2026 : page d'arrivée = Interventions (tickets.js)
   ok('Description : ' + await F.evaluate(() => descCompte(S.comptes.find(c => c.login === 'surface'))), await F.evaluate(() => descCompte(S.comptes.find(c => c.login === 'surface')) === 'Contrôle hygiène qualité : Technicien de surface'));
-  ok('Version affichée 1.0', await A.evaluate(() => document.querySelector('.side .foot').textContent.includes('Version 1.0')));   // MODIFIE 1.0 (avant : 0.9.9)
+  ok('Version affichée 1.1', await A.evaluate(() => document.querySelector('.side .foot').textContent.includes('Version 1.1')));   // MODIFIE 1.1 SIH (avant : 1.0) ; MODIFIE 1.0 (avant : 0.9.9)
   ok('Aucune erreur JavaScript (' + errs.join(' | ') + ')', errs.length === 0);
 
   console.log(log.join('\n'));
