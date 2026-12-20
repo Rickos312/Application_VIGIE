@@ -13,7 +13,7 @@ test('RCCM indiqué', ml.includes('GA-LBV-01-2025-B17-00045'));
 test('forme, capital et siège indiqués', ml.includes('SASU') && ml.includes('1 000 000 FCFA') && ml.includes('B.P. 4882'));
 test('directeur de la publication et hébergeur indiqués', ml.includes('Directeur de la publication') && ml.includes('Hostinger'));
 test('aucune date de naissance publiée', !ml.includes('1974'));
-test('lien « Mentions légales » dans les 4 pieds de page', (idx.match(/class="lien-legal" href="mentions-legales\.html"/g) || []).length === 4);   // MODIFIE 0.9.8 : 4 (avant : 6) : pages de formule et de paiement supprimées
+test('lien « Mentions légales » dans les 5 pieds de page', (idx.match(/class="lien-legal" href="mentions-legales\.html"/g) || []).length === 5);   // MODIFIE 1.0 SIH : 5 (avant : 4) : + pied de la nouvelle page d'accueil (accueil-sih.js) ;   // MODIFIE 0.9.8 : 4 (avant : 6) : pages de formule et de paiement supprimées
 // AJOUTE : 2. Google
 test('meta description', /<meta name="description" content="[^"]{80,}">/.test(idx));
 test('image d\'aperçu (og:image) + fichier', idx.includes('og:image" content="https://vigie.ergisystems.com/apercu.jpg') && fs.existsSync(path.join(app, 'apercu.jpg')));

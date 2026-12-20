@@ -1,5 +1,19 @@
 # VIGIE 1.0 (VIGIE 1) – état du projet au 20/12/2026 <!-- MODIFIE 1.0 (avant : VIGIE 0.9.9 – état du projet au 16/12/2026 ; puis 18/12/2026) -->
 
+<!-- AJOUTE 1.0 SIH (20/12/2026) -->
+## Nom « SIH » et nouvelle page d'accueil (branche `claude/sih-1.0`, partie de `vigie-1.0` au commit 7b8b9f1)
+
+Demande d'Eric du 20/12/2026 : remplacer le nom affiché « VIGIE » par **« Système d'Information Hospitalier (SIH) »** (logo conservé, slogan « Système intégré de gestion hospitalière ») et réorganiser la page d'accueil en 10 écrans image + texte : présentation globale, parcours du patient, dossier patient informatisé, consultations et prescriptions, laboratoire et imagerie, hospitalisation et lits, facturation et recouvrement, ressources humaines et paie, moyens techniques et maintenance, pilotage de la direction générale.
+
+| Fichier | Contenu |
+|---|---|
+| `src/accueil-sih.js`, `src/accueil-sih.css` (nouveaux) | Page d'accueil (global `SIH` : `SIH.voir(k)`, `SIH.aller(d)`, `SIH.ecrans`), assemblée en dernier par `build.py` (`js21`, `css_sih`). Remplace l'affichage de `vLanding` après l'ancienne présentation (le pop-up d'accueil reste). Photos existantes (`IMG(n)`) ; `window.SIH_PHOTOS` permet d'en ajouter. |
+| `src/renommer_sih.py` (nouveau) | Appelé à la fin de `build.py` : « VIGIE » affiché → « SIH » avec la grammaire (dans le SIH, au SIH, du SIH, Le SIH suit…). Conservés : `VIGIE_xxx`, `window.VIGIE_*`, `const VIGIE` (logo), format des badges QR `VIGIE1` / `VIGIE2`, clés `vigie.*`, images base64. `renommer_mentions` pour `app/mentions-legales.html`. |
+| `app/mentions-legales.html`, `app/404.html`, `demo-netlify/netlify/functions/fs.mjs` (page `/__demo`), `README.md` | Nom SIH. Mentions légales : la marque « VIGIE » reste protégée à côté de « SIH » ; mise à jour au 20/12/2026. |
+
+Netlify : sites renommés `sih-test-ergi` (ex `vigie-test-ergi`) et `sih-demo-ergi` (ex `vigie-demo-ergi`) le 20/12/2026.
+Décisions prises sans Eric (à confirmer) : marque VIGIE gardée dans les mentions légales ; adresse `vigie.ergisystems.com`, noms techniques et nom du dépôt inchangés ; image `app/apercu.jpg` (logo + slogan VIGIE) à refaire.
+
 <!-- AJOUTE 1.0 -->
 ## Fait dans la 1.0 (branche `vigie-1.0`, partie de `vigie-0.9.9` au commit dcef586, sauvegarde f282057)
 

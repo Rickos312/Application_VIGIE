@@ -18,7 +18,7 @@ const MDP = 'MotDePasseTest2026';   // AJOUTE : mot de passe des comptes de test
   ok('Écran de connexion sans comptes de démonstration ni « Entrer »', !/Démonstration|Entrer →/.test(login));
   ok('Lien « Mot de passe oublié ? »', /Mot de passe oublié \?/.test(login));
   await ev(() => OF.oublie());
-  ok('Message « Adressez-vous à l\'administrateur VIGIE… » + service client', /Adressez-vous à l'administrateur VIGIE de votre établissement : il vous remettra un nouveau mot de passe provisoire\./.test(await ev(() => document.getElementById('modal').textContent)) && /service-client@ergisystems\.com/.test(await ev(() => document.getElementById('modal').textContent)));
+  ok('Message « Adressez-vous à l\'administrateur SIH… » + service client', /Adressez-vous à l'administrateur SIH de votre établissement : il vous remettra un nouveau mot de passe provisoire\./.test(await ev(() => document.getElementById('modal').textContent)) && /service-client@ergisystems\.com/.test(await ev(() => document.getElementById('modal').textContent)));   // MODIFIE 1.0 SIH (avant : administrateur VIGIE)
   ok('« demo » n\'ouvre aucun compte sans mot de passe', await ev(() => !verifMdp({login:'x', nom:'X', role:'dg'}, 'demo')));
   ok('Aucun bouton « Recharger les données de démonstration » dans le code', await ev(() => !document.documentElement.innerHTML.includes('Recharger les données de démonstration')));
 

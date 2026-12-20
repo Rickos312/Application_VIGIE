@@ -22,6 +22,8 @@ js17 = open('rapports.js', encoding='utf-8').read()   # AJOUTE (cahier des charg
 js18 = open('archives.js', encoding='utf-8').read()   # AJOUTE (0.9.9) : dossiers patients archives (medecin, DAF, facturation) et module de facturation
 js19 = open('stock.js', encoding='utf-8').read()   # AJOUTE 1.0 : gestion des stocks (pharmacie, laboratoire), commandes pharmacie/labo -> DAF -> DG
 js20 = open('reeduc.js', encoding='utf-8').read()   # AJOUTE 1.0 (20/12/2026) : kinesitherapeute et psychologue (dossiers, seances, synthese au medecin)
+js21 = open('accueil-sih.js', encoding='utf-8').read()   # AJOUTE 1.0 SIH (20/12/2026) : nouvelle page d'accueil (en-tete SIH, 10 ecrans image + texte)
+css_sih = open('accueil-sih.css', encoding='utf-8').read()   # AJOUTE 1.0 SIH (20/12/2026) : styles de la nouvelle page d'accueil
 import os
 # Le service d'authentification est servi a la meme adresse que VIGIE (chemin /auth) : rien a ajouter.
 # S'il est sur une autre adresse, la declarer ici pour la CSP : VIGIE_AUTH_ORIGINE=https://auth.exemple.com
@@ -147,8 +149,10 @@ import patches_098   # AJOUTE 0.9.8 : comptes en arborescence, plus de formule n
 h = patches_098.appliquer(h)   # AJOUTE 0.9.8
 import patches_099   # AJOUTE 0.9.9 : messagerie, messages automatiques de niveau « info » : voir patches_099.py
 h = patches_099.appliquer(h)   # AJOUTE 0.9.9
-h = h.replace('</head>', '<style>\n' + css + '</style>\n</head>', 1)
+h = h.replace('</head>', '<style>\n' + css + css_sih + '</style>\n</head>', 1)   # MODIFIE 1.0 SIH : + css_sih (avant : css seul)
 # MODIFIE 0.9.8 : + js9 (comptes.js), charge en dernier (avant : js8 en dernier)
-h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5, js6, js7, js8, js9, js10, js11, js12, js13, js14, js15, js16, js17, js18, js19, js20)) + '</body>', 1)   # MODIFIE 1.0 : + stock.js, + reeduc.js (kine / psy) ; MODIFIE (0.9.9) : + archives.js ; MODIFIE (3.4) : + rapports.js ; MODIFIE 0.9.8 : + enrolement.js, caisse.js, dossier.js (etape 2) ; MODIFIE (14/12/2026) : + transport.js, tickets.js ; + rdv.js (cahier des charges 3.1), traitements.js (3.2)
+h = h.replace('</body>', ''.join('<script>\n' + j + '\n</script>\n' for j in (js, js2, js3, js4, js5, js6, js7, js8, js9, js10, js11, js12, js13, js14, js15, js16, js17, js18, js19, js20, js21)) + '</body>', 1)   # MODIFIE 1.0 SIH : + accueil-sih.js (en dernier, apres accueil.js) ; MODIFIE 1.0 : + stock.js, + reeduc.js (kine / psy) ; MODIFIE (0.9.9) : + archives.js ; MODIFIE (3.4) : + rapports.js ; MODIFIE 0.9.8 : + enrolement.js, caisse.js, dossier.js (etape 2) ; MODIFIE (14/12/2026) : + transport.js, tickets.js ; + rdv.js (cahier des charges 3.1), traitements.js (3.2)
+import renommer_sih   # AJOUTE 1.0 SIH (20/12/2026) : nom affiche « VIGIE » -> « SIH » (Systeme d'Information Hospitalier), noms techniques conserves : voir renommer_sih.py
+h = renommer_sih.renommer(h)   # AJOUTE 1.0 SIH
 open(out, 'w', encoding='utf-8').write(h)
 print(out, len(h))
