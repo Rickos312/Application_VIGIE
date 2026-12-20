@@ -14,7 +14,7 @@
     var NOUV = window.SIH_PHOTOS || {};
 
     var ECRANS = [
-      {img:1, ph:'p01', k:"Présentation globale de VIGIE", t:"Tout l'hôpital, sur une seule plateforme",
+      {img:1, ph:'p01', k:"Présentation globale du SIH", t:"Tout l'hôpital, sur une seule plateforme",
        p:"Une plateforme unique pour le suivi des patients, la coordination des soins, la gestion des ressources humaines et le pilotage de la performance hospitalière."},
       {img:8, ph:'p08', k:"Parcours du patient", t:"Chaque patient suivi, de l'accueil à la sortie",
        p:"Enrôlement, bracelet, admission, consultation, examens, hospitalisation, pharmacie, sortie : chaque étape est horodatée et les temps d'attente trop longs passent en alerte."},
@@ -47,7 +47,7 @@
       var e = ECRANS[I];
       return '<div class="landing sih">' +
         '<header class="sih-top">' + logoVigie(56) +
-          '<div class="sih-id"><b>Système d\'Information Hospitalier (SIH)</b><small>VIGIE · Système intégré de gestion hospitalière</small></div>' +
+          '<div class="sih-id"><b>Système d\'Information Hospitalier (SIH)</b><small>Système intégré de gestion hospitalière</small></div>' +
           '<span class="sp"></span>' +
           '<button class="btn" onclick="vLogin()">Se connecter</button><button class="btn pri" onclick="vCreer()">Créer mon hôpital</button>' +
         '</header>' +
@@ -63,7 +63,7 @@
             ECRANS.map(function(x, k){ return '<button class="' + (k === I ? 'on' : '') + '" onclick="SIH.voir(' + k + ')"><em>' + n2(k) + '</em>' + x.k + '</button>'; }).join('') +
           '</nav>' +
         '</main>' +
-        '<div class="copy sih-copy">VIGIE · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés</div>' +
+        '<div class="copy sih-copy">SIH · © 2026 ERGI SYSTEMS NUMERIC – Tous droits réservés</div>' +
       '</div>';
     }
     function afficher(){

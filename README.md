@@ -1,8 +1,8 @@
-# VIGIE
+# SIH – Système d'Information Hospitalier
 
-**Veille Intelligente de Gestion des Intervenants et des Équipes** : logiciel web de gestion hospitalière édité par **ERGI SYSTEMS NUMERIC** (Libreville, Gabon).
+**Système d'Information Hospitalier (SIH)** – système intégré de gestion hospitalière (anciennement VIGIE) : logiciel web édité par **ERGI SYSTEMS NUMERIC** (Libreville, Gabon).
 
-VIGIE montre en temps réel ce qui se passe dans un établissement de santé : qui travaille, où sont les patients, quels lits sont libres. Il calcule aussi la paie. Il s'utilise dans un navigateur, sur ordinateur, tablette ou téléphone.
+Le SIH montre en temps réel ce qui se passe dans un établissement de santé : qui travaille, où sont les patients, quels lits sont libres. Il calcule aussi la paie. Il s'utilise dans un navigateur, sur ordinateur, tablette ou téléphone.
 
 > Version **0.9.2** (1er décembre 2026). Dépôt privé, propriété d'ERGI SYSTEMS NUMERIC. Toute diffusion doit être autorisée par la direction.
 

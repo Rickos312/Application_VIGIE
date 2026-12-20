@@ -17,6 +17,8 @@ if len(sys.argv) > 3:
         if f.lower().endswith('.jpg'):
             photos[f[:-4]] = base64.b64encode(open(os.path.join(sys.argv[3], f), 'rb').read()).decode()
 pre = 'window.SIH_PHOTOS = ' + json.dumps(photos) + ';\n' if photos else ''
+# titre de l'onglet
+h = h.replace('<title>VIGIE – Veille des équipes hospitalières</title>', "<title>SIH – Système d'Information Hospitalier</title>", 1)
 h = h.replace('</head>', '<style>\n' + css + '</style>\n</head>', 1)
 i = h.rindex('</body>')
 h = h[:i] + '<script>\n' + pre + js + '\n</script>\n' + h[i:]
