@@ -65,7 +65,7 @@ async function enroler(E, nom, prenom, sexe, naiss, lm){
   ok('Parcours : salles « Kinésithérapie » et « Psychologie » ; le kinésithérapeute tient la sienne (' + JSON.stringify(sal) + ')', sal.s.length === 2 && JSON.stringify(sal.mes) === '["x:kine"]');
   ok('Psychologue : tient la salle Psychologie', await Y.evaluate(() => JSON.stringify(PP.I.mesSalles()) === '["x:psy"]'));
   const tar = await A.evaluate(() => ['Bilan initial de kinésithérapie', 'Séance de kinésithérapie', 'Séance de kinésithérapie au lit ou à domicile', 'Première consultation psychologique', 'Séance de suivi psychologique', 'Séance de famille ou de couple', 'Bilan psychologique (tests)'].map(x => { const t = CA.tarifsExamen(x); return t.sans + '/' + t.avec; }));
-  ok('Tarifs proposés (sans / avec CNAMGS) : ' + tar.join(', '), tar.join(',') === '15000/10000,10000/7000,15000/10000,25000/25000,20000/20000,30000/30000,40000/40000');
+  ok('Tarifs proposés (sans / avec CNAMGS) : ' + tar.join(', '), tar.join(',') === '15000/10000,10000/7000,15000/10000,25000/17000,20000/13000,30000/20000,40000/27000');   // MODIFIE 1.0 : tarifs psy conventionnés (avant : 25000/25000,20000/20000,30000/30000,40000/40000)
   await A.evaluate(() => go('parc')); await A.waitForTimeout(300); await A.evaluate(() => PP.vue('org')); await A.waitForTimeout(300);
   const org = await viewTxt(A);
   ok('Organisation : cases Kinésithérapie / Psychologie et tarifs des actes', await A.evaluate(() => !!document.getElementById('pp_kine') && !!document.getElementById('pp_psy') && !!document.querySelector('.ca_ex[data-n="Séance de kinésithérapie"]')) && /Rééducation et santé mentale/.test(org));
@@ -135,7 +135,7 @@ async function enroler(E, nom, prenom, sexe, naiss, lm){
   ok('Caisse (accès direct) : fenêtre « Orientation vers le psychologue » avec les 4 actes', /Orientation vers le psychologue/.test(fy) && await C.evaluate(() => document.querySelectorAll('input[name="pp_ex"]').length === 4));
   await C.evaluate(id => { document.querySelector('input[name="pp_ex"][value="Première consultation psychologique"]').checked = true; PP.examensOk(id, 'x:psy'); }, p2); await C.waitForTimeout(2500);
   const lp = await C.evaluate(a => { const v = S.dossiers[a[0]].venues.find(x => x.id === a[1]); CA.assurVenue(v); const l = v.lignes.find(x => x.svc === 'Psychologie'); return l && {mt0:l.mt0, partC:l.partC, mt:l.mt}; }, [D2, V2]);
-  ok('Psychologie avec CNAMGS 80 % : 25 000 → CNAMGS 20 000, patient 5 000 (' + JSON.stringify(lp) + ')', lp && lp.partC === 20000 && lp.mt === 5000);
+  ok('Psychologie avec CNAMGS 80 % : tarif conventionné 17 000 → CNAMGS 13 600, patient 3 400 (' + JSON.stringify(lp) + ')', lp && lp.partC === 13600 && lp.mt === 3400);   // MODIFIE 1.0 : tarif conventionné (avant : 25 000 → 20 000 / 5 000)
   await attendre(Y, id => PP.ST.pts[id] && PP.ST.pts[id].sal === 'x:psy' && !!EN.venueDe(PP.ST.pts[id]), p2);
   await attendre(Y, a => S.dossiers[a[0]].venues.find(v => v.id === a[1]).lignes.some(l => l.svc === 'Psychologie'), [D2, V2]);
   await Y.evaluate(id => { PP.prendre(id); PP.ouvrir(id); }, p2); await Y.waitForTimeout(300);
@@ -175,7 +175,7 @@ async function enroler(E, nom, prenom, sexe, naiss, lm){
   ok('Enrôlement : le kinésithérapeute et le psychologue figurent parmi les praticiens des rendez-vous', await E.evaluate(a => { go('rdv'); const t = [...document.querySelectorAll('#rv_med option')].map(o => o.value); return a.every(l => t.indexOf(l) > -1); }, [LM, LK, LY]));
   await DG.evaluate(() => go('kps')); await DG.waitForTimeout(300);
   const pg = espaces(await viewTxt(DG));
-  ok('DG : page « Kinésithérapie et psychologie » (patients suivis, séances, risque élevé, part CNAMGS) sans nom de patient', /Kinésithérapie/.test(pg) && /Psychologie/.test(pg) && /Patients à risque suicidaire élevé/.test(pg) && !/MBOUMBA|NZAMBA/.test(pg) && /20 000/.test(pg));
+  ok('DG : page « Kinésithérapie et psychologie » (patients suivis, séances, risque élevé, part CNAMGS) sans nom de patient', /Kinésithérapie/.test(pg) && /Psychologie/.test(pg) && /Patients à risque suicidaire élevé/.test(pg) && !/MBOUMBA|NZAMBA/.test(pg) && /13 600/.test(pg));   // MODIFIE 1.0 : part CNAMGS du tarif conventionné (avant : 20 000)
   await DA.evaluate(() => go('kps')); await DA.waitForTimeout(300);
   ok('DAF : même page, encaissé kinésithérapie 15 000', /15 000/.test(espaces(await viewTxt(DA))));
   await DA.evaluate(() => go('act')); await DA.waitForTimeout(400);

@@ -28,7 +28,7 @@ Application web de gestion hospitalière **VIGIE**, propriété d'**ERGI SYSTEMS
 | **Psychologue** (`psy`) | Accès par le médecin ou direct. Entretien initial (risque suicidaire obligatoire), séances, synthèse au médecin. Risque élevé : alerte urgente. Notes confidentielles. |
 | **DG / DAF** | Menu « Kinésithérapie et psychologie » : activité et recettes, sans nom de patient. |
 
-Tarifs (F CFA, sans / avec CNAMGS) : bilan kiné 15 000 / 10 000 ; séance 10 000 / 7 000 ; séance au lit ou à domicile 15 000 / 10 000 ; psychologie (CNAMGS 80 %) : première consultation 25 000, suivi 20 000, famille ou couple 30 000, bilan psychologique 40 000.
+Tarifs (F CFA, sans / avec CNAMGS) : bilan kiné 15 000 / 10 000 ; séance 10 000 / 7 000 ; séance au lit ou à domicile 15 000 / 10 000 ; psychologie (CNAMGS 80 %, tarifs conventionnés) : première consultation 25 000 / 17 000, suivi 20 000 / 13 000, famille ou couple 30 000 / 20 000, bilan psychologique 40 000 / 27 000.   <!-- MODIFIE 1.0 : tarifs conventionnés (décision d'Eric du 20/12/2026) -->
 
 ### Décisions financières du DG
 - **Erreurs de caisse** (circuit inchangé) : la caisse demande l'annulation d'un paiement, le **DAF** valide.

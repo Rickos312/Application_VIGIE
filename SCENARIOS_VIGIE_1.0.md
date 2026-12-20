@@ -89,7 +89,7 @@ Contrôles de sécurité : la caisse et le DG ne peuvent pas faire la demande ; 
 
 **B. Psychologie en accès direct, avec CNAMGS**
 1. **Enrôlement** : créez un patient assuré CNAMGS et envoyez-le à **« Psychologie »** (ou via la caisse).
-2. **Caisse** : « Première consultation psychologique » 25 000 : CNAMGS 20 000 (80 %), patient 5 000.
+2. **Caisse** : « Première consultation psychologique », tarif conventionné 17 000 : CNAMGS 13 600 (80 %), patient 3 400 (sans CNAMGS : 25 000).   <!-- MODIFIE 1.0 : tarif conventionné -->
 3. **Psy** (`psy`) : « Dossier psychologique », **entretien initial**. Sans risque suicidaire choisi, VIGIE refuse d'enregistrer. Choisissez « Élevé » : les médecins reçoivent un **message urgent**.
 4. Ajoutez une séance avec des notes : connectez-vous en médecin, les notes ne sont pas visibles. Rédigez la **synthèse pour le médecin** : elle arrive dans ses « Résultats reçus ».
 

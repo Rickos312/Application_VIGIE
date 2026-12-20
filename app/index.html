@@ -10961,7 +10961,8 @@ function exportRetards(){
   // AJOUTE 1.0 (demande d'Eric du 20/12/2026) : actes de kinésithérapie et de psychologie, CNAMGS à 80 % comme les autres prestations.
   // Psychologie : tarif avec CNAMGS = tarif sans CNAMGS tant qu'Eric n'a pas fixé de tarif conventionné (modifiable dans Organisation > Tarifs).
   Object.assign(TARIFS_DEFAUT, {'Bilan initial de kinésithérapie':[15000, 10000], 'Séance de kinésithérapie':[10000, 7000], 'Séance de kinésithérapie au lit ou à domicile':[15000, 10000],   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
-    'Première consultation psychologique':[25000, 25000], 'Séance de suivi psychologique':[20000, 20000], 'Séance de famille ou de couple':[30000, 30000], 'Bilan psychologique (tests)':[40000, 40000]});   // AJOUTE 1.0 (kiné / psy, 20/12/2026)
+    // SUPPRIME 1.0 (tarifs conventionnés, 20/12/2026) : 'Première consultation psychologique':[25000, 25000], 'Séance de suivi psychologique':[20000, 20000], 'Séance de famille ou de couple':[30000, 30000], 'Bilan psychologique (tests)':[40000, 40000]});
+    'Première consultation psychologique':[25000, 17000], 'Séance de suivi psychologique':[20000, 13000], 'Séance de famille ou de couple':[30000, 20000], 'Bilan psychologique (tests)':[40000, 27000]});   // MODIFIE 1.0 (décision d'Eric du 20/12/2026) : tarifs psy conventionnés CNAMGS (la CNAMGS paie 80 % du tarif avec CNAMGS)
   CA.TARIFS_DEFAUT = TARIFS_DEFAUT;   // AJOUTE
   function cleExamen(nom, liste){ return liste.filter(function(x){ return nom === x || nom.indexOf(x + ' ') === 0; }).sort(function(a, b){ return b.length - a.length; })[0] || ''; }   // AJOUTE : « Radiographie du thorax » → « Radiographie »
   function tarifsExamen(nom){   // AJOUTE : {cle, sans, avec} ; un tarif enregistré l'emporte sur le tarif par défaut
