@@ -1,0 +1,9 @@
+/* AJOUTE 1.1 SIH (21/12/2026) : compte connecté tout en bas de la barre latérale (barre-compte.js) */
+.side .who.bc-who{flex-direction:column;align-items:stretch;gap:9px;padding:14px 16px 16px;border-top:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.12)}
+.bc-id{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bc-id .bc-nom{color:#fff;font-size:13.5px;line-height:1.25;overflow-wrap:anywhere}
+.bc-id .bc-fct{color:#cfe9e4;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+.bc-btns{display:flex;gap:6px}
+.bc-btns .btn{flex:1;justify-content:center;white-space:nowrap}
+.side .foot{border-top:0}   /* AJOUTE 1.1 : la version passe au-dessus du compte */
+@media (max-width:760px){.side .who.bc-who{display:none}}   /* AJOUTE 1.1 : téléphone : boutons dans l'en-tête */
